@@ -3,7 +3,7 @@
 // Shared combat geometry. Damage, cooldown and learning costs remain in Growth.
 import { COMBAT_SKILLS as GROWTH_SKILLS, COMBAT_EVOLUTIONS as GROWTH_EVOLUTIONS } from './TowerCombatSkills'
 import { wuwoSwordPose } from './WuwoMotion'
-import { QINGLIAN_RINGS } from './TowerGrowth'
+import { LEIHUO } from './TowerGrowth'
 import { JINGHONG_LEAD } from './TowerJinghong'
 
 const SKILLS = Object.fromEntries(GROWTH_SKILLS.map(skill => [skill.id, skill]))
@@ -94,10 +94,11 @@ export function skillForm(id, level = 1, parentLevel = 1, trainedLevel = level) 
         form.interval = (form.duration - form.initialDelay) / (form.hits - 1)
         break
       case 'sj_qinglian':
-        // Three judgment rounds at release, +1s and +2s (outer, middle, inner). No target cap.
-        // 2026-11-09 用户确认（方案C）：持续4秒只延长莲瓣画面，第3秒后不再判定。
-        Object.assign(form, { shape: 'lotus', radius: QINGLIAN_RINGS[0].radius, hits: 3,
-          interval: 1, initialDelay: 0, duration: skill.duration, rings: QINGLIAN_RINGS, targetCap: null })
+        // 2026-11-14 九天雷火剑阵：8 次雷剑 + 1 拍停顿 + 1 次合围，间隔 0.15 秒，首次在释放瞬间。No target cap.
+        // 2026-11-29 地火灼烧延续到第 14 次判定（1.95 秒）。
+        Object.assign(form, { shape: 'leihuo', radius: LEIHUO.radius, hits: LEIHUO.pulses,
+          interval: LEIHUO.interval, initialDelay: 0, duration: skill.duration, targetCap: null,
+          nodeRing: LEIHUO.nodeRing, nodeRadius: LEIHUO.nodeRadius })
         break
       case 'sj_wanjian':
         // 2026-11-09 方案A：周天剑阵改用原周天剑域的变速游剑与近身剑意，冷却、伤害不变。
@@ -142,53 +143,35 @@ export function skillForm(id, level = 1, parentLevel = 1, trainedLevel = level) 
   return result
 }
 
-// 青莲剑阵：第 k 环的每一瓣都是判定剑，从阵眼辐射到环半径。第 k 环的瓣以 k·π/8 + j·2π/N − ω_k·t 旋转，
-// 角度递减即顺时针；内环最快、外环最慢，相邻环错开 π/8。
-const QINGLIAN_SPIN = [10.05, 8.17, 6.6]
-// Judgment band half-width, equal to the drawn blade's widest half-width (see QinglianFormationArt).
-export const QINGLIAN_BLADE_HALF_WIDTH = 8
-const TAU = Math.PI * 2
-export function qinglianPetalPose(form, time, ringIndex, petalIndex) {
-  const ring = form.rings[ringIndex]
-  const angle = ringIndex * Math.PI / 8 + petalIndex * TAU / ring.visualPetals - QINGLIAN_SPIN[ringIndex] * time
-  const dx = Math.cos(angle), dy = Math.sin(angle)
-  return { x: dx * ring.radius, y: dy * ring.radius, angle,
-    baseX: 0, baseY: 0, tipX: dx * ring.radius, tipY: dy * ring.radius }
+// 九天雷火剑阵：外圈 8 个节点相对阵心的世界偏移，从正上方起顺时针（世界 y 向上）。
+export function leihuoNodes() {
+  return Array.from({ length: LEIHUO.nodeCount }, (_, i) => {
+    const a = Math.PI / 2 - i * Math.PI * 2 / LEIHUO.nodeCount
+    return { x: Math.cos(a) * LEIHUO.nodeRing, y: Math.sin(a) * LEIHUO.nodeRing }
+  })
 }
-// Pulse p (1-based) judges the ring that is shown p-th: outer, middle, inner.
-export function qinglianRingForPulse(form, pulse) {
-  return form.rings.length - pulse
+// Node k (struck on pulse k+1) whose 75 px reach holds the target and which is its nearest node; -1 when none.
+function leihuoNodeOf(p, r) {
+  const d = leihuoNodes().map(n => Math.hypot(p.x - n.x, p.y - n.y))
+  let k = 0
+  for (let i = 1; i < d.length; i++) if (d[i] < d[k] - 1e-9) k = i
+  return d[k] - r <= LEIHUO.nodeRadius + 1e-9 ? k : -1
 }
-// Does a blade whose angle sweeps [s - span, s] (radians, s in [0, 2π)) pass within
-// ±alpha of a bearing at 0 (mod 2π)?
-function sweepTouches(s, span, alpha) {
-  if (span + 2 * alpha >= TAU) return true
-  for (const k of [-1, 0, 1]) {
-    const low = k * TAU - alpha, high = k * TAU + alpha
-    if (s >= low && s - span <= high) return true
-  }
-  return false
+// Budget share a target takes on one pulse (0 when missed). Pulses 1–8: node k thunder, nearest-node only;
+// pulse 9: pause; pulse 10: the whole circle. Ground fire: node k burns on pulses k+1+2j (j = 1..3), same node rule.
+export function leihuoPulseShare(zone, target, pulse) {
+  const r = target.radius ?? 0, p = { x: target.x - zone.x, y: target.y - zone.y }, k = leihuoNodeOf(p, r)
+  let share = 0
+  if (k >= 0 && pulse === k + 1) share += LEIHUO.thunderShare
+  const after = pulse - (k + 1)
+  if (k >= 0 && after > 0 && after % LEIHUO.fireEvery === 0 && after / LEIHUO.fireEvery <= LEIHUO.fireTicks) share += LEIHUO.fireShare
+  if (pulse === LEIHUO.finalePulse && Math.hypot(p.x, p.y) - r <= LEIHUO.radius + 1e-9) share += LEIHUO.finaleShare
+  return share
 }
-// Judgment hits one target receives from one round: a round is one second, and each
-// petal of the round's ring counts once when its sweep crosses the target. A target
-// is in reach when its edge is within the ring radius (the same test as the target finder).
-export function qinglianRoundHits(form, centre, target, pulse) {
-  const ringIndex = qinglianRingForPulse(form, pulse), ring = form.rings[ringIndex]
-  const r = target.radius ?? 0
-  const dx = target.x - centre.x, dy = target.y - centre.y, d = Math.hypot(dx, dy)
-  if (d - r > ring.radius + 1e-6) return 0
-  const alpha = d <= r + QINGLIAN_BLADE_HALF_WIDTH ? Math.PI : Math.asin((r + QINGLIAN_BLADE_HALF_WIDTH) / d)
-  const bearing = Math.atan2(dy, dx), span = QINGLIAN_SPIN[ringIndex] * form.interval
-  const roundStart = (pulse - 1) * form.interval
-  let hits = 0
-  for (let j = 0; j < ring.visualPetals; j++) {
-    const angle = qinglianPetalPose(form, roundStart, ringIndex, j).angle
-    const s = ((angle - bearing) % TAU + TAU) % TAU
-    if (sweepTouches(s, span, alpha)) hits++
-  }
-  return hits
+// 2026-11-29 打击感：一次判定对某个目标属于哪一下（只给表现层用）：合围 finale、雷剑 thunder、地火 fire。
+export function leihuoPulseRole(share, pulse) {
+  return pulse === LEIHUO.finalePulse ? 'finale' : share >= LEIHUO.thunderShare - 1e-9 ? 'thunder' : 'fire'
 }
-
 // Local coordinates: the caller adds the actual player position. Both renderer
 // and collision use the same radial blade, including the spaces between swords.
 /** Motion clock of the base orbit: advances at the combat-dependent pace while active (TowerRun). */

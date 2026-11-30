@@ -41,7 +41,7 @@ import { newAttackActions, canStartSkill, startSkillAction, validAttackActions, 
 import { validateEquipment, ringDamageModifiers, armorModifiers, equipmentDamageMultiplier, equipmentDefenses } from './TowerEquipment.js'
 import { skillCooldown, castActionTiming, equipmentCastSpeed, equipmentAttackProfile } from './TowerSkillTiming.js'
 import { towerEnemyStats, towerEnemyRadius, ENEMY_INCOMING_DAMAGE_MULTIPLIER } from './TowerEnemyStats.js'
-import { skillForm, skillHitShare, orbitSwordPose, orbitReach, convergenceRainMultiplier, qinglianRoundHits, qinglianRingForPulse } from './TowerSkillForms.js'
+import { skillForm, skillHitShare, orbitSwordPose, orbitReach, convergenceRainMultiplier, leihuoPulseShare, leihuoPulseRole } from './TowerSkillForms.js'
 import { sancaiContains, sancaiTarget } from './TowerSancai.js'
 import { jinghongSpawnDir, JINGHONG_SCAR } from './TowerJinghong.js'
 import { swordQiPoseIndex, swordQiReleaseOffset, swordQiHits, swordQiTravelLimit } from './TowerSwordQi.js'
@@ -441,7 +441,7 @@ function validFormZone(z) {
     && ['radius', 'reach', 'width', 'angle', 'eyes', 'targetCap', 'interval'].every(key => z[key] === form[key])
     && finite(z.startedAt) && finite(z.dirX) && finite(z.dirY)
     && Math.abs(Math.hypot(z.dirX, z.dirY) - 1) <= EPS
-    // A qinglian zone stores the whole cast budget; its hits split it by ring share.
+    // A qinglian (九天雷火) zone stores the whole cast budget; each pulse takes its node or finale share.
     && Math.abs(z.damage - (parent === 'sj_qinglian' ? total : total / form.hits)) <= EPS
     && Math.abs(z.nextAt - (z.startedAt + form.initialDelay + z.pulseIndex * form.interval)) <= EPS
     && Math.abs(z.expiresAt - (z.startedAt + form.duration + (parent === 'sj_sancai' || parent === 'sj_qinglian' ? 0 : .2))) <= EPS
@@ -1593,11 +1593,13 @@ export class TowerRun {
       }
       p.faceX = c.dirX; p.faceY = c.dirY
       if (s.actions.current) { s.actions.current.dirX = c.dirX; s.actions.current.dirY = c.dirY }
-      c.x = p.x; c.y = p.y
+      // 2026-11-29 用户要求：九天雷火剑阵从起阵起就固定在施放处，不随角色移动；其余技能的起手仍跟随角色。
+      const anchored = form.id === 'sj_qinglian'
+      if (!anchored) { c.x = p.x; c.y = p.y }
       const effect = s.effects.find(e => e.id === c.windupEffectId)
-      if (effect) Object.assign(effect, { x: p.x, y: p.y, dirX: c.dirX, dirY: c.dirY,
-        faceX: c.dirX, faceY: c.dirY, toX: p.x + c.dirX * form.reach,
-        toY: p.y + c.dirY * form.reach, locked: c.locked })
+      if (effect) Object.assign(effect, { x: c.x, y: c.y, dirX: c.dirX, dirY: c.dirY,
+        faceX: c.dirX, faceY: c.dirY, toX: c.x + c.dirX * form.reach,
+        toY: c.y + c.dirY * form.reach, locked: c.locked })
       if (c.releaseAt > s.time + EPS) continue
       if (c.pulseIndex > 0) this._notifySkill(onCast, form.id, s.time,
         { x: c.dirX, y: c.dirY }, c.pulseIndex + 1, c.pulseCount, c.startedAt)
@@ -1813,8 +1815,9 @@ export class TowerRun {
           formId: form.id, formLevel: c.level, parentLevel: c.level, targetId: target.id,
           originX: p.x, originY: p.y, dirX: lock.x, dirY: lock.y, faceX: lock.x, faceY: lock.y, ...context })
     } else if (id === 'sj_qinglian') {
-      // The formation stays where it was cast. Its three judgment rounds are resolved in _qinglianPulse.
-      this._zone('qinglian', p.x, p.y, form.radius, base, 0, form.hits, form.targetCap,
+      // 九天雷火剑阵 stays where it was cast (the windup position, c.x/c.y); its 14 pulses (thunder, finale,
+      // ground fire) are resolved in _qinglianPulse.
+      this._zone('qinglian', c.x, c.y, form.radius, base, 0, form.hits, form.targetCap,
         form.interval, false, true, { ...formGeometry(form, 0, s.time), formId: form.id,
           formLevel: c.level, parentLevel: c.level, dirX: dir.x, dirY: dir.y, faceX: dir.x, faceY: dir.y,
           expiresAt: s.time + form.duration, ...context })
@@ -2122,29 +2125,23 @@ export class TowerRun {
       { ...formGeometry(form, pulse, s.time), shape, ...extra, targetIds: targets.map(e => e.id) })
   }
 
-  // Each round (one second) judges one ring: outer, then middle, then inner. Every petal
-  // of that ring that sweeps a target deals its share of the cast budget, so a target in
-  // reach takes 16 + 12 + 8 = 36 hits per cast. Targets are not capped.
+  // 九天雷火剑阵: pulses 1–8 thunder on one node each, 9 pause, 10 finale, plus ground-fire ticks (see leihuoPulseShare).
+  // Each hit carries its role (thunder / finale / fire) for the hit feedback only.
   _qinglianPulse(z, form, outgoing) {
     const s = this.state, pulse = ++z.pulseIndex
-    const ring = form.rings[qinglianRingForPulse(form, pulse)]
-    const perHit = z.damage * ring.share / ring.visualPetals
     const rows = this._targets(z, form.radius)
-      .map(e => ({ e, hits: qinglianRoundHits(form, z, e, pulse) }))
-      .filter(row => row.hits > 0)
-    for (const { e, hits } of rows) {
-      for (let i = 0; i < hits; i++) {
-        outgoing.push({ target: e.id, damage: perHit, direct: true, source: 'sj_qinglian',
-          impact: { skill: form.id, dirX: z.dirX, dirY: z.dirY, pulseIndex: pulse,
-            pulseCount: form.hits, castId: z.id },
-          castContext: z.castContext, weaponCastId: z.weaponCastId })
-      }
+      .map(e => ({ e, share: leihuoPulseShare(z, e, pulse) }))
+      .filter(row => row.share > 0)
+    for (const { e, share } of rows) {
+      outgoing.push({ target: e.id, damage: z.damage * share, direct: true, source: 'sj_qinglian',
+        impact: { skill: form.id, dirX: z.dirX, dirY: z.dirY, pulseIndex: pulse,
+          pulseCount: form.hits, castId: z.id, role: leihuoPulseRole(share, pulse) },
+        castContext: z.castContext, weaponCastId: z.weaponCastId })
     }
     this._effect('qinglian', z.x, z.y, form.radius,
-      { ...formGeometry(form, pulse, s.time), shape: 'lotus', rings: form.rings,
+      { ...formGeometry(form, pulse, s.time), shape: 'leihuo',
         targetIds: rows.map(row => row.e.id) })
   }
-
   // One thrust per pulse on the locked enemy only. A dead or missing target is
   // replaced by the Boss/highest-HP enemy near the sword; with none, the thrust misses.
   _jinghongPulse(z, form, outgoing) {

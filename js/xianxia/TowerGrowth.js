@@ -125,15 +125,19 @@ export const GROWTH_POINT_CAP = 35
 // Retained for shared consumers; research no longer grants skill points.
 export const GROWTH_RESEARCH = freeze([])
 
-// 青莲剑阵的三层判定环，index 0 为内环。每一瓣都是判定剑，三环共用半径 200，
-// 判定剑从阵眼辐射到外环半径。share 为该环一轮的整招预算占比（外 20% → 中 35% → 内 45%）；
-// 一轮内每一瓣对范围内目标各结算一次，单瓣伤害 = share ÷ visualPetals。
-export const QINGLIAN_RINGS = freeze([
-  { radius: 200, share: .45, swords: 8, visualPetals: 8, alpha: .80 },
-  { radius: 200, share: .35, swords: 12, visualPetals: 12, alpha: .70 },
-  { radius: 200, share: .20, swords: 16, visualPetals: 16, alpha: .60 },
-])
-
+// 2026-11-14 用户确认：青莲剑阵推倒重做为九天雷火剑阵（技能 ID 仍为 sj_qinglian；七星方案已放弃）。
+// 阵印为正圆：外圈 8 个雷剑落点（半径 nodeRing，从正上方起顺时针；150 对齐用户阵印图上 8 枚雷印的实测位置），中心 1 个主阵眼。阵不随朝向旋转。
+// 判定共 10 次，间隔 interval：第 1–8 次雷剑依次劈落外圈节点，每个节点半径 nodeRadius 内的目标受整招预算
+// thunderShare（同一目标只归属离它最近的节点）；第 9 次是蓄势停顿，不结算；第 10 次中心主剑落下、雷火合围，
+// 阵内（半径 radius）所有目标受 finaleShare。单个目标最多 1 个节点 + 合围 = 100% 预算。
+// 2026-11-29 用户确认地火额外造成伤害：每个节点被劈中后燃烧 fireTicks×fireEvery 次判定间隔（0.9 秒），
+// 每 fireEvery 次判定（0.3 秒）灼烧一次该节点半径 nodeRadius 内的目标（同样只归属最近节点），每次 fireShare。
+// 最后一个节点的地火在第 pulses 次判定（1.95 秒）烧完。单个目标最多 100% + 3×5% = 115% 预算。
+export const LEIHUO = freeze({
+  radius: 200, nodeRing: 150, nodeCount: 8, nodeRadius: 75, interval: .15,
+  thunderShare: .6, finaleShare: .4, pausePulse: 9, finalePulse: 10,
+  fireShare: .05, fireTicks: 3, fireEvery: 2, pulses: 14,
+})
 export const GROWTH_SKILLS = freeze([
   skill('sj_yujian', {
     // 2026-11-06：1–9级按比例压低，10级不变，御剑前期不再领先、后期保持中庸。
@@ -202,15 +206,17 @@ export const GROWTH_SKILLS = freeze([
     target_cap: 6, single_dps_factor: 1 / .6, hit_assumption: .6,
     rule: '发动起冷却6秒，剑阵持续4秒；飞剑变速游走并带近身剑意；生效期间伤害乘10/7，以每轮最多7击补偿原6秒10击。所有环绕剑对同一目标共用0.6秒命中间隔，不乘剑数。固定4把剑后，6–10级剑扫命中乘1.23–1.26补偿外圈覆盖。',
   }, { ...oldSkills.get('sj_wanjian'), pointCosts: [...activeCosts] }),
-  // 青莲剑阵：持续4秒，前3秒每秒一轮，外层→中层→内层依次判定；同一目标三轮合计36次命中，伤害合计为整招预算。
+  // 九天雷火剑阵（原青莲剑阵）：起阵0.8秒，八口雷剑每0.15秒依次劈落外圈节点，停顿一拍后中心主剑落下、雷火合围。
   skill('sj_qinglian', {
     // 2026-11-09：冷却9→8秒，每次施放伤害不变（先测试再看）。
     // 2026-11-09 用户确认（方案C）：持续3→4秒，只延长莲瓣画面；三轮判定时间与伤害不变。
-    damage: damageCurve(8, 1.15).map((d, i) => d * FORMATION_EARLY_DAMAGE[i]), cooldown: 8, windup: .8, duration: 4,
-    hit_interval: 1, reach: QINGLIAN_RINGS[0].radius, target_cap: null,
+    // 2026-11-14 重做为九天雷火剑阵：持续2.1秒（10次判定间隔0.15秒，合围在1.35秒），伤害曲线、冷却、起阵不变。
+    // 2026-11-29 地火造成伤害：判定增至14次（地火灼烧到1.95秒），单个目标最多115%。
+    damage: damageCurve(8, 1.15).map((d, i) => d * FORMATION_EARLY_DAMAGE[i]), cooldown: 8, windup: .8, duration: 2.1,
+    hit_interval: LEIHUO.interval, reach: LEIHUO.radius, target_cap: null,
     single_dps_factor: 1 / 8, hit_assumption: .6,
-    rule: '起阵0.8秒后三层莲瓣剑环旋转爆发4秒，前3秒每秒一轮判定，第4秒只保留剑环余势、不再结算伤害。第一轮外层16瓣占整招预算20%，第二轮中层12瓣占35%，第三轮内层8瓣占45%；每瓣对范围内每个目标各结算一次，同一目标三轮合计36次命中。攻击目标数不限，不减速敌人。',
-  }, { name: '青莲剑阵', kind: 'active', clear: 0 }),
+    rule: '起阵0.8秒在施放处展开雷火阵印（半径200，阵留在原地）。随后八口雷剑每0.15秒从正上方起顺时针依次劈落外圈八个节点，每个节点对半径75内的目标造成整招预算60%的伤害（同一目标只计离它最近的一个节点）；停顿一拍后中心主剑落下、雷火合围，对阵内所有目标造成整招预算40%的伤害。雷剑劈落后节点燃起地火0.9秒，每0.3秒灼烧一次节点范围内的目标，每次5%（同样只计最近节点），单个目标最多115%。攻击目标数不限，不减速敌人。',
+  }, { name: '九天雷火剑阵', kind: 'active', clear: 0 }),
   skill('sj_line', {
     // 2026-11-09：改为金丹初期可学，各级伤害×1.5（一剑开天按既有继承规则同步）。
     damage: damageCurve(8 * 1.8 * 1.5 * 1.5, 1.10), cooldown: 12, windup: .12,

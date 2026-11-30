@@ -1,82 +1,78 @@
+// 2026-11-14 九天雷火剑阵 (skill id sj_qinglian, rebuilt from 青莲剑阵): the visual timeline sits on the judgment.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import { runInNewContext } from 'node:vm'
-import { skillForm, qinglianPetalPose, QINGLIAN_BLADE_HALF_WIDTH } from '../js/xianxia/TowerSkillForms.js'
-
+import { skillForm, leihuoNodes } from '../js/xianxia/TowerSkillForms.js'
+import { LEIHUO } from '../js/xianxia/TowerGrowth.js'
 const source = stripTypeScriptTypes(
   readFileSync(new URL('../cocos-pilot/assets/scripts/QinglianFormationArt.ts', import.meta.url), 'utf8')
     .replace(/^import .*$/gm, ''),
   { mode: 'transform' },
 ).replace(/^export /gm, '')
 class Color { constructor(r, g, b, a) { this.r = r; this.g = g; this.b = b; this.a = a } }
-const art = runInNewContext(
-  `(()=>{${source};return {qinglianPetals,QINGLIAN_PALETTE,drawQinglianBurst,drawQinglianWindup,qinglianVortexSpin}})()`,
-  { skillForm, qinglianPetalPose, QINGLIAN_BLADE_HALF_WIDTH, Color },
-)
-const { qinglianPetals, QINGLIAN_PALETTE, drawQinglianBurst, drawQinglianWindup, qinglianVortexSpin } = art
-// Records every Graphics call, so tests can tell which strokes and circles were drawn.
-function recorder() {
-  const calls = []
-  const g = { calls, fillColor: null, strokeColor: null, lineWidth: 0 }
-  for (const name of ['moveTo', 'lineTo', 'close', 'fill', 'stroke', 'circle', 'arc', 'rect']) g[name] = () => { calls.push(name) }
-  return g
-}
-
-test('qinglian petals draw 8/12/16 blades, all of them judgment blades from the eye to radius 200', () => {
-  const petals = qinglianPetals(.4, [1, 1, 1], [], 1)
-  for (const ring of [0, 1, 2]) {
-    const mine = petals.filter(petal => petal.ring === ring)
-    assert.equal(mine.length, [8, 12, 16][ring])
-    for (const petal of mine) {
-      assert.ok(Math.abs(Math.hypot(petal.base.x, petal.base.y)) < 1e-6)
-      assert.ok(Math.abs(Math.hypot(petal.tip.x, petal.tip.y) - 200) < 1e-6)
-    }
+const { leihuoFrame, LEIHUO_ART, leihuoMotion } = runInNewContext(`(()=>{${source};return {leihuoFrame,LEIHUO_ART,leihuoMotion}})()`,
+  { leihuoNodes, LEIHUO, Color })
+const L = 43.7, at = t => leihuoFrame(t, L), form = skillForm('sj_qinglian', 1)
+test('nodes and reach rings are drawn at the judgment geometry', () => {
+  const f = at(.5), n = leihuoNodes()
+  assert.equal(f.nodes.length, 8); f.nodes.forEach((p, k) => { assert.equal(p.x, n[k].x); assert.equal(p.y, n[k].y) })
+  assert.equal(f.radius, form.radius); assert.equal(f.nodeRadius, form.nodeRadius)
+})
+test('each thunder sword lands on its own pulse, the finale lands on pulse 10, and all is gone at the end', () => {
+  assert.equal(at(-.8).seal, 0); assert.ok(at(-.05).nodes.every(n => n.on > .99))
+  for (let k = 0; k < 8; k++) {
+    const beat = k * form.interval
+    assert.ok(!at(beat - .001).nodes[k].struck); assert.ok(at(beat + .001).nodes[k].struck)
+    assert.ok(at(beat + .001).bursts.some(b => !b.main && b.x === at(0).nodes[k].x && b.y === at(0).nodes[k].y), `impact ${k + 1}`)
+    assert.ok(at(beat - .02).bolts.length > 0, `bolt leads strike ${k + 1}`)
   }
+  const finale = (LEIHUO.finalePulse - 1) * form.interval
+  assert.equal(LEIHUO_ART.finaleAt, finale)
+  assert.equal(at(finale - .001).finale, 0); assert.equal(at(finale).finale, 1); assert.equal(at(finale).chain.length, 8)
+  assert.ok(at(finale + .001).bursts.some(b => b.main && b.r <= form.radius))
+  assert.ok(at(1.25).charge > 0, 'the centre gathers during the pause')
+  assert.equal(at(form.duration).fade, 0)
 })
-
-test('outer ring fades below the inner ring and windup outlines stay limited', () => {
-  const petals = qinglianPetals(.4, [1, 1, 1], [], 1)
-  const alpha = ring => petals.find(petal => petal.ring === ring).alpha
-  assert.ok(alpha(2) < alpha(0))
-  const windup = qinglianPetals(.1, [.6, 0, 0], [4, 0, 0], 1)
-  assert.equal(windup.length, 4)
-  assert.ok(windup.every(petal => petal.ring === 0))
-})
-
-test('vortex layers spin clockwise, the outer layer faster than the inner one, both starting at zero', () => {
-  const start = qinglianVortexSpin(0)
-  // -0 is a valid zero angle, so compare with ===.
-  assert.ok(start.outer === 0)
-  assert.ok(start.inner === 0)
-  const later = qinglianVortexSpin(1)
-  // Cocos rotation is counter-clockwise when positive, so clockwise means negative.
-  assert.ok(later.outer < 0 && later.inner < 0)
-  assert.ok(Math.abs(later.outer) > Math.abs(later.inner))
-})
-test('the burst and windup draw no judgment blades and no thin circles, only the eye centre', () => {
-  const burst = recorder()
-  drawQinglianBurst(burst, 0, 0, 1.2, 0, 3, 1)
-  assert.equal(burst.calls.filter(name => name === 'arc').length, 0, 'no outer arc blades at the 200 px edge')
-  assert.equal(burst.calls.filter(name => name === 'moveTo').length, 0, 'no radial blade outlines')
-  assert.equal(burst.calls.filter(name => name === 'circle').length, 1, 'only the eye centre dot')
-  const windup = recorder()
-  drawQinglianWindup(windup, 0, 0, .4, .8)
-  assert.equal(windup.calls.filter(name => name === 'stroke').length, 0, 'no windup rune circle')
-  assert.equal(windup.calls.filter(name => name === 'moveTo').length, 0, 'no windup blades')
-})
-test('palette stays in the cool blue-white range without green', () => {
-  // Hue in degrees: green sits near 120, cyan 180, blue 240. The palette must stay in 180–200.
-  const hue = ([r, g, b]) => {
-    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min
-    if (d === 0) return 0
-    if (max === r) return (60 * ((g - b) / d) + 360) % 360
-    if (max === g) return 60 * ((b - r) / d) + 120
-    return 60 * ((r - g) / d) + 240
+// 2026-11-29: each ground fire burns while it deals damage (0.9 s after its strike, last tick) and then dies down.
+test('swords fall straight down tip first and stay planted until the end; fires burn 0.9 s where nodes were struck', () => {
+  for (const s of at(.1).swords) assert.equal(s.angle, -90)
+  for (let k = 0; k < 8; k++) {
+    const struck = k * form.interval
+    assert.ok(at(struck + .9).nodes[k].fire > 0, `fire ${k} burns through its last tick`)
+    assert.equal(at(struck + 1.06).nodes[k].fire, 0, `fire ${k} is out`)
+    assert.equal(at(struck - .01).nodes[k].fire, 0)
   }
-  for (const [name, colour] of Object.entries(QINGLIAN_PALETTE)) {
-    const h = hue(colour)
-    assert.ok(h >= 180 && h <= 200, `${name} hue ${h.toFixed(1)} must sit in the 180–200 cyan band`)
-  }
+  const late = at(1.6)
+  assert.equal(late.swords.length, 9)
+  assert.ok(late.swords.filter(s => !s.main).every((s, k) => Math.abs(s.x - late.nodes[k].x) < 1e-9))
+})
+// 2026-11-29: the seal is animated (turn-in, flowing fire rim, crackling thunder, chase light, ground-fire particles).
+test('motion: turns in during the windup and is locked to the nodes from the first strike', () => {
+  const mo = t => leihuoMotion(t, at(t))
+  assert.ok(mo(-.7).spin < -30); assert.equal(mo(0).spin, 0); assert.equal(mo(1).spin, 0)
+  assert.notEqual(mo(.3).fireA, mo(.6).fireA, 'the fire rim keeps turning'); assert.ok(mo(.3).fireB < 0)
+  const glows = [.2, .5, .8].map(t => mo(t).seals.map(s => s.glow.toFixed(3)).join())
+  assert.equal(new Set(glows).size, 3, 'the chase light moves around the seals')
+  assert.deepEqual(mo(.77), mo(.77), 'same time, same frame (pause-safe)')
+})
+test('motion: ground-fire particles only on burning nodes, rising from the node', () => {
+  const mo = t => leihuoMotion(t, at(t)), n = leihuoNodes()
+  assert.equal(mo(-.1).flames.length, 0)
+  const early = mo(.05).flames; assert.equal(early.length, 8, 'only node 1 burns at 0.05 s')
+  for (const fl of early) { assert.ok(Math.abs(fl.x - n[0].x) < 30); assert.ok(fl.y >= n[0].y - 9 && fl.y <= n[0].y + 57) }
+  assert.equal(mo(1.2).flames.length, 8 * 6, 'nodes 3–8 still burn at 1.2 s'); assert.equal(mo(1.9).flames.length, 8 * 2, 'only nodes 7 and 8 at 1.9 s')
+  assert.equal(mo(2.1).flames.length, 0)
+  assert.ok(mo(.5).embers.every(e => e.alpha >= 0))
+})
+test('impact: each strike flashes and throws sparks at its node; the finale adds a shockwave out to the rim', () => {
+  const mo = t => leihuoMotion(t, at(t)), n = leihuoNodes()
+  const s3 = mo(3 * form.interval + .05)
+  assert.ok(s3.flashes.some(f => Math.abs(f.x - n[3].x) < 1e-9 && Math.abs(f.y - n[3].y) < 1e-9 && f.alpha > 0))
+  assert.ok(s3.sparks.length >= 12); assert.equal(s3.shock, null)
+  const fin = mo(LEIHUO_ART.finaleAt + .3)
+  assert.ok(fin.shock && fin.shock.r > 180 && fin.shock.r <= 210, 'shockwave reaches the 200 px rim')
+  assert.equal(mo(LEIHUO_ART.finaleAt + .45).shock, null)
+  assert.ok(at(-.05).swords[0].trail > 0 && at(.01).swords[0].trail === 0, 'the falling sword trails until it lands')
 })

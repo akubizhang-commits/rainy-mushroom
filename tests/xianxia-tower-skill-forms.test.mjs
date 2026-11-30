@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { TowerRun, validateTowerSnapshot } from '../js/xianxia/TowerRun.js'
 import { GROWTH_SKILLS } from '../js/xianxia/TowerGrowth.js'
-import { skillForm, orbitSwordPose, qinglianPetalPose, qinglianRoundHits } from '../js/xianxia/TowerSkillForms.js'
+import { skillForm, orbitSwordPose, leihuoNodes, leihuoPulseShare, leihuoPulseRole } from '../js/xianxia/TowerSkillForms.js'
 import { resonanceDamageFactor } from '../js/xianxia/TowerResonance.js'
 
 const STEP = 1 / 60
@@ -653,60 +653,42 @@ test('long rainbow gains real damage reach while Tiandi retains approved ranges'
  }
 })
 
-test('qinglian rings are 8/12/16 judgment petals on one 200 radius, with the outer ring the faintest', () => {
+// 2026-11-14: 青莲剑阵 rebuilt as 九天雷火剑阵 (id sj_qinglian): 8 thunder nodes, a pause, then the finale.
+test('leihuo form: 14 pulses 0.15 s apart, 8 nodes clockwise from the top on a 150 ring, no target cap', () => {
   const form = skillForm('sj_qinglian', 1)
-  assert.deepEqual(form.rings.map(ring => ring.radius), [200, 200, 200])
-  assert.deepEqual(form.rings.map(ring => ring.swords), [8, 12, 16])
-  assert.deepEqual(form.rings.map(ring => ring.visualPetals), [8, 12, 16])
-  assert.deepEqual(form.rings.map(ring => ring.share), [.45, .35, .20])
-  assert.ok(form.rings[2].alpha < form.rings[0].alpha)
-  assert.equal(form.hits, 3)
-  assert.equal(form.interval, 1)
-  assert.equal(form.duration, 4)
-  assert.equal(form.targetCap, null)
-  for (const [k, ring] of form.rings.entries()) {
-    // Every visual petal is a judgment blade; each blade starts at the eye and reaches the ring radius.
-    for (let j = 0; j < ring.visualPetals; j++) {
-      const pose = qinglianPetalPose(form, .3, k, j)
-      close(Math.hypot(pose.tipX, pose.tipY), 200)
-      close(Math.hypot(pose.baseX, pose.baseY), 0)
-    }
+  assert.equal(form.shape, 'leihuo'); assert.equal(form.hits, 14); close(form.interval, .15); assert.equal(form.initialDelay, 0)
+  close(form.duration, 2.1); assert.equal(form.targetCap, null); assert.equal(form.radius, 200)
+  const n = leihuoNodes(); assert.equal(n.length, 8)
+  close(n[0].x, 0); close(n[0].y, 150); assert.ok(n[1].x > 0 && n[1].y > 0, 'second node is clockwise (upper right)')
+  for (const p of n) close(Math.hypot(p.x, p.y), 150)
+})
+// 2026-11-29: the ground fire left on each struck node burns 3 times, 0.3 s apart, 5% each (nearest node only).
+test('leihuo judgment: nearest node 60%, its ground fire 3×5%, the finale 40%; pulse 9 has no thunder; nothing outside the circle', () => {
+  const zone = { x: 30, y: -10 }, nodes = leihuoNodes()
+  const shares = t => Array.from({ length: 14 }, (_, i) => leihuoPulseShare(zone, t, i + 1))
+  for (const [k, n] of nodes.entries()) {
+    const v = shares({ x: zone.x + n.x, y: zone.y + n.y, radius: 10 })
+    close(v[k], .6); for (const j of [3, 5, 7]) close(v[k + j - 1] - (k + j === 10 ? .4 : 0), .05)
+    const hit = new Set([k + 1, k + 3, k + 5, k + 7, 10])
+    assert.deepEqual(v.map((x, i) => x > 0 ? i + 1 : 0).filter(Boolean), [...hit].sort((a, b) => a - b))
+    close(v.reduce((a, b) => a + b, 0), 1.15)
+  }
+  assert.deepEqual(shares({ x: zone.x, y: zone.y, radius: 10 }).map((x, i) => x > 0 ? i + 1 : 0).filter(Boolean), [10], 'centre only takes the finale')
+  assert.equal(leihuoPulseShare(zone, { x: zone.x + 209, y: zone.y, radius: 10 }, 10), .4)
+  assert.equal(skillForm('sj_qinglian', 1).nodeRadius, 75)
+  assert.equal(leihuoPulseShare(zone, { x: zone.x + 211, y: zone.y, radius: 10 }, 10), 0)
+  for (let i = 0; i < 400; i++) {
+    const t = { x: zone.x + 260 * Math.cos(i * 1.3) * (i % 9) / 8, y: zone.y + 260 * Math.sin(i * 1.3) * (i % 7) / 6, radius: 8 }
+    const v = shares(t); assert.ok(v.slice(0, 8).filter(x => x >= .6).length <= 1); assert.ok(v.reduce((a, b) => a + b, 0) <= 1.15 + 1e-9)
+    assert.ok(v[8] === 0 || Math.abs(v[8] - .05) < 1e-9, 'pulse 9 only carries ground fire')
+  }
+  // The thunder nodes cover the band from 95 to 178 without gaps; the rim and the centre rely on the finale.
+  for (let a = 0; a < 360; a += 3) for (const d of [95, 150, 178]) {
+    const t = { x: zone.x + d * Math.cos(a * Math.PI / 180), y: zone.y + d * Math.sin(a * Math.PI / 180), radius: 0 }
+    assert.ok(shares(t).slice(0, 8).some(x => x >= .6), `covered at ${a} deg, ${d}`)
   }
 })
-
-test('qinglian spins clockwise with inner rings fastest and each round sweeps at least a full turn', () => {
-  const form = skillForm('sj_qinglian', 1)
-  const speed = k => (qinglianPetalPose(form, 0, k, 0).angle - qinglianPetalPose(form, 1, k, 0).angle)
-  assert.ok(speed(0) > speed(1) && speed(1) > speed(2), 'inner > middle > outer')
-  for (const k of [0, 1, 2]) assert.ok(speed(k) >= Math.PI * 2, `ring ${k} turns a full circle in one round`)
-  // Clockwise: the angle decreases with time.
-  assert.ok(qinglianPetalPose(form, .5, 2, 0).angle < qinglianPetalPose(form, 0, 2, 0).angle)
-})
-
-test('qinglian round judges the outer, middle, then inner ring; each petal in reach hits a target once per round', () => {
-  const form = skillForm('sj_qinglian', 1), centre = { x: 0, y: 0 }
-  for (const [x, radius] of [[10, 5], [60, 5], [120, 8], [185, 5]]) {
-    assert.deepEqual([1, 2, 3].map(pulse => qinglianRoundHits(form, centre, { x, y: 0, radius }, pulse)), [16, 12, 8], `target at ${x}`)
-  }
-  for (let i = 0; i < 40; i++) {
-    const target = { x: 150 * Math.cos(i), y: 150 * Math.sin(i), radius: 5 }
-    assert.deepEqual([1, 2, 3].map(pulse => qinglianRoundHits(form, centre, target, pulse)), [16, 12, 8])
-  }
-})
-
-test('qinglian lands 36 hits in total on a single target and nothing beyond 200 plus its radius', () => {
-  const form = skillForm('sj_qinglian', 1), centre = { x: 0, y: 0 }
-  const total = target => [1, 2, 3].reduce((sum, pulse) => sum + qinglianRoundHits(form, centre, target, pulse), 0)
-  assert.equal(total({ x: 0, y: 0, radius: 5 }), 36)
-  assert.equal(total({ x: 205, y: 0, radius: 5 }), 36, 'edge exactly at the 200 radius')
-  assert.equal(total({ x: 206, y: 0, radius: 5 }), 0)
-  // Each round's share of the total budget is 20/35/45 percent of the per-target sum.
-  const perRound = [1, 2, 3].map(pulse => form.rings[2 - (pulse - 1)].share)
-  assert.deepEqual(perRound, [.20, .35, .45])
-  close(perRound.reduce((sum, share) => sum + share, 0), 1)
-})
-
-test('qinglian casts on an 8 second cooldown, judges three rounds one second apart, lasts 4 seconds and survives snapshot restore', () => {
+test('leihuo casts on an 8 second cooldown, judges 14 pulses 0.15 s apart, lasts 2.1 seconds and survives snapshot restore', () => {
   const run = new TowerRun({ attemptId: 11, floor: 9, seed: 123, xp: 0, hp: 100,
     loadout: { growthVersion: 1, active: { sj_yujian: 1, sj_qinglian: 1 }, passive: {}, evolutions: [], evolutionLevels: {},
       tutorialWaves: 0, weaponId: 'eq_sword_suwen', weaponQuality: 1, weaponRefine: 0 } })
@@ -720,7 +702,7 @@ test('qinglian casts on an 8 second cooldown, judges three rounds one second apa
   close(run.state.cooldowns.sj_qinglian, started + 8)
   const pulseTimes = new Map()
   let zone = null
-  for (let i = 0; i < Math.round(5 * 60); i++) {
+  for (let i = 0; i < Math.round(3 * 60); i++) {
     run.advance(STEP)
     const live = run.state.zones.find(z => z.kind === 'qinglian')
     if (live) {
@@ -731,13 +713,39 @@ test('qinglian casts on an 8 second cooldown, judges three rounds one second apa
     }
   }
   assert.ok(zone, 'the burst zone was created')
-  assert.equal(zone.hits, 3)
-  assert.equal(zone.pulseIndex, 3)
+  assert.equal(zone.hits, 14)
+  assert.equal(zone.pulseIndex, 14)
   assert.equal(zone.ticks, 0)
   assert.equal(zone.targetCap, null)
-  assert.deepEqual([...pulseTimes.keys()].sort(), [1, 2, 3])
-  const times = [1, 2, 3].map(p => pulseTimes.get(p))
-  assert.ok(Math.abs(zone.expiresAt - times[0] - 4) <= 2 * STEP, 'the burst lasts 4 seconds from its first round')
-  for (let i = 1; i < 3; i++) assert.ok(Math.abs((times[i] - times[i - 1]) - 1) <= 2 * STEP, `round ${i + 1} follows one second later`)
+  assert.deepEqual([...pulseTimes.keys()].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
+  const times = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(p => pulseTimes.get(p))
+  assert.ok(Math.abs(zone.expiresAt - times[0] - 2.1) <= 2 * STEP, 'the formation lasts 2.1 seconds from its first strike')
+  for (let i = 1; i < 14; i++) assert.ok(Math.abs((times[i] - times[i - 1]) - .15) <= 2 * STEP, `pulse ${i + 1} follows 0.15 s later`)
   assert.equal(run.state.zones.filter(z => z.kind === 'qinglian').length, 0)
+})
+// 2026-11-29: the formation is fixed where the windup started; moving during the windup does not drag it.
+test('leihuo stays where the windup started even if the player moves before release', () => {
+  const run = new TowerRun({ attemptId: 12, floor: 9, seed: 321, xp: 0, hp: 100,
+    loadout: { growthVersion: 1, active: { sj_yujian: 1, sj_qinglian: 1 }, passive: {}, evolutions: [], evolutionLevels: {},
+      tutorialWaves: 0, weaponId: 'eq_sword_suwen', weaponQuality: 1, weaponRefine: 0 } })
+  for (const key of Object.keys(run.state.cooldowns)) run.state.cooldowns[key] = 99999
+  for (let i = 0; i < 300 && !run.state.enemies.length; i++) run.advance(STEP)
+  const enemy = run.state.enemies[0]; enemy.x = run.state.player.x + 100; enemy.y = run.state.player.y
+  run.state.cooldowns.sj_qinglian = 0
+  run.advance(STEP)
+  const windup = run.state.effects.find(e => e.kind === 'qinglian' && e.phase === 'windup')
+  assert.ok(windup, 'windup started'); const at = { x: windup.x, y: windup.y }
+  let zone = null
+  for (let i = 0; i < 90 && !zone; i++) {
+    run.state.player.x += 2; run.state.player.y += 1
+    run.advance(STEP)
+    const w = run.state.effects.find(e => e.kind === 'qinglian' && e.phase === 'windup')
+    if (w) { close(w.x, at.x); close(w.y, at.y) }
+    zone = run.state.zones.find(z => z.kind === 'qinglian')
+  }
+  assert.ok(zone, 'released'); close(zone.x, at.x); close(zone.y, at.y)
+  assert.ok(Math.hypot(run.state.player.x - at.x, run.state.player.y - at.y) > 20, 'the player really moved away')
+})
+test('leihuo hit role: thunder on its node pulse, finale on pulse 10 (even with fire), fire otherwise', () => {
+  assert.equal(leihuoPulseRole(.6, 3), 'thunder'); assert.equal(leihuoPulseRole(.45, 10), 'finale'); assert.equal(leihuoPulseRole(.05, 12), 'fire')
 })

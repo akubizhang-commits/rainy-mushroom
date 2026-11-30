@@ -1,5 +1,4 @@
 import {Node,Label,UITransform,UIOpacity,Color,isValid} from 'cc';
-import {ELEMENT_NAMES} from './shared/js/xianxia/TowerWeaponElements';
 import {PlayerDamageFeedback} from './shared/js/xianxia/TowerPlayerDamageFeedback';
 import {presentationPreferences} from './TowerPreferences';
 
@@ -43,7 +42,8 @@ export class TowerDamageNumbers {
   for(const group of groups.values()){
    group.sort((a,b)=>b.at-a.at);group.splice(4);
    const newest=group[0],a=newest.anchor;
-   const text=(e:any)=>`${Number(e.damage.toFixed(e.damage<10?1:0))}${e.source==='weapon_bleed'?' · 流血':e.source==='wound'?' · 剑痕':e.source==='weapon_on_hit'?' · '+(e.element==='none'?'附伤':ELEMENT_NAMES[e.element]||'附伤'):''}`;
+   // 2026-11-14 user: floating damage shows the number only (no 流血 / 剑痕 / element / 附伤 suffix).
+   const text=(e:any)=>`${Number(e.damage.toFixed(e.damage<10?1:0))}`;
    // Conservative glyph widths leave space for Chinese labels and the outline.
    const width=Math.max(...group.map(e=>Array.from(text(e)).reduce((sum,ch)=>sum+(ch.charCodeAt(0)>255?1:.68),0)*(e.critical&&e.source!=='weapon_on_hit'?22:18)+12));
    // 2026-11-27: rows used a fixed 44px pitch, so a burst spread into a loose column away from the target.

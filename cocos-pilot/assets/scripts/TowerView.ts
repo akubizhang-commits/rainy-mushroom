@@ -1015,7 +1015,7 @@ export class TowerView {
   const orbitSprites=this.orbitArt.syncTower(this.monsterLayer,s,this.camera,this.characterArt.waistPosition);
   this.formationSprites.clear();
   if(this.convergenceLayer)for(const id of this.convergenceArt.syncTower(this.convergenceLayer,s,this.camera))this.formationSprites.add(id);
-  if(this.qinglianLayer)this.qinglianArt.syncTower(this.qinglianLayer,s,this.camera);
+  if(this.qinglianLayer)this.qinglianArt.syncTower(this.qinglianLayer,s,this.camera,this.formationLayer);
   if(this.formationLayer){
    this.sancaiArt.syncTower(this.world.node,this.formationLayer,s,this.camera,presentationPreferences().reducedMotion)
     .forEach(id=>this.formationSprites.add(id));

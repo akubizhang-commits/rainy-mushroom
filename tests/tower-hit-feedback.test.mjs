@@ -48,3 +48,15 @@ test('hit input validation tolerates missing receipts and does not accept unrela
  assert.equal(skillHitFeedback(null,1),null);assert.equal(skillHitFeedback(undefined,1),null)
  assert.equal(collectHitFeedback([null,{},hit('enemy')],1).length,0)
 })
+// 2026-11-29 九天雷火打击感: roles come from the hit (thunder / finale / fire), not from the last pulse index.
+test('leihuo hit roles: thunder is medium with a light kick, the finale is heavy, ground fire is silent and light', async () => {
+  const { hitImpact: impactOf, skillHitFeedback: poseOf } = await import('../js/xianxia/TowerHitFeedback.js')
+  const hit = role => ({ kind: 'hit', id: role, targetId: 'e', damage: 10, x: 0, y: 0, startedAt: 0, source: 'sj_qinglian',
+    impact: { skill: 'sj_qinglian', dirX: 1, dirY: 0, pulseIndex: role === 'finale' ? 10 : role === 'fire' ? 14 : 3, pulseCount: 14, role } })
+  const thunder = impactOf(hit('thunder')), finale = impactOf(hit('finale')), fire = impactOf(hit('fire'))
+  assert.equal(thunder.tier, 'medium'); assert.equal(thunder.sound, 'drop'); assert.ok(thunder.kick > 0 && thunder.hold > 0)
+  assert.equal(finale.tier, 'heavy'); assert.equal(finale.sound, 'heavy'); assert.ok(finale.kick > thunder.kick && finale.hold > thunder.hold)
+  assert.equal(fire.tier, 'light'); assert.equal(fire.sound, null); assert.equal(fire.kick, 0); assert.equal(fire.terminal, false)
+  const p = r => poseOf(hit(r), .02).strength
+  assert.ok(p('finale') > p('thunder') && p('thunder') > p('fire'))
+})

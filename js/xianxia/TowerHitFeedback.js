@@ -12,7 +12,8 @@ export const HIT_PROFILES = Object.freeze({
   sj_moon_triple: { shape: 'slash', strength: .9, duration: .14 },
   sj_cross: { shape: 'cross', strength: 1.2, duration: .16 },
   sj_wanjian: { shape: 'graze', strength: .55, duration: .11 },
-  sj_qinglian: { shape: 'graze', strength: .35, duration: .12 },
+  // 2026-11-29 九天雷火：雷剑从天而降按 rain（向下压），力度按 role 分（见 LEIHUO_ROLE）。
+  sj_qinglian: { shape: 'rain', strength: .35, duration: .14 },
   evo_wuwo: { shape: 'graze', strength: .72, duration: .12 },
   sj_sancai: { shape: 'rain', strength: .85, duration: .16 },
   sj_formation: { shape: 'rain', strength: .65, duration: .14 },
@@ -24,7 +25,14 @@ export const HIT_PROFILES = Object.freeze({
 })
 // 末击加重倍率（原两仪/四象/万剑归宗×1.35、剑影×1.4；2026-11-09 补惊鸿剑末刺、三才末剑、青莲第三轮）。
 const TERMINAL_WEIGHT = Object.freeze({ sj_formation: 1.35, evo_sixiang: 1.35, evo_wanjian: 1.35, sj_shadow: 1.4,
-  sj_jinghong: 1.35, sj_sancai: 1.35, sj_qinglian: 1.6 })
+  sj_jinghong: 1.35, sj_sancai: 1.35 })
+// 2026-11-29 九天雷火打击感：雷剑每下都是中档带轻震，合围是重击（定格+重音+镜头冲击），地火只做轻微受击、不出声。
+// 只按命中里的 role 决定，不再用“最后一次判定”当末击（最后一次是地火）。
+const LEIHUO_ROLE = Object.freeze({
+  thunder: Object.freeze({ tier: 'medium', sound: 'drop', hold: .05, kick: .16, strength: 1.05 }),
+  finale: Object.freeze({ tier: 'heavy', sound: 'heavy', hold: .1, kick: .5, strength: 1.6 }),
+  fire: Object.freeze({ tier: 'light', sound: null, hold: 0, kick: 0, strength: .3 }),
+})
 
 // 2026-11-09 打击感分档（game-feel）：轻=常驻/多段，中=普通出招，重=大招与末击。
 // 只决定表现：音效、镜头震动、受击怪物的动画定格。不改伤害、碰撞或AI。
@@ -53,6 +61,9 @@ export function hitImpact(hit) {
   if (!hit || hit.kind !== 'hit' || hit.hostile || hit.targetId == null || !(hit.damage > 0)) return null
   const skill = skillOf(hit), meta = hit.impact ?? hit.shadowImpact
   if (!HIT_PROFILES[skill] || !meta || !Number.isInteger(meta.pulseIndex) || !Number.isInteger(meta.pulseCount)) return null
+  const role = skill === 'sj_qinglian' ? LEIHUO_ROLE[meta.role] : null
+  if (role) return { skill, tier: role.tier, terminal: meta.role === 'finale', sound: role.sound, hold: role.hold,
+    gap: HIT_TIERS[role.tier].gap, kick: role.kick * (hit.critical ? 1.3 : 1) }
   const terminal = meta.pulseCount > 1 && meta.pulseIndex === meta.pulseCount
   const tier = terminal && TERMINAL_WEIGHT[skill] ? 'heavy' : BASE_TIER[skill] ?? 'light'
   const t = HIT_TIERS[tier]
@@ -75,9 +86,10 @@ export function skillHitFeedback(hit, time, onset = started(hit)) {
   if (!Number.isFinite(length) || length < 1e-8 ||
     !Number.isInteger(meta.pulseIndex) || !Number.isInteger(meta.pulseCount) ||
     meta.pulseIndex < 1 || meta.pulseIndex > meta.pulseCount) return null
-  const terminal = meta.pulseCount > 1 && meta.pulseIndex === meta.pulseCount
-  let strength = profile.strength * (hit.critical ? 1.15 : 1)
-  if (terminal && TERMINAL_WEIGHT[skill]) strength *= TERMINAL_WEIGHT[skill]
+  const role = skill === 'sj_qinglian' ? LEIHUO_ROLE[meta.role] : null
+  const terminal = role ? meta.role === 'finale' : meta.pulseCount > 1 && meta.pulseIndex === meta.pulseCount
+  let strength = (role ? role.strength : profile.strength) * (hit.critical ? 1.15 : 1)
+  if (!role && terminal && TERMINAL_WEIGHT[skill]) strength *= TERMINAL_WEIGHT[skill]
   // 2026-11-09 打击感：流云斩三斩逐斩加重（与25%/33%/42%伤害分配一致）。
   if (skill === 'sj_arc') strength *= [.85, 1, 1.15][meta.pulseIndex - 1] ?? 1
   strength = Math.min(1.6,strength)
