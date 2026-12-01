@@ -1,0 +1,20 @@
+{
+  "status": "accepted",
+  "note": "white-tiger-hit-death（受击+死亡同一条片段）",
+  "modelId": "model_pruna-p-video-2-pro",
+  "parameters": {
+    "duration": 5,
+    "resolution": "480p",
+    "mode": "cost",
+    "promptUpsampler": "off",
+    "image": "asset_sdvagHTpWgSxuFactVjRZgvD",
+    "seed": 202612013,
+    "prompt": "The exact upright white tiger warrior in the reference stands in place, then is struck by an invisible blow: it flinches once with the head and upper body jerking back, then recovers and returns to the exact original pose and holds it for a moment. Then it is struck again and dies: the knees buckle, it drops to its knees and then falls forward flat onto the ground face down, and it lies completely still until the end. Keep the same view direction, white tiger head, white and black striped fur, silver hair, armor, belt and kilt. Exactly two arms and two legs. The kilt keeps its colour. No walking, turning around, rolling over, thrashing, second flinch, blood, wounds, weapon. It stays at the same spot and size and does not move across the frame. Fixed camera, fixed size, pure uniform bright green #00FF00 background. The whole character stays inside the frame with wide margins at all times. Do not change any colours or tint. No motion blur, motion trails, afterimages, speed lines, smears, glow, energy, coloured light, liquid, spray, projectile, particles, dust, rocks, cracks, shockwave, rings, shadow or text."
+  },
+  "result": {
+    "job": "job_9DDX6fat2Gv9woTXdtrYiKcu",
+    "asset": "asset_XswiLQde9GRnZj6bzhoEJi1m",
+    "video": "white-tiger-hit-death.mp4",
+    "reviewNote": "10-12 绿色拖影、14-30 大量黑色碎片（despeckle 去除）；受击只取 24-28 转头，往返播放，幅度较小。死亡 78-87 跪地垂头；88 起朝镜头扑倒、身体超出下边缘（最多 84px），所以死亡停在跪地垂头姿势，没有完全躺平。图集重排，新帧 256 格。"
+  }
+}

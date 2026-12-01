@@ -1,0 +1,20 @@
+{
+  "status": "accepted",
+  "note": "rhino-hit-death（受击+死亡同一条片段）",
+  "modelId": "model_pruna-p-video-2-pro",
+  "parameters": {
+    "duration": 5,
+    "resolution": "480p",
+    "mode": "cost",
+    "promptUpsampler": "off",
+    "image": "asset_xHFnkJEhmdCehpxpxQSjEUEk",
+    "seed": 202612011,
+    "prompt": "The exact upright rock-armored rhino warrior in the reference stands in place, then is struck by an invisible blow: it flinches once with the head and upper body jerking back, then recovers and returns to the exact original pose and holds it for a moment. Then it is struck again and dies: the knees buckle, it drops to its knees and then falls forward flat onto the ground face down, and it lies completely still until the end. Keep the same view direction, horned head, rock armor and clothing. Exactly two arms and two legs. The armor stays on the body and does not crack or shed pieces. No walking, turning around, rolling over, thrashing, second flinch, blood, wounds, weapon. It stays at the same spot and size and does not move across the frame. Fixed camera, fixed size, pure uniform bright green #00FF00 background. The whole character stays inside the frame with wide margins at all times. Do not change any colours or tint. No motion blur, motion trails, afterimages, speed lines, smears, glow, energy, coloured light, liquid, spray, projectile, particles, dust, rocks, cracks, shockwave, rings, shadow or text."
+  },
+  "result": {
+    "job": "job_s1FFMAzPnupCjPmWgvFYH6Pc",
+    "asset": "asset_cLW8xoFvNZPMbuwcFtiUvjqx",
+    "video": "rhino-hit-death.mp4",
+    "reviewNote": "12-28 碎石飞溅（despeckle 去除），受击用 8-28 抬头后仰；52-72 身体变半透明绿色无法抠像，72-80 仍偏绿，均跳过；死亡 82-92 前扑撑地，94 起静止；90 起角尖碰下边缘，做下边缘淡出。图集按 4096 宽重排。"
+  }
+}
