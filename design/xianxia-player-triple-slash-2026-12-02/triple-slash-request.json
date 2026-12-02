@@ -1,0 +1,38 @@
+{
+  "status": "generated, awaiting user review",
+  "date": "2026-12-02",
+  "purpose": "Player three-hit combo body motion (A1 in docs/xianxia/sect-tower-v1/94-player-skill-motion-plan.md), for 逐月斩 and 流云斩. Presentation only; the player's game position does not change.",
+  "model": "model_pruna-p-video-2-pro",
+  "reference": {
+    "asset": "asset_KJ3LZ3AXDZ4hKZLKaKSJB5ks",
+    "file": "reference-padded.png",
+    "source": "design/xianxia-grounded-character-2026-10-28/continuation/resumed-2026-10-29/side-pose-v2.png (asset_r6e37HqgDQgduGXF2fQziBfN), pasted onto a 1920x1920 #00FF00 canvas so raised-sword poses keep a margin"
+  },
+  "parameters": {
+    "duration": 5,
+    "resolution": "480p",
+    "mode": "cost",
+    "promptUpsampler": false,
+    "seed": 202612022
+  },
+  "prompt": "Animate the exact character in the image, preserving the silver-white high ponytail, blue eyes, androgynous youthful face, pale blue inner robe, white outer robe, silver sash, jade pendant, white boots and the straight silver sword held in the same hand. Fixed orthographic camera, no camera movement, no zoom, right-facing three-quarter side view, constant character scale. Solid uniform #00FF00 background, no floor, no shadow, no text, no particles, no sword glow, no motion trails. The whole body, hair and the full sword stay inside the frame with a wide margin at all times. A fast three-hit sword combo performed facing right: first a rising diagonal cut from low left to high right with a small step forward; second a reverse horizontal sweep at chest height, the torso twisting back; third the sword raised overhead with both hands and a strong downward chop with a deeper lunge step, knees bent. Each cut is distinct and crisp, with a brief stop after the third. Then return to the relaxed ready stance. Hair and robe follow with slight delay. Feet stay on the ground, no jumping, no flying sword.",
+  "results": [
+    {
+      "seed": 202612022,
+      "job": "job_cybbxFKBJyVxzBHsYbn4GUAe",
+      "asset": "asset_DwAs8Dkcq613cYwQiUM4xuTr",
+      "video": "triple-slash.mp4",
+      "cost": "10 CU",
+      "reviewNote": "Three cuts present: 14-28 forward horizontal then rising cut (sword leaves the top at 20-22), 30-48 the body turns to face the camera and sweeps to the left, 50-62 overhead chop with heavy sleeve smear (sword leaves the right edge at 60). Recovery 64-120."
+    },
+    {
+      "seed": 202612023,
+      "job": "job_GSa1K9i6jagWfJKTqaKf7a91",
+      "asset": "asset_nTyQQjcqEdJdsEqNrgiDnxQU",
+      "video": "triple-slash-v2.mp4",
+      "cost": "10 CU",
+      "prompt": "Same as above plus: keeps facing right and never turns to the camera or the left; sword tip always inside the frame, never raised straight up; sleeves close to the arms; no motion blur; a flat horizontal slash toward the front right as the second cut; a pause holding each cut.",
+      "reviewNote": "15-36 raises the sword and cuts diagonally down to the front, small arc blur at 27-33; 48-80 still turns to face the camera and sweeps to the left, then holds; 81-99 overhead raise and downward chop facing right, blur at 87-90; recovery from 100. Sword stays inside the frame."
+    }
+  ]
+}
