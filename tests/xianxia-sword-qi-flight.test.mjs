@@ -129,9 +129,10 @@ for (const [id, rank, count] of [['sj_moon_triple',4,3],['sj_moon_triple',7,3]])
   test(`${id} rank ${rank} travels before hit, pierces targets once per wave and preserves total damage`, () => {
     const run=make(id,rank), target=run.state.enemies[0]
     Object.assign(target,{hp:1e6,maxHp:1e6,radius:5,moveSpeed:0})
-    start(run,id); assert.equal(damageEvents(run,id==='sj_cross'?.32:.25).length,0)
+    // 2026-12-03：逐月斩改为0.35/0.88/1.25秒出刀，等待时间随之延长。
+    start(run,id); assert.equal(damageEvents(run,id==='sj_cross'?.32:.40).length,0)
     assert.ok(run.state.projectiles.some(p=>p.bladeKind))
-    const hits=damageEvents(run,1).filter(e=>e.x===target.x&&e.y===target.y)
+    const hits=damageEvents(run,1.7).filter(e=>e.x===target.x&&e.y===target.y)
     assert.equal(hits.length,count)
     const skill=GROWTH_SKILLS.find(s=>s.id===id)
     close(1e6-target.hp,run.state.player.attack*resonanceDamageFactor(run.state.loadout,skill.id)*skill.damage[rank-1]*500/(500+target.physicalDefense))
@@ -141,7 +142,7 @@ for (const [id, rank, count] of [['sj_moon_triple',4,3],['sj_moon_triple',7,3]])
 test('flying blade persists off-screen, holds its direction, stops at the map and cannot hit during dissolve', () => {
   const run=make('sj_moon_triple',4), enemy=run.state.enemies[0]
   Object.assign(enemy,{hp:1e6,maxHp:1e6,moveSpeed:0})
-  start(run,'sj_moon_triple'); damageEvents(run,.23)
+  start(run,'sj_moon_triple'); damageEvents(run,.40) // 2026-12-03：首刀改为0.35秒出刀
   const shot=run.state.projectiles[0]; assert.ok(shot)
   const y=shot.y
   run.setView?.({xmin:-100,xmax:100,ymin:-100,ymax:100})

@@ -489,7 +489,7 @@ test('formation snapshots bind the complete pulse ledger and geometry to the cap
   }
 })
 
-test('tiandi locks facing but launches from the moving character after pause and restore', () => {
+test('tiandi locks facing and position for the whole cast after pause and restore', () => {
   const run = liveCast('sj_line', 10, 'evo_tiandi', 2, .32)
   const cast = run.state.casts.find(c => c.formId === 'evo_tiandi')
   assert.ok(cast)
@@ -503,10 +503,11 @@ test('tiandi locks facing but launches from the moving character after pause and
     const effect = actor.state.effects.find(e => e.kind === 'tiandi')
     assert.ok(effect)
     assert.equal(effect.x, origin.x)
-    assert.ok(effect.y > origin.y && effect.y < actor.state.player.y, 'origin follows movement until the release step')
+    // 2026-12-03 用户确认：一剑开天施法期间僵直，摇杆不能移动，剑气从原地发出。
+    assert.equal(effect.y, origin.y)
     assert.equal(effect.dirX, origin.dirX)
     assert.equal(effect.dirY, origin.dirY)
-    assert.notEqual(actor.state.player.y, origin.y)
+    assert.equal(actor.state.player.y, origin.y)
   }
   assert.deepEqual(run.snapshot(), restored.snapshot())
 })

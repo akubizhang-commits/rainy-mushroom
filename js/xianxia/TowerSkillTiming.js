@@ -43,8 +43,11 @@ export function skillCastTime(seconds, loadout, scalable = false) {
 
 // Only character-owned phases belong here. Zone pulses and projectile clocks
 // remain in the form data and never pass through this table.
+// Optional third element: per-hit offsets after the windup (default i * .16).
 export const CAST_ACTIONS = Object.freeze({
-  sj_yujian: [.20, .08], sj_arc: [.18, .06], sj_moon: [.18, .06], sj_moon_triple: [.18, .08], sj_cross: [.30, .08],
+  sj_yujian: [.20, .08], sj_arc: [.18, .06], sj_moon: [.18, .06],
+  // 2026-12-03 用户确认：逐月斩改三连斩，整招约1.3秒，0.35/0.88/1.25秒出刀；伤害与冷却不变。
+  sj_moon_triple: [.35, .05, [0, .53, .90]], sj_cross: [.30, .08],
   sj_wanjian: [.18, .06], sj_qinglian: [.8, .4], sj_line: [.35, .08], sj_shadow: [.15, .05], sj_jinghong: [.30, .08],
   sj_sancai: [.25, .05], sj_formation: [.35, .08], evo_wanjian: [.35, .10],
   evo_wuwo: [.20, .05], evo_tiandi: [.45, .10], evo_sixiang: [.45, .10],
@@ -55,15 +58,16 @@ export function equipmentCastSpeed(loadout, xp=0) {
 export function castActionTiming(id, hits = 1, speed = 0) {
   if (!CAST_ACTIONS[id] || !Number.isInteger(hits) || hits < 1
     || !Number.isFinite(speed) || speed < 0) throw new RangeError('Invalid cast timing')
-  const [windup, recovery] = CAST_ACTIONS[id]
+  const [windup, recovery, offsets] = CAST_ACTIONS[id]
+  const offset = i => offsets?.[i] ?? i * .16
   const count = ['sj_arc', 'sj_moon', 'sj_moon_triple', 'sj_line'].includes(id) ? hits : 1
   const ticks = seconds => Math.max(1, Math.ceil(seconds / (1 + speed) * 60 - 1e-9))
   const releases = []
   for (let i = 0; i < count; i++)
-    releases.push(Math.max(i ? releases[i - 1] * 60 + 1 : 1, ticks(windup + i * .16)) / 60)
+    releases.push(Math.max(i ? releases[i - 1] * 60 + 1 : 1, ticks(windup + offset(i))) / 60)
   return {
     releases, windup: releases[0],
     lock: Math.min(releases[0], ticks(windup * 2 / 3) / 60),
-    duration: Math.max(releases.at(-1) * 60 + 1, ticks(windup + (count - 1) * .16 + recovery)) / 60,
+    duration: Math.max(releases.at(-1) * 60 + 1, ticks(windup + offset(count - 1) + recovery)) / 60,
   }
 }

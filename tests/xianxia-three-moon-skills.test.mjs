@@ -38,7 +38,7 @@ test('melee makes three increasing real hits and never creates projectiles',()=>
 })
 for(const [id,count] of [['sj_moon_triple',3]])test(`${id} creates ${count} independent ranged waves, stops at medium range, restores`,()=>{
  const {r}=fixture(id,300),seen=new Map()
- for(let i=0;i<90;i++){
+ for(let i=0;i<140;i++){ // 2026-12-03：逐月斩第三刀改为1.25秒出刀
   r.advance(1/60)
   for(const p of r.state.projectiles.filter(p=>p.source===id)){seen.set(p.id,{...p});assert.ok(p.range<=420);assert.equal(validateTowerSnapshot(r.snapshot()),true);const restored=TowerRun.restore(r.snapshot());assert.deepEqual(restored.snapshot(),r.snapshot())}
  }

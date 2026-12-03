@@ -39,7 +39,7 @@ const isNormalSkill = (e, attack) => e.role === 'normal' && !!attack && attack.k
 import { validateWeapon, weaponDamageModifiers, weaponFlatAttack, weaponAttackRange, rollWeaponAttack,
   weaponAttackProfile, weaponElementBonus, weaponFlatMagicAttack, weaponMagicAttackRange } from './TowerWeapons'
 import { skillElement } from './TowerWeaponElements'
-import { newAttackActions, canStartSkill, startSkillAction, validAttackActions, updateSkillCandidates, nextSkillCandidate } from './TowerAttackActions'
+import { newAttackActions, canStartSkill, startSkillAction, validAttackActions, updateSkillCandidates, nextSkillCandidate, movementLocked } from './TowerAttackActions'
 import { validateEquipment, ringDamageModifiers, armorModifiers, equipmentDamageMultiplier, equipmentDefenses } from './TowerEquipment'
 import { skillCooldown, castActionTiming, equipmentCastSpeed, equipmentAttackProfile } from './TowerSkillTiming'
 import { towerEnemyStats, towerEnemyRadius, ENEMY_INCOMING_DAMAGE_MULTIPLIER } from './TowerEnemyStats'
@@ -76,6 +76,10 @@ const weaponSkill = source => WEAPON_SOURCES[source] ?? source
 const continuousSource = source => ['sancai', 'sj_sancai', 'formation', 'sj_formation', 'evo_sixiang',
   'qinglian', 'sword_rain', 'rain', 'evo_wanjian'].includes(source)
 const BOUNDS = { xmin: -912, xmax: 978, ymin: -1140, ymax: 1020 }
+const TRIPLE_SLASH_STEP = 12 // 2026-12-03 用户确认：逐月斩每刀前进12（合计36），体验后可调
+const TRIPLE_SLASH_STEP_WINDOW = .2
+// Boss召唤的目标物不能被推，与 TowerMonsterMechanics.js 的 objectives 保持一致。
+const UNPUSHABLE_KINDS = Object.freeze(['core', 'crystal', 'pillar', 'egg', 'lock'])
 const PORTALS = FLOOR01.arena.portals
 const ELITE_CORE = [0, 3, 5, 8, 10, 12, 15, 18]
 const BOSS_CORE = [0, 10, 15, 20, 25, 30, 35, 40]
@@ -1218,6 +1222,55 @@ export class TowerRun {
     }
   }
 
+  // 逐月斩每刀在出刀前的窗口内匀速前进 TRIPLE_SLASH_STEP，完全由已存的动作时钟推出，不新增存档字段。
+  _tripleSlashStep() {
+    const s = this.state, a = s.actions.current
+    const { releases } = castActionTiming('sj_moon_triple', a.hits, a.speed)
+    const now = s.time - a.startedAt
+    let length = 0
+    for (let k = 0; k < releases.length; k++) {
+      const window = Math.min(TRIPLE_SLASH_STEP_WINDOW, releases[k] - (k ? releases[k - 1] : 0))
+      // Travel = rate x overlap of this tick with the window, so a cut always totals exactly one step.
+      const overlap = Math.min(now, releases[k]) - Math.max(now - STEP, releases[k] - window)
+      if (overlap > EPS) length += TRIPLE_SLASH_STEP / window * overlap
+    }
+    if (length > EPS) this._pushStep({ x: a.dirX, y: a.dirY }, length)
+  }
+  // 2026-12-03 用户确认：被推的怪受墙、石柱、地图边缘或其他怪挡住时停下，玩家也停在贴身处；
+  // Boss与Boss召唤的目标物推不动并同样挡住玩家；前面的怪身后的怪会被一起推着走（刚性推链）。
+  _pushStep(dir, length) {
+    const s = this.state, p = s.player
+    const living = s.enemies.filter(e => e.hp > 0)
+    const pushable = e => e.role !== 'boss' && !UNPUSHABLE_KINDS.includes(e.temporary?.kind)
+    const chain = [p]
+    for (let grown = true; grown;) {
+      grown = false
+      // Only moving members push further; an immovable member just blocks.
+      const added = living.filter(e => !chain.includes(e) && chain.some(b => (b === p || pushable(b))
+        && (e.x - b.x) * dir.x + (e.y - b.y) * dir.y > 0
+        && distance({ x: b.x + dir.x * length, y: b.y + dir.y * length }, e) < standingDistance(b, e) - EPS))
+        .sort((a, b) => a.id.localeCompare(b.id))
+      if (added.length) { chain.push(...added); grown = true }
+    }
+    const movers = chain.filter(m => m === p || pushable(m))
+    const blockers = living.filter(e => !movers.includes(e))
+    const allowed = t => movers.every(m => clippedRay(m, dir.x, dir.y, t, m.radius, s.arenaVersion) >= t - EPS
+      && blockers.every(o => distance({ x: m.x + dir.x * t, y: m.y + dir.y * t }, o)
+        >= Math.min(standingDistance(m, o), distance(m, o)) - EPS))
+    let travel = length
+    if (!allowed(length)) {
+      let lo = 0, hi = length
+      for (let i = 0; i < 12; i++) {
+        const mid = (lo + hi) / 2
+        if (allowed(mid)) lo = mid; else hi = mid
+      }
+      travel = lo
+    }
+    for (const m of movers) {
+      m.x += dir.x * travel; m.y += dir.y * travel
+      boundActor(m, s.arenaVersion)
+    }
+  }
   _tick(onCast) {
     const s = this.state
     if(s.breakthrough)s.breakthrough.safe=false
@@ -1232,8 +1285,10 @@ export class TowerRun {
     const control = s.monsterControl
     const mechanicSlow = control && s.time < control.slowUntil ? 1 - control.slowFraction : 1
     const slowResistance = this._passive('sj_flight', 'slow_resistance')
+    // 2026-12-03 用户确认：逐月斩、流云斩、一剑开天整个动作锁摇杆（含收招），摇杆也不能转身。
+    const locked = movementLocked(s.actions, s.time)
     // Resist only the strongest slow's magnitude; roots still stop all movement.
-    const movementMultiplier = control && s.time < control.rootUntil ? 0
+    const movementMultiplier = locked || control && s.time < control.rootUntil ? 0
       : 1 - (1 - Math.min(slow, mechanicSlow)) * (1 - slowResistance)
     p.x += s.input.x * p.moveSpeed * STEP * movementMultiplier
     p.y += s.input.y * p.moveSpeed * STEP * movementMultiplier
@@ -1248,13 +1303,14 @@ export class TowerRun {
     }
     if (s.enemies.some(e => e.hp > 0 && distance(oldPlayer, e) >= standingDistance(p, e) - EPS
       && distance(p, e) < standingDistance(p, e) - EPS)) Object.assign(p, oldPlayer)
+    if (locked && s.actions.current.skill === 'sj_moon_triple') this._tripleSlashStep()
     const inputPosition = { x: p.x, y: p.y }
     if (s.view?.followPlayer === true) {
       const dx = p.x - oldPlayer.x, dy = p.y - oldPlayer.y
       s.view.xmin += dx; s.view.xmax += dx
       s.view.ymin += dy; s.view.ymax += dy
     }
-    if (Math.hypot(s.input.x, s.input.y) > EPS) {
+    if (!locked && Math.hypot(s.input.x, s.input.y) > EPS) {
       const dir = facing(s.input.x, s.input.y)
       p.faceX = dir.x; p.faceY = dir.y
     }

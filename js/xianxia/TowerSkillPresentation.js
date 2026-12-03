@@ -13,6 +13,7 @@ import { weaponDamageModifiers } from './TowerWeapons.js'
 import { ELEMENT_NAMES, skillElement } from './TowerWeaponElements.js'
 import { skillCooldown, castActionTiming, equipmentCastSpeed } from './TowerSkillTiming.js'
 import { skillForm, skillHitShare, convergenceRainMultiplier } from './TowerSkillForms.js'
+import { MOVEMENT_LOCKED_SKILLS } from './TowerAttackActions.js'
 
 const skills = new Map(GROWTH_SKILLS.map(s => [s.id, s]))
 const evolutions = new Map(GROWTH_EVOLUTIONS.map(s => [s.id, s]))
@@ -213,7 +214,8 @@ function presentRank(state, id) {
     const baseAction = castActionTiming(form.id, form.hits ?? 1)
     add('baseWindup', '基础施法时间', baseAction.windup, '秒')
     add('windup', '当前施法时间', action.windup, '秒')
-    add('actionDuration', '动作总时长', action.duration, '秒', '含连发与收招，可移动')
+    add('actionDuration', '动作总时长', action.duration, '秒',
+      MOVEMENT_LOCKED_SKILLS.includes(form.id) ? '施法期间不能移动' : '含连发与收招，可移动')
     description += '施法与普攻依次执行；已释放效果独立运行。施法速度不改变持续伤害频率。'
     if (['sj_arc', 'sj_moon', 'sj_moon_triple', 'sj_line'].includes(form.id) && action.releases.length > 1) {
       const intervalRow = rows.find(row => row.key === 'hitInterval')
