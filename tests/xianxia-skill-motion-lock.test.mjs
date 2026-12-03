@@ -221,3 +221,20 @@ test('(j) a monster hit does not cancel the action and the step continues', () =
   until(run, action)
   near(p.x - x, 24, .5, 'cuts 2 and 3 still step')
 })
+test('(k) a rooted 逐月斩 only swings; cuts after the root ends step and push again', () => {
+  const { run, enemy } = fixture({ sj_moon_triple: 10 })
+  const p = run.state.player, contact = p.radius + enemy.radius
+  enemy.x = p.x + contact
+  // Root covers the whole first cut window (release at 21/60 s).
+  run.state.monsterControl.rootUntil = run.state.time + .45
+  const x0 = p.x, y0 = p.y, e0 = enemy.x
+  const action = cast(run, 'sj_moon_triple')
+  while (run.state.time < run.state.monsterControl.rootUntil) {
+    run.advance(STEP)
+    assert.deepEqual({ px: p.x, py: p.y, ex: enemy.x }, { px: x0, py: y0, ex: e0 }, `rooted at ${run.state.time}`)
+  }
+  assert.equal(run.state.actions.current, action, 'the swing continues while rooted')
+  until(run, action)
+  near(p.x - x0, 24, .5, 'cuts 2 and 3 step after the root')
+  near(enemy.x - e0, p.x - x0, 1e-6, 'and push the monster')
+})

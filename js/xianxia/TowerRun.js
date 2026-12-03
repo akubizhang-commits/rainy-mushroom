@@ -1301,7 +1301,9 @@ export class TowerRun {
     }
     if (s.enemies.some(e => e.hp > 0 && distance(oldPlayer, e) >= standingDistance(p, e) - EPS
       && distance(p, e) < standingDistance(p, e) - EPS)) Object.assign(p, oldPlayer)
-    if (locked && s.actions.current.skill === 'sj_moon_triple') this._tripleSlashStep()
+    // 2026-12-04 用户确认：定身优先，定身期间逐月斩只挥剑，不前进也不推怪。
+    if (locked && s.actions.current.skill === 'sj_moon_triple' && !(control && s.time < control.rootUntil))
+      this._tripleSlashStep()
     const inputPosition = { x: p.x, y: p.y }
     if (s.view?.followPlayer === true) {
       const dx = p.x - oldPlayer.x, dy = p.y - oldPlayer.y
