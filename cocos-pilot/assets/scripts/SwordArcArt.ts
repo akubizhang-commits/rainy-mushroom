@@ -10,7 +10,7 @@ const PROFILES={
  // enclosing radius maps directly to the real hit radius. No recentering.
  'tower-v2':{resource:'tower-skill-fx/sword-arc-v2',duration:.25,sizeRatio:816/394,forwardOffset:0},
  'tower-liuyun':{resource:'tower-skill-fx/liuyun-white',duration:.31,sizeRatio:256/140,forwardOffset:0},
- 'tower-ice':{resource:'tower-skill-fx/sword-qi-crescent-ice-down-v1',duration:.25,sizeRatio:1.7,forwardOffset:.85},
+ 'tower-ice':{resource:'tower-skill-fx/sword-qi-crescent-ice-down-v2',duration:.25,sizeRatio:1.7,forwardOffset:.85},
 } as const;
 
 /** Approved Scenario sword slash, shared by tower and survivor presentations.
@@ -45,7 +45,7 @@ export class SwordArcArt {
    const poses=['diagonal','sweep','down'];
    for(let index=0;index<poses.length;index++){
     const pose=poses[index];
-    resources.load(`tower-skill-fx/sword-qi-crescent-ice-${pose}-v1`,ImageAsset,(error,image)=>{
+    resources.load(`tower-skill-fx/sword-qi-crescent-ice-${pose}-v2`,ImageAsset,(error,image)=>{
      if(this.dead)return;
      if(error||!image||image.width!==512||image.height!==512)return;
      image.addRef();const texture=new Texture2D();texture.image=image;

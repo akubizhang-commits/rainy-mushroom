@@ -59,6 +59,13 @@ export function swordQiVisualLift(item) {
     ? 18 + 2 * Math.sin((Number.isFinite(item.startedAt) ? item.startedAt : 0) * 3) : 0)
 }
 
+/** 2026-11-30 玄月斩精修：刀口在 MOON_SWEEP 秒内沿月弧从一端扫到另一端（局部角 -angle/2 → +angle/2）。
+ * 纯表现：伤害仍在出手帧结算，命中反馈与伤害数字推迟到刀口扫过该目标的时刻（revealAt）。 */
+export const MOON_SWEEP = .09
+export function moonSweepFraction(localAngle, angleDeg) {
+  const half = angleDeg * Math.PI / 360
+  return half > 0 && Number.isFinite(localAngle) ? Math.max(0, Math.min(1, (localAngle / half + 1) / 2)) : 0
+}
 export function swordQiSegments(kind, width, pulseIndex=1) {
   const key = `${kind}:${width}:${kind==='crescent'?pulseIndex:0}`
   if (cache.has(key)) return cache.get(key)

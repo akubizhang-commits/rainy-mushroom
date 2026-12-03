@@ -1,16 +1,16 @@
 import {towerResources as resources} from './TowerResources';
 import {Color,ImageAsset,isValid,Node,Sprite,SpriteFrame,Texture2D,UITransform} from 'cc';
-import {swordQiVisualLift,swordQiPoseIndex} from './shared/js/xianxia/TowerSwordQi';
+import {swordQiVisualLift,swordQiPoseIndex,MOON_SWEEP} from './shared/js/xianxia/TowerSwordQi';
 
 type Part={node:Node;sprite:Sprite;ui:UITransform;color:Color};
 type Actor={node:Node;parts:Part[];seen:boolean};
 type Asset={image:ImageAsset|null;texture:Texture2D|null;frame:SpriteFrame|null;requested:boolean};
 const CAP=24;
 const SPECS={
- crescent:{path:'tower-skill-fx/sword-qi-crescent-ice-diagonal-v1',width:512,height:512,anchor:.9319826338639653,anchorY:.5014471780028944,span:512*.7091172214182344},
+ crescent:{path:'tower-skill-fx/sword-qi-crescent-ice-diagonal-v2',width:512,height:512,anchor:.9319826338639653,anchorY:.5014471780028944,span:512*.7091172214182344},
  moonWhite:{path:'tower-skill-fx/sword-qi-moon-sweep-v3',width:1024,height:1024,anchor:.5,anchorY:.5,span:880},
- sweep:{path:'tower-skill-fx/sword-qi-crescent-ice-sweep-v1',width:512,height:512,anchor:.9319826338639653,anchorY:.5014471780028944,span:512*.7091172214182344},
- down:{path:'tower-skill-fx/sword-qi-crescent-ice-down-v1',width:512,height:512,anchor:.9319826338639653,anchorY:.5014471780028944,span:512*.7091172214182344},
+ sweep:{path:'tower-skill-fx/sword-qi-crescent-ice-sweep-v2',width:512,height:512,anchor:.9319826338639653,anchorY:.5014471780028944,span:512*.7091172214182344},
+ down:{path:'tower-skill-fx/sword-qi-crescent-ice-down-v2',width:512,height:512,anchor:.9319826338639653,anchorY:.5014471780028944,span:512*.7091172214182344},
  cross:{path:'tower-skill-fx/sword-qi-cross-v3',width:512,height:512,anchor:.7555981975459283,anchorY:.5,span:472.60467427781646},
 };
 
@@ -93,17 +93,24 @@ export class SwordQiArt {
   actor.node.setPosition(item.x-camera.x,item.y-camera.y+swordQiVisualLift(item));
   actor.node.angle=Math.atan2(dy,dx)*180/Math.PI;
   const dissolved=Number.isFinite(item.dissolveAt)&&time>=item.dissolveAt;
-  const opacity=moon?Math.min(1,(time-started)/.035)*Math.pow(Math.max(0,1-(time-started)/(expires-started)),.65):near?Math.pow(Math.max(0,1-(time-started)/(expires-started)),1.2):
+  // 2026-11-30 精修：玄月斩淡出曲线 .65→.45，弧光在命中后多停留一些（寿命不变）。
+  const opacity=moon?Math.min(1,(time-started)/.05)*Math.pow(Math.max(0,1-(time-started)/(expires-started)),.45):near?Math.pow(Math.max(0,1-(time-started)/(expires-started)),1.2):
    dissolved?Math.pow(Math.max(0,1-(time-item.dissolveAt)/Math.max(.001,expires-item.dissolveAt)),1.35):
    Math.min(1,(time-started)/.055);
+  // 2026-11-30 玄月斩精修：月弧在 MOON_SWEEP 内逆时针转进到位，三层残影随之收拢；
+  // 淡出阶段略向外扩。旋转只是画面，判定区域不变。
+  const age=time-started,life=expires-started,sweep=moon?1-Math.pow(1-Math.min(1,age/MOON_SWEEP),3):1;
+  const lag=moon?(1-sweep)*32:0,grow=moon?1+.06*Math.max(0,Math.min(1,(age-.2)/Math.max(.01,life-.2))):1;
+  const ghost=moon?Math.max(0,1-age/(MOON_SWEEP+.1)):0;
   for(let i=0;i<actor.parts.length;i++){
    const part=actor.parts[i],trail=i>0;
-   part.node.active=!trail||(!near&&kind!=='crescent');
-   part.node.setPosition(trail?-width*.034*i:0,0);
+   part.node.active=!trail||(moon?ghost>0:(!near&&kind!=='crescent'));
+   part.node.setPosition(trail&&!moon?-width*.034*i:0,0);
+   part.node.angle=moon?-lag-(trail?i*9*(1-sweep)+i*2:0):0;
    part.ui.setAnchorPoint(spec.anchor,spec.anchorY);
-   part.ui.setContentSize(width*spec.width/spec.span,width*spec.height/spec.span);
+   part.ui.setContentSize(width*spec.width/spec.span*grow,width*spec.height/spec.span*grow);
    part.sprite.spriteFrame=asset.frame;
-   part.color.a=Math.round(255*opacity*(trail?.09/(i*i):1));
+   part.color.a=Math.round(255*(moon&&trail?Math.min(1,age/.03)*ghost*.42/i:opacity*(trail?.09/(i*i):1)));
    part.sprite.color=part.color;
   }
   this.drawn.add(item.id);

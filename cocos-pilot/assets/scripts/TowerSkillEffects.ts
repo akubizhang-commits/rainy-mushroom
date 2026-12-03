@@ -1,6 +1,6 @@
 import {Color,Graphics} from 'cc';
 import {skillForm,orbitSwordPose,orbitMotionTime} from './shared/js/xianxia/TowerSkillForms';
-import {swordQiSegments,swordQiVisualLift,swordQiPoseIndex} from './shared/js/xianxia/TowerSwordQi';
+import {swordQiSegments,swordQiVisualLift,swordQiPoseIndex,MOON_SWEEP} from './shared/js/xianxia/TowerSwordQi';
 import {SHADOW_LIFT,shadowPreviewLine,shadowHitFeedback} from './shared/js/xianxia/TowerShadow';
 import {sancaiVertices} from './shared/js/xianxia/TowerSancai';
 import {drawQinglianWindup,drawQinglianBurst} from './QinglianFormationArt';
@@ -245,6 +245,68 @@ export class TowerSkillEffects {
    this.blade(g,e.x-this.cx,e.y-this.cy+SHADOW_LIFT,e.toX-this.cx,e.toY-this.cy+SHADOW_LIFT,10,255*fade,false);
   }
  }
+ /** 2026-11-30 玄月斩精修（前景层）：扫过月弧的亮刀口、弧内一闪的月光、收尾碎光，
+  * 以及刀口到达时被扫中目标身上的弯月剑痕。几何与战斗判定同一椭圆（沿出招方向 r、侧向 r/2）。 */
+ drawMoonAccents(g:Graphics,s:any,camera:{x:number;y:number}){
+  if(!s?.player||s.player.hp<=0||!Number.isFinite(s.time))return;
+  const time=s.time;
+  for(const e of s.effects||[]){
+   if(e.kind==='cross'&&e.source==='sj_moon'&&!e.hostile)this.moonSweep(g,e,time,camera);
+   else if(e.kind==='hit'&&e.source==='sj_moon'&&!e.hostile&&e.damage>0&&Number.isFinite(e.revealAt))this.moonScar(g,e,time,camera);
+  }
+ }
+ private moonSweep(g:Graphics,e:any,time:number,camera:{x:number;y:number}){
+  const started=e.startedAt,life=e.expiresAt-started,age=time-started,R=e.radius;
+  const d=Math.hypot(e.dirX,e.dirY);
+  if(![started,life,age,R,d].every(Number.isFinite)||age<0||age>=life||R<=0||d<1e-8)return;
+  const ux=e.dirX/d,uy=e.dirY/d,cx=e.x-camera.x,cy=e.y-camera.y+swordQiVisualLift(e);
+  const half=(Number.isFinite(e.angle)?e.angle:300)*Math.PI/360;
+  const at=(a:number,k=1)=>{const lx=R*k*Math.cos(a),ly=R*.5*k*Math.sin(a);return [cx+lx*ux-ly*uy,cy+lx*uy+ly*ux]};
+  const k=Math.min(1,age/MOON_SWEEP),sweep=1-Math.pow(1-k,3),head=-half+2*half*sweep;
+  // Inner moonlight wash: flashes while the edge travels, gone ~.12s later.
+  const flash=age<MOON_SWEEP?1:Math.max(0,1-(age-MOON_SWEEP)/.07);
+  if(flash>0){
+   this.paint(g,150,212,240,28*flash);
+   const steps=28;
+   for(let i=0;i<=steps;i++){const p=at(-half+(head+half)*i/steps,.97);if(i===0)g.moveTo(p[0],p[1]);else g.lineTo(p[0],p[1])}
+   for(let i=steps;i>=0;i--){const p=at(-half+(head+half)*i/steps,.8);g.lineTo(p[0],p[1])}
+   g.close();g.fill();
+  }
+  // Bright leading edge with a short tapering tail along the arc.
+  const edge=age<MOON_SWEEP?1:Math.max(0,1-(age-MOON_SWEEP)/.025);
+  if(edge>0){
+   const tail=.55,n=8;
+   for(const [w,r,gg,b,a] of [[14,150,212,240,70],[4.5,238,250,255,240]]){
+    for(let i=1;i<=n;i++){
+     const a0=head-tail*(1-(i-1)/n),a1=head-tail*(1-i/n);if(a1<-half)continue;
+     const p0=at(Math.max(-half,a0)),p1=at(a1),t=i/n;
+     this.lineColor(g,r,gg,b,a*edge*t,w*(.35+.65*t));g.moveTo(p0[0],p0[1]);g.lineTo(p1[0],p1[1]);g.stroke();
+    }
+   }
+  }
+  // Closing: fine moonlight shards drift off the rim while the arc fades.
+  const u=(age-.2)/Math.max(.01,life-.2);
+  if(u>0&&u<1){
+   for(let i=0;i<10;i++){
+    const a=-half+(i+.5)/10*2*half,p=at(a,1+.1*u+.03*(i%3));
+    const tx=-R*Math.sin(a),ty=R*.5*Math.cos(a),tl=Math.hypot(tx,ty)||1;
+    const wx=(tx*ux-ty*uy)/tl,wy=(tx*uy+ty*ux)/tl,len=(9-4*u)*(1+(i%2)*.4),wid=2.2*(1-u)+.7;
+    const x=p[0]+wx*u*24,y=p[1]+wy*u*24;
+    this.paint(g,i%2?226:200,i%2?244:230,255,225*(1-u));
+    g.moveTo(x+wx*len,y+wy*len);g.lineTo(x-wy*wid,y+wx*wid);g.lineTo(x-wx*len,y-wy*len);g.lineTo(x+wy*wid,y-wx*wid);g.close();g.fill();
+   }
+  }
+ }
+ private moonScar(g:Graphics,e:any,time:number,camera:{x:number;y:number}){
+  const age=time-e.revealAt;if(!(age>=0&&age<.3)||!Number.isFinite(e.x+e.y))return;
+  const dx=e.impact?.dirX??1,dy=e.impact?.dirY??0,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;
+  const lift=Math.max(20,Math.min(88,(e.targetRadius||18)*1.25));
+  const r=34+Math.min(12,(e.targetRadius||18)*.4),cx=e.x-camera.x-ux*r*.85,cy=e.y-camera.y+lift-uy*r*.85;
+  const base=Math.atan2(uy,ux),open=Math.min(1,age/.05),fade=age<.1?1:Math.max(0,1-(age-.1)/.2),span=.6*open;
+  for(const [w,c0,c1,c2,a] of [[7,150,212,240,90],[2.2,238,250,255,240]]){
+   this.lineColor(g,c0,c1,c2,a*fade,w*(.6+.4*fade));g.arc(cx,cy,r,base-span,base+span,true);g.stroke();
+  }
+ }
  /** Only real positive-damage events can produce the short foreground slash. */
  drawWuwoHits(g:Graphics,s:any,camera:{x:number;y:number}){
   if(!s?.player||s.player.hp<=0)return;
@@ -253,10 +315,11 @@ export class TowerSkillEffects {
    if(e.kind!=='hit'||e.source!=='evo_wuwo'||!(e.damage>0)||age<0||age>=.18
     ||!Number.isFinite(e.x+e.y))continue;
    const fade=Math.pow(1-age/.18,1.5),x=e.x-camera.x,y=e.y-camera.y+(e.targetRadius||18)*.8;
-   const length=12+Math.min(7,e.targetRadius||18)*.6;
-   this.lineColor(g,106,218,247,110*fade,5);
+   // 2026-11-30 精修：剑痕加长加粗（旧值长 12+、宽 5/1.8）。
+   const length=(16+Math.min(7,e.targetRadius||18)*.8)*(.8+.2*fade);
+   this.lineColor(g,106,208,236,120*fade,8);
    g.moveTo(x-length,y-length*.5);g.lineTo(x+length,y+length*.5);g.stroke();
-   this.lineColor(g,230,255,255,250*fade,1.8);
+   this.lineColor(g,230,255,255,250*fade,2.6);
    g.moveTo(x-length,y-length*.5);g.lineTo(x+length,y+length*.5);g.stroke();
   }
  }
@@ -319,7 +382,7 @@ export class TowerSkillEffects {
   }
  }
  private item(g:Graphics,e:any,time:number,zone:boolean){
-  const started=e.startedAt??((e.expiresAt??time+.25)-.25);
+  const started=e.revealAt??e.startedAt??((e.expiresAt??time+.25)-.25);
   if(!Number.isFinite(e.x+e.y)||time<started||Number.isFinite(e.expiresAt)&&time>=e.expiresAt)return;
   const life=Math.max(.001,(e.expiresAt??started+.25)-started);
   const progress=Math.max(0,Math.min(1,(time-started)/life));

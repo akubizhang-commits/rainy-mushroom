@@ -77,7 +77,7 @@ test('wuwo foreground feedback requires positive real damage and expires after .
  art.drawWuwoHits(g,state,camera);assert.equal(g.calls.length,0)
  state.effects=[hit];art.drawWuwoHits(g,state,camera)
  assert.equal(g.calls.filter(c=>c[0]==='stroke').length,2)
- assert.equal(g.calls[0][1],23.8);assert.equal(g.calls[0][2],57.9)
+ assert.equal(g.calls[0][1],18.4);assert.ok(Math.abs(g.calls[0][2]-55.2)<1e-9)
  g.calls=[];art.draw(g,state,camera);assert.equal(g.calls.length,0,'no duplicate background flash')
  state.time=10.181;art.drawWuwoHits(g,state,camera);assert.equal(g.calls.length,0)
 })

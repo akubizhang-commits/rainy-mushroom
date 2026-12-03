@@ -23,8 +23,8 @@ export class TowerDamageNumbers {
   for(const [id,a] of this.anchors)if(s.time-a.at>1)this.anchors.delete(id);
   for(const e of s.effects||[]){
    if(e.kind!=='hit'||!(e.damage>0)||!e.id||this.receipts.has(e.id))continue;
-   const at=e.startedAt??s.time;
-   if(s.time-at>=.65)continue;
+   const at=e.revealAt??e.startedAt??s.time;
+   if(s.time<at||s.time-at>=.65)continue;
    const anchor=this.anchors.get(e.targetId);
    this.receipts.set(e.id,{...e,at,anchor:anchor?{...anchor}:{x:e.x,y:e.y+Math.max(40,e.targetRadius||20),halfWidth:30}});
   }

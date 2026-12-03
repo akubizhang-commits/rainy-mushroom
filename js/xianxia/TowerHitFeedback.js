@@ -38,9 +38,9 @@ const LEIHUO_ROLE = Object.freeze({
 // 只决定表现：音效、镜头震动、受击怪物的动画定格。不改伤害、碰撞或AI。
 const BASE_TIER = Object.freeze({
   sj_yujian: 'light', sj_wanjian: 'light', sj_qinglian: 'light', evo_wuwo: 'light', sj_formation: 'light', evo_sixiang: 'light',
-  sj_arc: 'medium', sj_moon: 'medium', sj_moon_triple: 'medium', sj_shadow: 'medium', sj_sancai: 'medium',
+  sj_arc: 'medium', sj_moon_triple: 'medium', sj_shadow: 'medium', sj_sancai: 'medium',
   sj_jinghong: 'medium', evo_wanjian: 'medium', sj_mark: 'medium',
-  sj_line: 'heavy', sj_cross: 'heavy', evo_tiandi: 'heavy', sj_gate: 'heavy',
+  sj_line: 'heavy', sj_moon: 'heavy', sj_cross: 'heavy', evo_tiandi: 'heavy', sj_gate: 'heavy',
 })
 const SOUND_OF = Object.freeze({
   sj_arc: 'slash', sj_shadow: 'slash', sj_moon: 'crescent', sj_moon_triple: 'crescent', sj_cross: 'crescent',
@@ -51,11 +51,21 @@ const SOUND_OF = Object.freeze({
 // 已有专属音效或镜头冲击的来源不再重复。
 const OWN_SOUND = new Set(['sj_mark', 'sj_gate'])
 const OWN_KICK = new Set(['evo_tiandi', 'evo_wanjian', 'sj_gate'])
+// 2026-11-30 全技能打击感：轻击也有极短定格，中档加轻震，重击定格和震动加大（只改表现）。
 export const HIT_TIERS = Object.freeze({
-  light: Object.freeze({ hold: 0, kick: 0, gap: .08 }),
-  medium: Object.freeze({ hold: .04, kick: 0, gap: .07 }),
-  heavy: Object.freeze({ hold: .07, kick: .32, gap: .1 }),
+  light: Object.freeze({ hold: .025, kick: 0, gap: .08 }),
+  medium: Object.freeze({ hold: .05, kick: .2, gap: .07 }),
+  heavy: Object.freeze({ hold: .085, kick: .4, gap: .1 }),
 })
+// 2026-11-30 命中闪光/火花的颜色跟随技能主色，按 2026-11-29 色调统一收淡（与两仪、三才、四象一致）。
+export const HIT_TINT = Object.freeze({
+  basic_attack: [214, 232, 244], sj_yujian: [160, 214, 236], sj_arc: [196, 226, 242], sj_moon: [160, 204, 240],
+  sj_moon_triple: [136, 186, 238], sj_cross: [168, 200, 230], sj_wanjian: [160, 222, 226], sj_qinglian: [214, 226, 248],
+  sj_line: [140, 202, 246], sj_shadow: [195, 186, 250], sj_jinghong: [176, 234, 240], sj_sancai: [204, 234, 212],
+  sj_formation: [236, 236, 232], sj_mark: [140, 226, 200], sj_gate: [222, 236, 250], evo_wanjian: [156, 210, 246],
+  evo_tiandi: [170, 220, 252], evo_wuwo: [160, 220, 230], evo_sixiang: [232, 216, 176],
+})
+export const hitTint = skill => HIT_TINT[skill] ?? [214, 232, 244]
 /** Presentation-only response for one settled positive hit, or null. */
 export function hitImpact(hit) {
   if (!hit || hit.kind !== 'hit' || hit.hostile || hit.targetId == null || !(hit.damage > 0)) return null
@@ -72,7 +82,8 @@ export function hitImpact(hit) {
     kick: OWN_KICK.has(skill) ? 0 : t.kick * (hit.critical ? 1.3 : 1) }
 }
 const skillOf = hit => hit.impact?.skill ?? (hit.source === 'shadow' ? 'sj_shadow' : hit.source)
-const started = hit => hit?.startedAt ?? hit?.expiresAt - .25
+// revealAt: presentation delay (玄月斩 sweep); damage itself settled at startedAt.
+const started = hit => hit?.revealAt ?? hit?.startedAt ?? hit?.expiresAt - .25
 export function skillHitFeedback(hit, time, onset = started(hit)) {
   if (!hit || hit.kind !== 'hit' || hit.hostile || hit.targetId == null ||
     !Number.isFinite(hit.damage) || hit.damage <= 0 || ![time,hit.x,hit.y,onset].every(Number.isFinite)) return null
@@ -108,7 +119,8 @@ export function skillHitFeedback(hit, time, onset = started(hit)) {
     if(pose){x=pose.x;y=pose.y;scaleX=pose.scaleX;scaleY=pose.scaleY}
   }
   const lift=skill==='sj_shadow'?37:Math.max(20,Math.min(88,(hit.targetRadius||18)*1.25))
-  return {hit,skill,shape:profile.shape,age,fade,strength,terminal,dx,dy,x,y,scaleX,scaleY,lift}
+  const tier=role ? role.tier : terminal && TERMINAL_WEIGHT[skill] ? 'heavy' : BASE_TIER[skill] ?? 'light'
+  return {hit,skill,shape:profile.shape,age,fade,strength,terminal,dx,dy,x,y,scaleX,scaleY,lift,tier,tint:hitTint(skill)}
 }
 
 /** One local response per target. Hits arriving within 80ms share an onset;

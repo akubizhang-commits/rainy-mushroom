@@ -39,7 +39,8 @@ export class TowerHitImpact {
   const prefs=presentationPreferences();let played=0,kick=0;
   for(const e of s.effects||[]){
    if(e?.kind!=='hit'||!e.id||this.seen.has(e.id))continue;
-   const at=e.startedAt??e.expiresAt-.25;if(!Number.isFinite(at)||s.time-at>.12)continue;
+   // revealAt: 玄月斩 sweep delays feedback until the edge reaches the target.
+   const at=e.revealAt??e.startedAt??e.expiresAt-.25;if(!Number.isFinite(at)||s.time<at||s.time-at>.12)continue;
    this.seen.add(e.id);
    const impact=hitImpact(e);if(!impact)continue;
    if(impact.sound&&played<MAX_PER_FRAME&&s.time-(this.lastSound.get(impact.sound)??-9)>=impact.gap){
@@ -68,7 +69,8 @@ export class TowerHitImpact {
  cameraKick(time:number){
   if(this.trauma<=0||presentationPreferences().reducedMotion)return {x:0,y:0};
   const k=this.trauma*this.trauma;
-  return {x:6*k*Math.sin(time*61),y:3.5*k*Math.sin(time*83+1.3)};
+  // 2026-11-30: amplitude 6/3.5 → 9/5.5 px so medium hits register; still a smooth decaying sway.
+  return {x:9*k*Math.sin(time*61),y:5.5*k*Math.sin(time*83+1.3)};
  }
 
  /** Animation time for a monster: frozen at the hit moment while the hold lasts.

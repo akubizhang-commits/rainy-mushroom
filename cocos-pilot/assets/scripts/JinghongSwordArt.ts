@@ -3,8 +3,9 @@ import {Color,Graphics,ImageAsset,isValid,Node,Sprite,SpriteFrame,Texture2D,UITr
 import {jinghongSwordOffset,JINGHONG_HOLD,JINGHONG_LEAD,JINGHONG_SCAR,JINGHONG_SPAWN_DISTANCE,JINGHONG_EXIT_RATIO} from './shared/js/xianxia/TowerJinghong';
 
 // 2026-11-09：重剑剑体复用断流剑手持图（design/xianxia-jinghong-sword-2026-11-09），剑尖朝 +X。
-const ART={path:'tower-skill-fx/jinghong-sword-v1',width:691,height:154};
-const SWORD_LENGTH=176,POOL=6;
+// 2026-11-30 用户反馈重剑太大、不够精细：改用守山剑手持图（jinghong-sword-v2，v1 保留），显示长度 176→144px。
+const ART={path:'tower-skill-fx/jinghong-sword-v2',width:689,height:118};
+const SWORD_LENGTH=144,POOL=6;
 const GLOW=[109,224,248],CORE=[237,255,255];
 type Actor={node:Node;ui:UITransform;sprite:Sprite;opacity:UIOpacity};
 const lift=(r:number)=>Math.max(20,Math.min(88,(r||18)*1.25));
@@ -72,14 +73,14 @@ export class JinghongSwordArt {
    const reach=JINGHONG_SPAWN_DISTANCE*.85,fade=Math.min(1,o.age/.1)*(o.age<JINGHONG_HOLD?.55:0);
    this.line(g,x,y,x+o.dirX*reach,y+o.dirY*reach,GLOW,60*fade,2);
    // Spawn flash.
-   if(o.age<.1){this.fill.set(CORE[0],CORE[1],CORE[2],Math.round(170*(1-o.age/.1)));g.fillColor=this.fill;g.circle(x,y,12+o.age*120);g.fill()}
+   if(o.age<.1){this.fill.set(CORE[0],CORE[1],CORE[2],Math.round(110*(1-o.age/.1)));g.fillColor=this.fill;g.circle(x,y,8+o.age*80);g.fill()}
   }else{
    // Short speed streak behind the sword during the dash.
    this.line(g,x,y,x-o.dirX*90,y-o.dirY*90,GLOW,110,7);this.line(g,x,y,x-o.dirX*90,y-o.dirY*90,CORE,200,2);
   }
   // Cyan rim under the steel sprite ties the sword to its scar.
   const hx=o.dirX*SWORD_LENGTH*.46*scale,hy=o.dirY*SWORD_LENGTH*.46*scale;
-  this.line(g,x-hx,y-hy,x+hx,y+hy,GLOW,70*alpha,14*scale);this.line(g,x-hx,y-hy,x+hx,y+hy,GLOW,120*alpha,6*scale);
+  this.line(g,x-hx,y-hy,x+hx,y+hy,GLOW,60*alpha,10*scale);this.line(g,x-hx,y-hy,x+hx,y+hy,GLOW,110*alpha,4*scale);
   a.opacity.opacity=Math.round(255*alpha);
   a.node.setPosition(x,y);a.node.angle=angle*180/Math.PI;
   a.ui.setContentSize(SWORD_LENGTH*scale,SWORD_LENGTH*ART.height/ART.width*scale);

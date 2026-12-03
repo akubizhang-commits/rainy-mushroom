@@ -1024,7 +1024,7 @@ export class TowerView {
   }
   if(p.hp<=0){this.arcArt.reset();this.lineArt.reset();this.convergenceArt.reset();this.qinglianArt.reset();this.tiandiArt.reset();this.crossBurstArt.reset();this.qiArt.reset();}
    this.skillEffects?.draw(g,s,this.camera,arcSprites,lineSprites,tiandiSprites,combinedQiSprites,orbitSprites,this.formationSprites,this.characterArt.waistPosition,shadowSprites,this.hitArt.covered);
-  this.hitArt.draw(this.foreground,this.camera);
+  this.hitArt.draw(this.foreground,this.camera);this.hitArt.flash(this.foreground?.node,this.camera);
 
   if(p.hp>0&&s.armorState?.shield>0&&s.time<s.armorState.shieldUntil){
    const shield=this.foreground;shield.strokeColor=C('#A8DBE7');shield.lineWidth=3;
@@ -1034,6 +1034,7 @@ export class TowerView {
   if(this.jinghongLayer)this.jinghongArt.sync(this.jinghongLayer,s,this.camera);
   const legacyHits={...s,effects:(s.effects||[]).filter((e:any)=>!this.hitArt.covered.has(e.id))};
   this.skillEffects?.drawWuwoHits(this.foreground,legacyHits,this.camera);
+  this.skillEffects?.drawMoonAccents(this.foreground,s,this.camera);
   this.skillEffects?.drawShadowHits(this.foreground,legacyHits,this.camera);
   // All attack markers share world coordinates; only elites keep world nameplates.
   const paintedWarnings=new Set<string>();
@@ -1452,7 +1453,7 @@ export class TowerView {
   this.shadowArt.destroy();this.shadowLayer=null;
   this.sancaiArt.destroy();
   this.monsterMechanics?.destroy();this.monsterMechanics=null;
-  this.clearBattleFeedback();this.hitImpact?.destroy();this.jinghongArt?.destroy();this.ritual?.destroy();this.ritualAudio.destroy();this.skillEffects=null;this.flightSwordArt.destroy();this.flightArt.destroy();this.flightLayer=null;this.ningshenArt.destroy();this.ningshenLayer=null;this.jianguArt.destroy();this.jianguLayer=null;this.bumieArt.destroy();this.bumieLayer=null;this.jianxinArt.destroy();this.jianxinLayer=null;this.arcArt.destroy();this.arcLayer=null;this.burstArt.destroy();this.burstLayer=null;this.convergenceArt.destroy();this.convergenceLayer=null;this.qinglianArt.destroy();this.qinglianLayer=null;this.lineArt.destroy();this.lineLayer=null;this.tiandiArt.destroy();this.tiandiLayer=null;this.crossBurstArt.destroy();this.qiArt.destroy();this.qiLayer=null;this.orbitArt.destroy();this.formationArt.destroy();this.sixiangArt.destroy();this.formationLayer=null;this.bodyFallbacks.clear();this.environmentArt.destroy();this.hudArt.destroy();this.stoneArt.destroy();this.projectileArt.destroy();this.monsterArt.destroy();this.characterArt.destroy();this.platform.destroy();this.menu?.destroy();this.root.destroy();
+  this.clearBattleFeedback();this.hitImpact?.destroy();this.hitArt?.destroy();this.jinghongArt?.destroy();this.ritual?.destroy();this.ritualAudio.destroy();this.skillEffects=null;this.flightSwordArt.destroy();this.flightArt.destroy();this.flightLayer=null;this.ningshenArt.destroy();this.ningshenLayer=null;this.jianguArt.destroy();this.jianguLayer=null;this.bumieArt.destroy();this.bumieLayer=null;this.jianxinArt.destroy();this.jianxinLayer=null;this.arcArt.destroy();this.arcLayer=null;this.burstArt.destroy();this.burstLayer=null;this.convergenceArt.destroy();this.convergenceLayer=null;this.qinglianArt.destroy();this.qinglianLayer=null;this.lineArt.destroy();this.lineLayer=null;this.tiandiArt.destroy();this.tiandiLayer=null;this.crossBurstArt.destroy();this.qiArt.destroy();this.qiLayer=null;this.orbitArt.destroy();this.formationArt.destroy();this.sixiangArt.destroy();this.formationLayer=null;this.bodyFallbacks.clear();this.environmentArt.destroy();this.hudArt.destroy();this.stoneArt.destroy();this.projectileArt.destroy();this.monsterArt.destroy();this.characterArt.destroy();this.platform.destroy();this.menu?.destroy();this.root.destroy();
   this.portraitGraphics=null;this.portraitRealm='';
  }
 }

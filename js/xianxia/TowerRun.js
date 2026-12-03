@@ -44,7 +44,7 @@ import { towerEnemyStats, towerEnemyRadius, ENEMY_INCOMING_DAMAGE_MULTIPLIER } f
 import { skillForm, skillHitShare, orbitSwordPose, orbitReach, convergenceRainMultiplier, leihuoPulseShare, leihuoPulseRole } from './TowerSkillForms.js'
 import { sancaiContains, sancaiTarget } from './TowerSancai.js'
 import { jinghongSpawnDir, JINGHONG_SCAR } from './TowerJinghong.js'
-import { swordQiPoseIndex, swordQiReleaseOffset, swordQiHits, swordQiTravelLimit } from './TowerSwordQi.js'
+import { swordQiPoseIndex, swordQiReleaseOffset, swordQiHits, swordQiTravelLimit, MOON_SWEEP, moonSweepFraction } from './TowerSwordQi.js'
 import { newYujianState, yujianGenerationInterval, retimeYujian, turnYujian, yujianHeading, yujianHoverPose, stepYujianFlight,
   yujianVisualPose, validYujianState, validYujianShot, avoidYujianBoundary, YUJIAN_TAIL } from './TowerYujian.js'
 
@@ -1772,7 +1772,12 @@ export class TowerRun {
         return Math.hypot(x,y*2)<=form.radius+e.radius
           && Math.abs(Math.atan2(y*2,x))<=form.angle*Math.PI/360
       }).slice(0,form.targetCap)
-      for(const e of targets)outgoing.push({target:e.id,damage:base,direct:true,source:id,...context})
+      for(const e of targets){
+        // Presentation only: feedback waits for the sweeping edge to reach this target.
+        const x=(e.x-p.x)*dir.x+(e.y-p.y)*dir.y,y=-(e.x-p.x)*dir.y+(e.y-p.y)*dir.x
+        const revealAt=s.time+MOON_SWEEP*moonSweepFraction(Math.atan2(y*2,x),form.angle)
+        outgoing.push({target:e.id,damage:base,direct:true,source:id,...context,revealAt})
+      }
       this._effect('cross',p.x,p.y,form.radius,{
         ...formGeometry(form,1,s.time),expiresAt:s.time+form.duration,
         dirX:dir.x,dirY:dir.y,faceX:dir.x,faceY:dir.y,targetIds:targets.map(e=>e.id),...context,
@@ -2245,6 +2250,7 @@ export class TowerRun {
       ...(hit.impact ? {impact:{...hit.impact}} : {}),
       ...(hit.source === 'shadow' && hit.shadowImpact ? { shadowImpact: { ...hit.shadowImpact } } : {}),
       ...(critical ? { critical: true } : {}),
+      ...(hit.revealAt > s.time ? { revealAt: hit.revealAt, expiresAt: hit.revealAt + .25 } : {}),
       ...(loadout.weapon && focus ? { weaponFocus: true } : {}) })
     // Attached damage is a fraction of this resolved hit, including its critical
     // multiplier and mitigation. It never rolls another crit or creates procs.

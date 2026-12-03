@@ -12,7 +12,7 @@ export class CrossBurstArt {
  get ready(){return this.frames.every(Boolean)}
  preload(){
   if(this.dead||this.requested)return;this.requested=true;
-  ['cross-layered-rear-v11','cross-layered-front-v11'].forEach((path,i)=>{
+  ['cross-layered-rear-v12','cross-layered-front-v12'].forEach((path,i)=>{
    resources.load('tower-skill-fx/'+path,ImageAsset,(error,image)=>{
     if(this.dead||error||!image)return;
     image.addRef();this.images.push(image);
@@ -86,7 +86,7 @@ export class CrossBurstArt {
    const nx=-dy/len,ny=dx/len,mx=(x0+ex)*.5,my=(y0+ey)*.5;
    for(const [width,a] of [[7,.06],[3,.2],[.8,.85]]){
     const w=width*r/220;
-    g.fillColor=width<1?new Color(255,245,255,Math.round(255*p.alpha*a)):new Color(113,66,250,Math.round(255*p.alpha*a));
+    g.fillColor=width<1?new Color(240,250,255,Math.round(255*p.alpha*a)):new Color(98,150,196,Math.round(255*p.alpha*a));
     const c=Math.cos(p.sector),s=Math.sin(p.sector);
     const points=[[x0,y0],[mx+nx*w,my+ny*w],[ex,ey],[mx-nx*w,my-ny*w]];
     points.forEach(([x,y],k)=>{const xx=p.x+x*c-y*s,yy=p.y+x*s+y*c;if(k===0)g.moveTo(xx,yy);else g.lineTo(xx,yy)});g.close();g.fill();

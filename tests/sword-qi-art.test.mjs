@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
 import {runInNewContext} from 'node:vm'
-import {swordQiReleaseOffset,swordQiSegments,swordQiVisualLift,swordQiPoseIndex} from '../js/xianxia/TowerSwordQi.js'
+import {swordQiReleaseOffset,swordQiSegments,swordQiVisualLift,swordQiPoseIndex,MOON_SWEEP} from '../js/xianxia/TowerSwordQi.js'
 import {skillForm} from '../js/xianxia/TowerSkillForms.js'
 
 function fixture() {
@@ -21,7 +21,7 @@ function fixture() {
  class Texture2D {static Filter={LINEAR:1};setFilters(){}destroy(){this.dead=true}}
  class SpriteFrame {destroy(){this.dead=true}}
  class Color {constructor(r,g,b,a){Object.assign(this,{r,g,b,a})}}
- const context={Node,UITransform,Sprite,Texture2D,SpriteFrame,Color,swordQiVisualLift,swordQiPoseIndex,
+ const context={Node,UITransform,Sprite,Texture2D,SpriteFrame,Color,swordQiVisualLift,swordQiPoseIndex,MOON_SWEEP,
   ImageAsset:class{},isValid:n=>!!n?.isValid,
   resources:{load:(path,type,callback)=>{requested.push(path);pending.push({path,callback})}},
   console:{warn:s=>warnings.push(s)}}
@@ -193,6 +193,6 @@ test('triple preserves original flight visuals',()=>{
 
 test('stationary moon renders wide centered arc and retires at expiry',()=>{
  const {art,parent}=ready();const fx={id:'sweep',kind:'cross',source:'sj_moon',shape:'sector',x:100,y:200,dirX:1,dirY:0,width:skillForm('sj_moon',1).width,startedAt:0,expiresAt:.42};
- for(const t of [.04,.15,.3]){art.syncTower(parent,[],[fx],t,camera);const a=art.actors.get('sweep');assert.ok(a);assert.equal(a.node.x,100);assert.equal(a.node.y,264);assert.equal(a.parts[0].ui.anchorX,.5);assert.ok(Math.abs(a.parts[0].ui.width-460*1024/880)<1e-6);assert.equal(a.parts[0].sprite.spriteFrame,art.assets.moonWhite.frame)}
+ for(const t of [.04,.15,.3]){art.syncTower(parent,[],[fx],t,camera);const a=art.actors.get('sweep');assert.ok(a);assert.equal(a.node.x,100);assert.equal(a.node.y,264);assert.equal(a.parts[0].ui.anchorX,.5);const w=460*1024/880;if(t<=.2)assert.ok(Math.abs(a.parts[0].ui.width-w)<1e-6);else assert.ok(a.parts[0].ui.width>=w&&a.parts[0].ui.width<=w*1.06+1e-6,'closing arc expands at most 6%');assert.equal(a.parts[0].sprite.spriteFrame,art.assets.moonWhite.frame)}
  art.syncTower(parent,[],[fx],.43,camera);assert.equal(art.actors.size,0);
 });

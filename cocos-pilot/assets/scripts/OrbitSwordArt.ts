@@ -12,7 +12,8 @@ type Actor={node:Node;ui:UITransform;sprite:Sprite;tail:Graphics;lastTrail:Trail
 const ART={path:'tower-skill-fx/orbit-sword-v1',width:544,height:128,span:496,thickness:88};
 // 尾迹配色与御剑术一致：宽淡青辉光、青色亮边、细白芯。
 const YUJIAN_GLOW=[109,224,248],YUJIAN_CORE=[237,255,255];
-const TRAIL_SECONDS=.18,TRAIL_SEGMENTS=20,HISTORY_CAP=64;
+// 2026-11-30 精修：基础尾迹 .18→.26 秒，宽度、亮度上调，并补一层淡青宽辉光。
+const TRAIL_SECONDS=.26,TRAIL_SEGMENTS=20,HISTORY_CAP=64;
 
 /** Persistent radial swords. Combat owns their geometry and contacts; this
  * observer only samples player positions for the approved short curved tails.
@@ -185,8 +186,8 @@ export class OrbitSwordArt {
    const trail=actor.lastTrail[strand],points=trail.points;
    while(points.length<=steps)points.push({x:0,y:0,worldX:0,worldY:0,time:0});
    points.length=steps+1;
-   trail.maxAlpha=evolved?(strand?230:105)*depth:(strand?40:90);
-   trail.maxWidth=evolved?(strand?1.2:4)*(.85+.15*speed):(strand?1:2.5);
+   trail.maxAlpha=evolved?(strand?235:130)*depth:(strand?80:140);
+   trail.maxWidth=evolved?(strand?1.5:4.6)*(.85+.15*speed):(strand?1.4:3.8);
    trail.radial=f.radius+f.bladeLength*(strand?-.1:.18);
    for(let j=0;j<=steps;j++){
     const point=points[j],t=Math.max(0,time-wake*(1-j/steps));
@@ -207,10 +208,10 @@ export class OrbitSwordArt {
     point.x=rx*dx+ry*dy;point.y=-rx*dy+ry*dx;
     if(j===0)continue;
     const tone=strand?YUJIAN_CORE:YUJIAN_GLOW,fadeIn=Math.pow(j/steps,evolved?.9:1.8),taper=j/steps*(evolved?.92:.7)+(evolved?.08:.3);
-    if(evolved&&!strand){
+    if(!strand){
      // Broad faint wake under the cyan edge, as on 御剑术.
      this.stroke.r=YUJIAN_GLOW[0];this.stroke.g=YUJIAN_GLOW[1];this.stroke.b=YUJIAN_GLOW[2];
-     this.stroke.a=Math.round(35*depth*fadeIn);g.strokeColor=this.stroke;g.lineWidth=9*(.85+.15*speed)*taper;
+     this.stroke.a=Math.round((evolved?50:34)*depth*fadeIn);g.strokeColor=this.stroke;g.lineWidth=(evolved?11:8)*(.85+.15*speed)*taper;
      g.moveTo(points[j-1].x,points[j-1].y);g.lineTo(point.x,point.y);g.stroke();
     }
     this.stroke.r=evolved?tone[0]:145;this.stroke.g=evolved?tone[1]:226;this.stroke.b=evolved?tone[2]:244;

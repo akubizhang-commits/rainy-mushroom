@@ -46,10 +46,11 @@ export class TowerProjectileArt {
   const history=(shot.trail||[]).filter((p:any)=>p.at>=end-TAIL&&p.at<=end);
   if(g&&history.length>1){
    // Layer a broad cyan wake, its bright edge, and a narrow white core.
-   for(const [width,alpha] of [[9,35],[4,105],[1.2,210]])for(let i=1;i<history.length;i++){
+   // 2026-11-30 精修：尾迹加宽、加亮，并向剑尖收细（旧值 [9,35],[4,105],[1.2,210] 等宽）。
+   for(const [width,alpha] of [[14,42],[6,120],[1.8,225]])for(let i=1;i<history.length;i++){
     const a=history[i-1],b=history[i],strength=Math.max(0,1-(end-b.at)/TAIL)*fade;
-    g.strokeColor=width<2?new Color(237,255,255,Math.round(alpha*strength)):new Color(109,224,248,Math.round(alpha*strength));
-    g.lineWidth=width;g.moveTo(a.x-camera.x,a.y-camera.y);g.lineTo(b.x-camera.x,b.y-camera.y);g.stroke();
+    g.strokeColor=width<2?new Color(237,255,255,Math.round(alpha*strength)):new Color(109,214,240,Math.round(alpha*strength));
+    g.lineWidth=width*(.45+.55*strength);g.moveTo(a.x-camera.x,a.y-camera.y);g.lineTo(b.x-camera.x,b.y-camera.y);g.stroke();
    }
   }
   for(let i=4;i>=1;i--){
