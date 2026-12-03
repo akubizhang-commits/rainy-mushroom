@@ -22,7 +22,8 @@ async function main(){
   await page.goto(`http://127.0.0.1:${server.address().port}/cocos-pilot/build/web-mobile/index.html?ruleset=xianxia&tower=1&smoke=1&playtest=1`);
   await page.waitForFunction(()=>window.__towerTest?.host?.menu);
   await page.evaluate(()=>{const h=window.__towerTest.host;h.enterTraining();h.run.pause();h.draw()});
-  await page.waitForFunction(()=>window.__towerTest.host.characterArt?.sealFrames?.length===36);
+  await page.waitForFunction(()=>window.__towerTest.host.characterArt?.sealFrames?.length===36&&window.__towerTest.host.characterArt?.tripleFrames?.length>0);
+  // 2026-12-03 用户确认：一剑开天原地掐剑诀（seal）；流云斩在地面用三连斩图集，御剑时保留骑剑挥砍。
   const cases=[['sj_yujian',1,false],['sj_formation',-1,false],['sj_yujian',1,true],['evo_sixiang',-1,true]];
   for(const skill of ['sj_arc','sj_cross','sj_line','evo_tiandi'])
    for(const face of [1,-1])for(const flying of [false,true])cases.push([skill,face,flying]);
@@ -38,11 +39,12 @@ async function main(){
     const releaseIndex=a.frames.indexOf(f);
     s.time=10.1;h.draw();const windupIndex=a.frames.indexOf(a.body.spriteFrame);
     s.time=10.3;h.draw();
-    return {skill,face,flying,sealFrame:a.sealFrames.indexOf(f),baseFrame:releaseIndex,
+    return {skill,face,flying,sealFrame:a.sealFrames.indexOf(f),tripleFrame:a.tripleFrames.indexOf(f),baseFrame:releaseIndex,
       windupIndex,slashMatch:clip.frames.includes(releaseIndex)&&clip.frames.includes(windupIndex)&&releaseIndex!==windupIndex,
       scaleX:a.root.scale.x,waist:a.waistPosition,time:s.time};
    },{skill,face,flying});
-   if(['sj_arc','sj_cross','sj_line','evo_tiandi'].includes(skill))assert.ok(data.slashMatch,JSON.stringify(data));
+   if(skill==='sj_arc'&&!flying)assert.ok(data.tripleFrame>=0,JSON.stringify(data));
+   else if(['sj_arc','sj_cross','sj_line'].includes(skill))assert.ok(data.slashMatch,JSON.stringify(data));
    else {assert.ok(data.sealFrame>=0);assert.ok(data.scaleX>0)}
    await page.screenshot({path:path.join(OUT,`${skill}-${face}-${flying?'flight':'ground'}.png`)});
    report.cases.push(data);
@@ -60,18 +62,21 @@ async function main(){
    const e=h.run._enemy({...template,id:'seal-review-target',x:p.x+100,y:p.y});
    e.hp=e.maxHp=1e8;e.moveSpeed=0;e.ai.readyAt=e.ai.graceUntil=e.ai.entryUntil=1e8;
    s.enemies=[e];s.pending=[];s.reserved=[];s.wavePlanned=1;s.waveKilled=0;
-   const start=p.x,seen=[],events=[];h.run.setInput(.3,0);
+   const start=p.x,seen=[],events=[];let free=0,locked=0;h.run.setInput(.3,0);
    for(let i=0;i<180;i++){
-    const before=a.sample(s);h.run.advance(1/60,event=>{events.push(event.skill);a.observeCast(event)});
+    const before=a.sample(s),x0=p.x,arc=s.actions?.current?.skill==='sj_arc';
+    h.run.advance(1/60,event=>{events.push(event.skill);a.observeCast(event)});
+    if(arc)locked+=p.x-x0;else free+=p.x-x0;
     a.observe(before,s);h.draw();
     const live=s.actions?.current;
     if(live)seen.push({skill:live.skill,seal:a.sealFrames.indexOf(a.body.spriteFrame),base:a.frames.indexOf(a.body.spriteFrame)});
    }
    h.run.pause();h.draw();
-   return {moved:p.x-start,events,sealSamples:seen.filter(x=>x.skill==='sj_formation'&&x.seal>=0).length,
+   return {moved:p.x-start,movedOutsideArc:free,movedDuringArc:locked,events,sealSamples:seen.filter(x=>x.skill==='sj_formation'&&x.seal>=0).length,
     slashSamples:seen.filter(x=>x.skill==='sj_arc'&&a.atlas.clips.flightSlash.frames.includes(x.base)).length};
   });
-  assert.ok(report.live.moved>0,'casting must retain movement');
+  // 流云斩 now locks movement for its whole action; the formation cast keeps moving.
+  assert.ok(report.live.movedOutsideArc>0,'formation casting must retain movement');
   assert.ok(report.live.sealSamples>0,'real formation action must render seal');
   assert.ok(report.live.slashSamples>0,'real qi action must retain slash');
   assert.deepEqual(report.errors,[]);

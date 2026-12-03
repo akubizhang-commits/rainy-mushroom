@@ -166,9 +166,10 @@ test('flight sword qi advances riding slash frames, follows riding direction and
  const {art,parent,s}=fixture()
  art.atlas.clips.flightSlash={...art.atlas.clips.slash,frames:[2,3,4]}
  for(const skill of ['sj_arc','sj_moon','sj_moon_triple','sj_cross','sj_line','evo_tiandi','basic_attack']){
-  const timing=skill==='sj_arc'?castActionTiming(skill,3):null;
+  // 2026-12-03: 逐月斩 now shares 流云斩's three saved cuts (1.3 s timing).
+  const triple=['sj_arc','sj_moon_triple'].includes(skill),timing=triple?castActionTiming(skill,3):null;
   const releaseAt=10+(timing?.releases[0]??.3),endsAt=10+(timing?.duration??.5);
-  s.player.faceX=-1;s.actions={current:{skill,startedAt:10,releaseAt,endsAt,dirX:1,hits:skill==='sj_arc'?3:1,speed:0}}
+  s.player.faceX=-1;s.actions={current:{skill,startedAt:10,releaseAt,endsAt,dirX:1,hits:triple?3:1,speed:0}}
   s.time=10.1;art.draw(parent,s,0,0,true)
   assert.equal(art.body.spriteFrame,art.frames[2],skill+' flight windup')
   s.time=releaseAt;art.draw(parent,s,0,0,true)
@@ -178,4 +179,89 @@ test('flight sword qi advances riding slash frames, follows riding direction and
   art.draw(parent,s,0,0,true);assert.equal(art.body.spriteFrame,frame);assert.deepEqual(art.root.position,pos)
   s.time=endsAt+.01;art.draw(parent,s,0,0,true);assert.equal(art.body.spriteFrame,art.frames[1])
  }
+})
+// 2026-12-03 用户确认：逐月斩/流云斩用三连斩，一剑开天原地掐剑诀。
+function tripleAtlas(){
+  return {version:1,width:2048,height:768,cellWidth:256,cellHeight:384,facing:'right',anchor:[133,285],bodyHeight:160,
+    frames:Array.from({length:10},(_,i)=>({x:(i%8)*256,y:Math.floor(i/8)*384,w:256,h:384,grip:[150,210],guard:[164,220],direction:[1,-.2]})),
+    clips:{tripleSlash:{frames:[0,1,2,3,4,5,6,7,8,9],fps:24,loop:false,cuts:[{start:0,end:3,hit:1},{start:4,end:6,hit:5},{start:7,end:9,hit:8}]}}}
+}
+function answer(requests,path,json,error=null){
+  for(const req of requests.filter(r=>r.path===path)){
+    if(error){req.done(error,null);continue}
+    const a=new req.Type();if(req.Type===ImageAsset){a.width=json.width;a.height=json.height}else a.json=json
+    req.done(null,a)
+  }
+}
+function play(art,parent,s,skill,{dirX=1,flying=false}={}){
+  const timing=castActionTiming(skill,3,0),ticks=Math.round(timing.duration*60),seen=[]
+  s.actions={current:{skill,hits:3,speed:0,startedAt:10,releaseAt:10+timing.releases[0],endsAt:10+timing.duration,dirX,dirY:0}}
+  for(let k=0;k<ticks;k++){
+    s.time=10+k/60;art.draw(parent,s,0,0,flying)
+    seen.push({tick:k,triple:art.tripleFrames.indexOf(art.body.spriteFrame),base:art.frames.indexOf(art.body.spriteFrame),scaleX:art.root.scale.x,angle:art.root.angle})
+  }
+  return {timing,seen,releaseTicks:timing.releases.map(t=>Math.round(t*60))}
+}
+test('逐月斩 and 流云斩 play the authored three cuts with hit frames on the saved release ticks',()=>{
+  const {art,parent,s,requests}=fixture(),atlas=tripleAtlas()
+  answer(requests,'tower-character/triple-slash',atlas)
+  assert.equal(art.tripleFrames.length,10)
+  const cuts=atlas.clips.tripleSlash.cuts
+  for(const skill of ['sj_moon_triple','sj_arc']){
+    const {seen,releaseTicks,timing}=play(art,parent,s,skill)
+    assert.ok(seen.every(x=>x.triple>=0),skill+' renders only triple-atlas frames')
+    releaseTicks.forEach((tick,i)=>assert.equal(seen[tick].triple,cuts[i].hit,`${skill} cut ${i+1} hit frame at its release`))
+    for(const [i,cut] of cuts.entries()){
+      const inCut=seen.filter(x=>x.triple>=cut.start&&x.triple<=cut.end)
+      for(let k=1;k<inCut.length;k++)assert.ok(inCut[k].triple>=inCut[k-1].triple,`${skill} cut ${i+1} advances monotonically`)
+      assert.ok(inCut.length>0)
+    }
+    assert.ok(seen.every(x=>x.scaleX>0&&x.angle===0),'right facing, upright')
+    if(skill==='sj_arc')assert.ok(timing.duration<.6,'流云斩 keeps its short action')
+  }
+  const left=play(art,parent,s,'sj_moon_triple',{dirX:-1})
+  assert.ok(left.seen.every(x=>x.scaleX<0),'left facing mirrors the right-facing source')
+  s.time=10+left.timing.duration+.01;art.draw(parent,s,0,0,false)
+  assert.equal(art.tripleFrames.indexOf(art.body.spriteFrame),-1,'returns to the ground clips after the action')
+})
+test('riding 逐月斩 and a missing triple atlas keep the slash clips split into three strokes',()=>{
+  const flight=fixture()
+  answer(flight.requests,'tower-character/triple-slash',tripleAtlas())
+  flight.art.atlas.clips.flightSlash={...flight.art.atlas.clips.slash,frames:[2,3,4]}
+  const riding=play(flight.art,flight.parent,flight.s,'sj_moon_triple',{flying:true})
+  assert.ok(riding.seen.every(x=>x.triple===-1),'riding never shows the on-foot combo')
+  for(const tick of riding.releaseTicks)assert.equal(riding.seen[tick].base,3,'riding slash hit frame per cut')
+  const missing=fixture()
+  answer(missing.requests,'tower-character/triple-slash',null,new Error('404'))
+  const fallback=play(missing.art,missing.parent,missing.s,'sj_moon_triple')
+  assert.equal(missing.art.tripleFrames.length,0)
+  for(const tick of fallback.releaseTicks)assert.equal(fallback.seen[tick].base,6,'slash hit frame per cut')
+  const before=fallback.releaseTicks[1]-1
+  assert.equal(fallback.seen[before].base,5,'each cut restarts its own windup')
+  const invalid=fixture(),bad=tripleAtlas()
+  bad.clips.tripleSlash.cuts[1]={start:5,end:6,hit:4}
+  answer(invalid.requests,'tower-character/triple-slash',bad)
+  assert.equal(invalid.art.tripleFrames.length,0,'cut hits outside their cut are rejected')
+})
+test('一剑开天 renders the sword seal in place, and the combo hides on death and freezes on pause',()=>{
+  const {art,parent,s,seal,requests}=fixture()
+  answer(requests,'tower-character/seal-actions',seal)
+  answer(requests,'tower-character/triple-slash',tripleAtlas())
+  const timing=castActionTiming('evo_tiandi',1,0)
+  s.actions={current:{skill:'evo_tiandi',hits:1,speed:0,startedAt:10,releaseAt:10+timing.releases[0],endsAt:10+timing.duration,dirX:1,dirY:0}}
+  for(let k=0;k<Math.round(timing.duration*60);k++){
+    s.time=10+k/60;art.draw(parent,s,0,0,false)
+    assert.ok(art.sealFrames.indexOf(art.body.spriteFrame)>=0,'tiandi tick '+k+' uses seal, not slash')
+    assert.equal(art.root.angle,0,'no heavy lean')
+  }
+  const {seen,timing:combo}=play(art,parent,s,'sj_moon_triple')
+  s.time=10+combo.releases[1];art.draw(parent,s,4,5,false)
+  const frame=art.body.spriteFrame,pos={...art.root.position},unchanged=JSON.stringify(s)
+  for(let i=0;i<3;i++)art.draw(parent,s,4,5,false)
+  assert.equal(art.body.spriteFrame,frame,'paused clock keeps the same frame');assert.deepEqual(art.root.position,pos)
+  assert.equal(JSON.stringify(s),unchanged,'renderer must not mutate the run')
+  assert.ok(seen.length>0)
+  s.player.hp=0;art.draw(parent,s,4,5,false)
+  assert.equal(art.root.active,false,'death hides the character mid-combo')
+  const image=art.tripleImage;art.destroy();assert.equal(image.refs,0,'triple atlas released')
 })
