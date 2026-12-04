@@ -154,17 +154,19 @@ function jinghongTarget(targets) {
   return best
 }
 
-// 2026-12 用户确认：一剑开天不再替换剑破虚空；它作为独立施放（cast.formId === 'evo_tiandi'）走 castForm。
+// 2026-12 用户确认：一剑开天、四象剑阵、万剑归宗不再替换基础功法；它们作为独立施放
+// （cast.formId 为进化 id、cast.skill 为基础 id）走 castForm，各自冷却记在进化 id 上。
+// 周天剑域（evo_wuwo）已退役、不可学习，旧映射保留不动。
+const INDEPENDENT_EVOLUTIONS = Object.freeze({ evo_tiandi: 'sj_line', evo_sixiang: 'sj_formation' })
 function formFor(id, level, loadout) {
-  const evolution = { sj_yujian: 'evo_wanjian', sj_wanjian: 'evo_wuwo',
-    sj_formation: 'evo_sixiang' }[id]
+  const evolution = { sj_yujian: 'evo_wanjian', sj_wanjian: 'evo_wuwo' }[id]
   return evolution && id !== 'sj_yujian' && loadout.evolutions.includes(evolution)
     ? skillForm(evolution, loadout.evolutionLevels[evolution], level)
     : skillForm(id, level, level, loadout.trainedSkills?.active?.[id] ?? level)
 }
 
 function castForm(c, loadout) {
-  return c.formId === 'evo_wanjian' || c.formId === 'evo_tiandi' && c.skill === 'sj_line'
+  return c.formId === 'evo_wanjian' || INDEPENDENT_EVOLUTIONS[c.formId] && INDEPENDENT_EVOLUTIONS[c.formId] === c.skill
     ? skillForm(c.formId, loadout.evolutionLevels[c.formId], c.level) : formFor(c.skill, c.level, loadout)
 }
 function formGeometry(form, pulseIndex, startedAt, extra = {}) {
@@ -419,7 +421,7 @@ function validFormCast(c, time) {
   if (loadout?.growthVersion !== 1) return false
   const rain = c.formId === 'evo_wanjian'
   if (rain && (c.skill !== 'sj_yujian' || !loadout.evolutions.includes(c.formId))) return false
-  if (c.formId === 'evo_tiandi' && (c.skill !== 'sj_line' || !loadout.evolutions.includes(c.formId))) return false
+  if (INDEPENDENT_EVOLUTIONS[c.formId] && (c.skill !== INDEPENDENT_EVOLUTIONS[c.formId] || !loadout.evolutions.includes(c.formId))) return false
   const form = castForm(c, loadout)
   const timing = castActionTiming(form.id, form.hits ?? 1, equipmentCastSpeed(loadout,c.castContext.xp))
   return c.formId === form.id && c.pulseCount === (form.hits ?? 1)
@@ -439,7 +441,10 @@ function validFormZone(z) {
   const parent = parents[z.kind], loadout = z.castContext?.loadout
   if (!parent || loadout?.growthVersion !== 1 || z.parentLevel !== loadout.active[parent]) return false
   const special = z.kind === 'sword_rain'
+  const independent = INDEPENDENT_EVOLUTIONS[z.formId] === parent
+  if (independent && !loadout.evolutions.includes(z.formId)) return false
   const form = special ? skillForm('evo_wanjian', loadout.evolutionLevels.evo_wanjian, z.parentLevel)
+    : independent ? skillForm(z.formId, loadout.evolutionLevels[z.formId], z.parentLevel)
     : formFor(parent, z.parentLevel, loadout)
   if (special && !loadout.evolutions.includes('evo_wanjian')) return false
   const level = loadout.evolutionLevels[form.id] ?? z.parentLevel
@@ -530,7 +535,7 @@ function readyNewSkills(s) {
   for (const id of Object.keys(s.loadout.active)) {
     if (s.cooldowns[id] === undefined) s.cooldowns[id] = 0
   }
-  for (const id of ['evo_wanjian', 'evo_tiandi']) {
+  for (const id of ['evo_wanjian', ...Object.keys(INDEPENDENT_EVOLUTIONS)]) {
     if (s.loadout.evolutions.includes(id) && s.cooldowns[id] === undefined) s.cooldowns[id] = 0
   }
 }
@@ -717,7 +722,7 @@ export function validateTowerSnapshot(s, legacy = false) {
       || (s.arenaVersion === 1 ? !insideHex(s.player, s.player.radius)
         : s.player.x < -894 || s.player.x > 960 || s.player.y < -1122 || s.player.y > 1002)) return false
     if (Object.keys(s.loadout.active).some(id => !finite(s.cooldowns[id]))) return false
-    if (['evo_wanjian', 'evo_tiandi'].some(id => s.loadout.evolutions.includes(id) && !finite(s.cooldowns[id]))) return false
+    if (['evo_wanjian', ...Object.keys(INDEPENDENT_EVOLUTIONS)].some(id => s.loadout.evolutions.includes(id) && !finite(s.cooldowns[id]))) return false
     const currentPlan = plan(s), lookup = new Map(currentPlan.map(p => [p.id, p]))
     const allIds = new Set(), deadNow = []
     let xp = 0, normal = 0, cores = 0
@@ -934,7 +939,7 @@ export class TowerRun {
     }
     if (chosen.weapon || chosen.growthVersion === 1) this.state.actions = newAttackActions()
     if (chosen.armor) this.state.armorState = newArmorState(chosen)
-    for (const id of ['evo_wanjian', 'evo_tiandi']) if (chosen.evolutions.includes(id)) this.state.cooldowns[id] = 0
+    for (const id of ['evo_wanjian', ...Object.keys(INDEPENDENT_EVOLUTIONS)]) if (chosen.evolutions.includes(id)) this.state.cooldowns[id] = 0
     this._registerWave()
     this._breakthroughNode()
   }
@@ -1695,22 +1700,22 @@ export class TowerRun {
     const convergenceTarget = convergenceDue ? this._targets(p, 440)[0] : null
     const rainActive = s.zones.some(z => z.kind === 'sword_rain' && z.ticks > 0)
     const candidates = new Map()
-    if (convergenceTarget && !rainActive && !s.casts.some(c => c.skill === 'sj_yujian')
-      && !s.projectiles.some(shot => !shot.hostile && shot.source === 'sj_yujian'
-        && (shot.yujianSlot === undefined || shot.dissolveAt === null))) {
+    // 2026-12 用户确认：万剑归宗不再替换御剑术，御剑术照常生成、出剑；归宗只等上一轮剑雨结束。
+    if (convergenceTarget && !rainActive && !s.casts.some(c => c.formId === 'evo_wanjian')) {
       candidates.set('evo_wanjian', { id: 'sj_yujian', level: loadout.active.sj_yujian,
         form: skillForm('evo_wanjian', loadout.evolutionLevels.evo_wanjian, loadout.active.sj_yujian), target: convergenceTarget })
     }
     for (const [id, level] of Object.entries(loadout.active)) {
-      if (id === 'sj_yujian' && !convergenceTarget && !rainActive) {
+      if (id === 'sj_yujian') {
         const reserve = s.yujian, interval = yujianGenerationInterval(loadout)
         if (reserve.nextAt <= s.time + EPS) {
           reserve.ready = Math.min(10, level, reserve.ready + 1); reserve.nextAt = s.time + interval
         }
       }
-      if (s.cooldowns[id] > s.time + EPS || s.casts.some(c => c.skill === id && c.formId !== 'evo_tiandi')
-        || actions.current?.parent === id) continue
-      if (id === 'sj_yujian' && (convergenceTarget || rainActive || !s.yujian.ready)) continue
+      if (s.cooldowns[id] > s.time + EPS
+        || s.casts.some(c => c.skill === id && c.formId !== 'evo_wanjian' && !INDEPENDENT_EVOLUTIONS[c.formId])
+        || actions.current?.skill === formFor(id, level, loadout).id) continue
+      if (id === 'sj_yujian' && !s.yujian.ready) continue
       const form = formFor(id, level, loadout)
       if (form.id === 'evo_wuwo' && actions.orbit
         && actions.orbit.castContext.loadout.active.sj_wanjian === level
@@ -1718,11 +1723,12 @@ export class TowerRun {
       const target = this._skillTarget(id, form, outgoing)
       if (target) candidates.set(id, { id, level, form, target })
     }
-    if (this._evolved('evo_tiandi', loadout) && loadout.active.sj_line && !(s.cooldowns.evo_tiandi > s.time + EPS)
-      && !s.casts.some(c => c.formId === 'evo_tiandi') && actions.current?.skill !== 'evo_tiandi') {
-      const form = skillForm('evo_tiandi', loadout.evolutionLevels.evo_tiandi, loadout.active.sj_line)
-      const target = this._skillTarget('sj_line', form, outgoing)
-      if (target) candidates.set('evo_tiandi', { id: 'sj_line', level: loadout.active.sj_line, form, target })
+    for (const [evo, parent] of Object.entries(INDEPENDENT_EVOLUTIONS)) {
+      if (!this._evolved(evo, loadout) || !loadout.active[parent] || s.cooldowns[evo] > s.time + EPS
+        || s.casts.some(c => c.formId === evo) || actions.current?.skill === evo) continue
+      const form = skillForm(evo, loadout.evolutionLevels[evo], loadout.active[parent])
+      const target = this._skillTarget(parent, form, outgoing)
+      if (target) candidates.set(evo, { id: parent, level: loadout.active[parent], form, target })
     }
     const basicReady = this._basicReady()
     if (!basicReady) actions.bypasses = 0
@@ -1752,7 +1758,6 @@ export class TowerRun {
       s.casts.push(c)
       if (chosen === 'evo_wanjian') {
         s.cooldowns.evo_wanjian = s.time + skillCooldown(GEVO.evo_wanjian.rainCooldown, loadout)
-        s.cooldowns.sj_yujian = c.releaseAt + form.duration + skillCooldown(GS.sj_yujian.cooldown, loadout)
       } else if (id !== 'sj_yujian' && form.id !== 'evo_wuwo') {
         s.cooldowns[chosen] = s.time + skillCooldown(GEVO[form.id]?.cooldown ?? GS[id].cooldown, loadout)
       }

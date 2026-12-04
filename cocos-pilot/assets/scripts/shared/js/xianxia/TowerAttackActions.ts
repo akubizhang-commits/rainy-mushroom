@@ -7,8 +7,8 @@ export function newAttackActions() {
 }
 // 2026-11-06：大招之间的公共间隔。放完一个大招，要隔 HEAVY_SKILL_GAP ÷ (1＋施法速度) 秒
 // 才能放下一个大招；小技能可在间隔内穿插。按施法的基础功法判断（一剑开天随剑破虚空、四象随两仪）。
-// 2026-12 用户确认：一剑开天不再替换剑破虚空，两者各自候选、各自冷却；一剑开天沿用重击间隔。
-export const HEAVY_SKILLS = Object.freeze(['sj_line', 'evo_tiandi', 'sj_cross', 'sj_sancai', 'sj_formation', 'evo_wanjian'])
+// 2026-12 用户确认：一剑开天、四象剑阵、万剑归宗不再替换基础功法，各自候选、各自冷却；进化招沿用重击间隔。
+export const HEAVY_SKILLS = Object.freeze(['sj_line', 'evo_tiandi', 'sj_cross', 'sj_sancai', 'sj_formation', 'evo_sixiang', 'evo_wanjian'])
 export const HEAVY_SKILL_GAP = 2
 export function heavySkillGap(castSpeed = 0) {
   if (!Number.isFinite(castSpeed) || castSpeed < 0) throw new RangeError('Invalid cast speed')
@@ -33,7 +33,8 @@ export function movementLocked(actions, time) {
   return !!c && MOVEMENT_LOCKED_SKILLS.includes(c.skill) && time + 1e-9 < c.endsAt
 }
 export const SKILL_ORDER = Object.freeze(['sj_yujian', 'sj_arc', 'sj_moon', 'sj_moon_triple', 'sj_cross', 'sj_wanjian', 'sj_qinglian',
-  'sj_line', 'evo_tiandi', 'sj_shadow', 'sj_jinghong', 'sj_sancai', 'sj_formation', 'evo_wanjian'])
+  // 同时就绪时进化招排在基础招之前：否则基础招每次抢先、清完怪后进化招一直轮不到（演武场实测四象剑阵从不出招）。
+  'evo_tiandi', 'sj_line', 'sj_shadow', 'sj_jinghong', 'sj_sancai', 'evo_sixiang', 'sj_formation', 'evo_wanjian'])
 export function updateSkillCandidates(actions, ids, time) {
   for (const id of Object.keys(actions.waiting)) if (!ids.includes(id)) delete actions.waiting[id]
   for (const id of ids) if (actions.waiting[id] === undefined) actions.waiting[id] = time

@@ -180,7 +180,7 @@ test('all learnable evolution numbers match sampled casts and independent main-h
   const run=new TowerRun({attemptId:1,floor:1,seed:12,hp:100,xp:s.xp,loadout})
   const enemy={id:'panel',hp:1e7,x:120,y:0,radius:5,woundBudget:0,orbitNextAt:0}
   run.state.player.x=0;run.state.player.y=0;run.state.enemies=[enemy];run._random=()=>.5
-  if(evo==='evo_tiandi')run.state.cooldowns.sj_line=1e9 // 独立施放，只取一剑开天
+  run.state.cooldowns[parent]=1e9 // 进化与基础功法各自施放（2026-12），只取进化招
   const outgoing=[];run._skills(outgoing)
   assert.ok(run.state.casts.length,evo)
   run.state.time=run.state.casts[0].releaseAt;run.state.ticks=Math.round(run.state.time*60)
@@ -364,7 +364,7 @@ test('real cooldown ring applies its damage and awareness too, preserves hit uni
  close(run.state.cooldowns.evo_tiandi-line.startedAt,12*.85)
  close(line.releaseAt-line.startedAt,castActionTiming('evo_tiandi',1,equipmentCastSpeed(combatLoadout(s),s.xp)).windup)
  let rainStart=null
- for(let i=0;i<180&&!run.state.zones.some(z=>z.kind==='sword_rain');i++){
+ for(let i=0;i<600&&!run.state.zones.some(z=>z.kind==='sword_rain');i++){
   run.state.ticks++;run.state.time=run.state.ticks/60;run._skills([])
   const rain=run.state.casts.find(c=>c.formId==='evo_wanjian');if(rain)rainStart=rain.startedAt
  }

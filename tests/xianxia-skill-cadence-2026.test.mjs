@@ -52,7 +52,7 @@ test('formations have more real attack slots over eight seconds without multiply
 })
 for(const evolved of [false,true])test(`${evolved?'sixiang':'liangyi'} live multi-pulse field restores and rejects forged pulse counts`,()=>{
  const weapon=createIronWeapon();const run=new TowerRun({attemptId:1,floor:1,seed:41,hp:100,xp:cultivationLevelXp(30),training:true,loadout:{growthVersion:1,active:{sj_formation:10},passive:{},evolutions:evolved?['evo_sixiang']:[],evolutionLevels:evolved?{evo_sixiang:2}:{},tutorialWaves:0,weapon,weaponId:weapon.id,weaponQuality:0,weaponRefine:0,weaponFocusCount:0}})
- let found=false;
+ let found=false;if(evolved)run.state.cooldowns.sj_formation=99999 // 四象与两仪各自施放（2026-12），这里只测四象
  for(let i=0;i<1000;i++){
   run.advance(1/60);const z=run.state.zones.find(z=>!z.hostile&&z.formId===(evolved?'evo_sixiang':'sj_formation'));if(!z)continue;
   assert.equal(z.pulseCount,evolved?20:16);assert.equal(validateTowerSnapshot(run.snapshot()),true)

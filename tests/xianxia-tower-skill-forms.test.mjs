@@ -248,7 +248,7 @@ test('wuwo fills the close gap without multiplying hits where the inner field me
 for (const rank of [1, 2]) {
   test(`sixiang rank ${rank} damages the expanded diamond and its collider boundary without adding pulses`, () => {
     const { run, enemy } = make('sj_formation', 10, 'evo_sixiang', rank)
-    start(run, 'sj_formation')
+    start(run, 'evo_sixiang')
     sample(run, .5)
     const zone = run.state.zones.find(z => z.kind === 'formation')
     const radius = rank === 1 ? 288 : 336, count = rank === 1 ? 16 : 20, body = enemy.radius
@@ -297,7 +297,7 @@ for (const rank of [1, 2]) {
 
   test(`sixiang rank ${rank} caps each expanded-area pulse at eight nearest targets`, () => {
     const { run, enemy } = make('sj_formation', 10, 'evo_sixiang', rank)
-    start(run, 'sj_formation')
+    start(run, 'evo_sixiang')
     sample(run, .5)
     const zone = run.state.zones.find(z => z.kind === 'formation')
     const added = Array.from({ length: 8 }, (_, i) => ({
@@ -314,18 +314,16 @@ for (const rank of [1, 2]) {
     }
   })
 
-  test(`convergence rank ${rank} strikes ${rank === 1 ? 19 : 25} times and suspends ordinary yujian without catching up`, () => {
+  // 2026-12 用户确认：万剑归宗不再替换御剑术；归宗不再推迟御剑术冷却。
+  test(`convergence rank ${rank} strikes ${rank === 1 ? 19 : 25} times and leaves ordinary yujian's cooldown alone`, () => {
     const { run, enemy } = make('sj_yujian', 10, 'evo_wanjian', rank)
-    run.state.cooldowns.sj_yujian = 0
     run.state.cooldowns.evo_wanjian = 0
     for(let i=0;i<120&&!run.state.zones.some(z=>z.formId==='evo_wanjian');i++)run.advance(STEP)
     assert.ok(run.state.zones.some(z=>z.formId==='evo_wanjian'))
-    const hits = sample(run, rank === 1 ? 2.0 : 2.6, () => {
-      assert.equal(run.state.projectiles.filter(p => !p.hostile).length, 0, 'no ordinary sword during the special')
-    })
+    const hits = sample(run, rank === 1 ? 2.0 : 2.6)
     assert.equal(hits.length, rank === 1 ? 19 : 25)
     close(1e6 - enemy.hp, attackFor(run, 'sj_yujian') * coefficient('sj_yujian', 10) * (((rank === 1 ? 1.30 : 1.69) - 1) * 8 + (rank === 1 ? 1.1 : 1.4)))
-    assert.ok(run.state.cooldowns.sj_yujian > run.state.time)
+    assert.equal(run.state.cooldowns.sj_yujian, 99999)
   })
 }
 
@@ -377,7 +375,7 @@ function liveCast(id, level, evolution, rank, elapsed) {
   for (const enemy of run.state.enemies) {
     enemy.x = run.state.player.x + 100; enemy.y = run.state.player.y; enemy.ai.graceUntil = 99999
   }
-  start(run, evolution === 'evo_tiandi' ? evolution : id)
+  start(run, ['evo_tiandi', 'evo_sixiang'].includes(evolution) ? evolution : id)
   if (evolution === 'evo_wanjian') {
     // Finish any explicitly started ordinary volley before requesting special.
     run.advance(.4)
@@ -538,18 +536,17 @@ test('critical hit presentation marks an actual critical without an additional d
   close(hits[0].damage, attackFor(run, 'sj_arc') * coefficient('sj_arc', 1) * .25 * 1.5)
 })
 
-test('a due convergence drains existing ordinary swords before starting instead of extending the volley', () => {
+test('a due convergence no longer pauses ordinary yujian: both release', () => {
   const { run } = make('sj_yujian', 10, 'evo_wanjian', 2)
-  const until = run.state.time + .6
-  run._projectile(-700, -800, 0, 0, 7, 1, false, { source: 'sj_yujian', expiresAt: until,
-    targetId: 'departed-target', castContext: { loadout: structuredClone(run.state.loadout), xp: 0 } })
   run.state.cooldowns.sj_yujian = 0
   run.state.cooldowns.evo_wanjian = 0
-  const hits = sample(run, .5)
-  assert.equal(hits.length, 0)
-  assert.ok(!run.state.casts.some(c => c.skill === 'sj_yujian'), 'do not extend the volley while special is waiting')
-  run.advance(.55)
-  assert.ok(run.state.zones.some(z => z.formId === 'evo_wanjian'))
+  let ordinary = false
+  for (let i = 0; i < 180; i++) {
+    run.advance(STEP)
+    if (run.state.projectiles.some(p => !p.hostile && p.source === 'sj_yujian' && p.yujianSlot !== undefined && p.flightAt !== undefined)) ordinary = true
+  }
+  assert.ok(ordinary, 'ordinary yujian keeps firing')
+  assert.ok(run.state.zones.some(z => z.formId === 'evo_wanjian'), 'convergence still releases')
 })
 
 for (const id of ['sj_shadow', 'sj_formation']) {
@@ -626,7 +623,7 @@ for (const [evolution,rank,duration,count] of [[null,1,8,16],['evo_sixiang',1,8,
   test(`formation ${evolution ?? 'liangyi'} rank ${rank} loses only future hits when a boss leaves`, () => {
     const measure = leaveAfter => {
       const {run,enemy}=make('sj_formation',10,evolution,rank)
-      start(run,'sj_formation')
+      start(run,evolution ?? 'sj_formation')
       const begin=run.state.time
       const hits=sample(run,duration+.7,()=>{
         if(run.state.time-begin>=leaveAfter)enemy.x=run.state.player.x+800

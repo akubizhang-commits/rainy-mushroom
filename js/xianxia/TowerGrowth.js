@@ -305,7 +305,7 @@ const evolutionEffects = {
   evo_wanjian: {
     regularMultiplier: 1, rainCooldown: 15, rainDamageBudgetSeconds: 8, rainDamageDurationByRank: [1.1, 1.4], rainTicks: 6,
     rainTickInterval: .2, rainRadius: 160, rainTargetCap: 8 /* 2026-11-09：6→8，小怪加血后御剑清怪补强 */,
-    rule: '进阶替换御剑；继承御剑术实际等级的伤害，剑雨按原8秒预算及施放期间停火损失计算伤害，基础冷却15秒，各段平分总预算。降低基础等级会同步降低进阶伤害。',
+    rule: '与御剑术各自独立施放（2026-12 用户确认移除替换，归宗期间御剑术照常出剑）；继承御剑术实际等级的伤害，剑雨按原8秒预算及施放期间停火损失计算伤害，基础冷却15秒，各段平分总预算。降低基础等级会同步降低进阶伤害。',
   },
   evo_wuwo: {
     innerMultiplier: [1.8, 2.2], hit_interval: .6,
@@ -321,7 +321,7 @@ const evolutionEffects = {
     cooldown: 15, duration: 8, hit_interval: .5, ticks: 6, eyes: 4,
     pulseCount: [16, 20],
     radiusByRank: [288, 336],
-    rule: '进阶替换两仪；继承实际基础等级，一阶菱形中心至顶点288、16击，二阶扩大至336、20击；四眼轮转、末跳合鸣，0.5秒首击、8秒末击；总预算为基础damage×6×budgetMultiplier×(本功法cooldown/基础cooldown)，各跳平分，四阵眼共用命中账本；阵内怪物行走减速40%，含精英与Boss，重叠只取最强，离阵或8秒结束解除，不影响出招。',
+    rule: '与两仪剑阵各自独立施放、各自冷却（2026-12 用户确认移除替换）；继承实际基础等级，一阶菱形中心至顶点288、16击，二阶扩大至336、20击；四眼轮转、末跳合鸣，0.5秒首击、8秒末击；总预算为基础damage×6×budgetMultiplier×(本功法cooldown/基础cooldown)，各跳平分，四阵眼共用命中账本；阵内怪物行走减速40%，含精英与Boss，重叠只取最强，离阵或8秒结束解除，不影响出招。',
   },
 }
 const evolutionRequirements = [

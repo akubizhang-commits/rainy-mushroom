@@ -57,7 +57,8 @@ const FORMAT = 'xianxia-sect-tower-campaign'
 // 94：2026-11-09 惊鸿剑出剑时序改为显形停顿0.35秒后穿刺（首刺0.18→0.43秒），战斗快照中的惊鸿剑zone时序变化；旧档按开发期约定重置本模式。
 // 96：2026-11-14 青莲剑阵重做为九天雷火剑阵（8雷剑+停顿+合围+地火共14次判定、持续2.1秒；尚未提交，2026-11-29地火伤害并入同一版本），战斗快照中的qinglian zone结构变化；旧档按开发期约定重置本模式。
 // 97：2026-11-29 修复“存档无法读写”：96 号在未提交期间先后存过北斗七星（8次判定）和九天雷火（10次）的qinglian zone，现为14次（含地火），旧96档进行中的战斗快照校验失败、整档只读；升号让旧档按开发期约定重置本模式。
-const SCHEMA = 97
+// 98：2026-12 修复“存档无法读写”：一剑开天、四象剑阵、万剑归宗改为与基础功法各自施放，战斗快照要求进化各自的冷却键；97 号进行中的战斗快照没有这些键，校验失败、整档只读。升号让旧档按开发期约定重置本模式。
+const SCHEMA = 98
 const UINT32_MAX = 0xffffffff
 const copy = value => JSON.parse(JSON.stringify(value))
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value)

@@ -312,7 +312,7 @@ test('a real first-pulse wave clear cancels the old track and reuses its texture
   const s = run.state, step = () => run.advance(1 / 60)
   // Resolve nine authored deaths through the real ledger, leaving the final
   // enemy for the formation. No fabricated wave counters or zone removals.
-  s.cooldowns.sj_formation = 99999
+  s.cooldowns.sj_formation = s.cooldowns.evo_sixiang = 99999 // 四象与两仪各自施放（2026-12）
   for (let i = 0; i < 1200 && s.waveKilled < s.wavePlanned - 1; i++) {
     const remove = s.wavePlanned - 1 - s.waveKilled
     for (const enemy of s.enemies) enemy.ai.graceUntil = 99999
@@ -327,7 +327,7 @@ test('a real first-pulse wave clear cancels the old track and reuses its texture
   const finalEnemy = s.enemies[0]
   finalEnemy.hp = 1; finalEnemy.ai.graceUntil = 99999
   finalEnemy.x = s.player.x + 100; finalEnemy.y = s.player.y
-  s.cooldowns.sj_formation = 0
+  s.cooldowns.evo_sixiang = 0
   for (let i = 0; i < 60 && !s.zones.length; i++) step()
   assert.equal(s.zones.length, 1)
   f.sync(s)
@@ -348,7 +348,7 @@ test('a real first-pulse wave clear cancels the old track and reuses its texture
   assert.ok(s.enemies.length)
   s.enemies[0].x = s.player.x + 100; s.enemies[0].y = s.player.y
   for (const enemy of s.enemies) enemy.ai.graceUntil = 99999
-  s.cooldowns.sj_formation = 0
+  s.cooldowns.evo_sixiang = 0
   for (let i = 0; i < 60 && !s.zones.length; i++) step()
   assert.ok(s.zones.length)
   f.sync(s)
