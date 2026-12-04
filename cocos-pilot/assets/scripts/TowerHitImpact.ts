@@ -1,14 +1,16 @@
 import {AudioClip,AudioSource,Node,isValid} from 'cc';
 import {towerResources as resources} from './TowerResources';
 import {presentationPreferences} from './TowerPreferences';
-import {hitImpact,swingCues} from './shared/js/xianxia/TowerHitFeedback';
+import {hitImpact,swingCues,formationCues,grindingFormation} from './shared/js/xianxia/TowerHitFeedback';
 
 // 2026-12-04: hits are real blade/flesh recordings; swings (挥剑/破空) play on the actual sword release.
 const SOUNDS=['hit-slash','hit-crescent','hit-stab','hit-graze','hit-drop','hit-heavy',
- 'swing-a','swing-b','swing-c','swing-wide','swing-heavy','swing-launch'];
+ 'swing-a','swing-b','swing-c','swing-wide','swing-heavy','swing-launch',
+ 'leihuo-charge','leihuo-strike','liangyi-grind','liangyi-rain-a','liangyi-rain-b'];
 // Per-sound base volume: light layers stay under heavy ones; swings sit under hits.
 const VOLUME:Record<string,number>={'hit-slash':.5,'hit-crescent':.55,'hit-stab':.45,'hit-graze':.24,'hit-drop':.5,'hit-heavy':.7,
- 'swing-a':.36,'swing-b':.3,'swing-c':.32,'swing-wide':.34,'swing-heavy':.5,'swing-launch':.34};
+ 'swing-a':.36,'swing-b':.3,'swing-c':.32,'swing-wide':.34,'swing-heavy':.5,'swing-launch':.34,
+ 'leihuo-charge':.4,'leihuo-strike':.6,'liangyi-grind':.3,'liangyi-rain-a':.3,'liangyi-rain-b':.3};
 const MAX_PER_FRAME=3;
 
 /** 2026-11-09 打击感（game-feel）：每个真实正伤害命中只读一次，按档位驱动
@@ -20,6 +22,8 @@ export class TowerHitImpact {
  private seen=new Set<string>();private state:any=null;private time=-1;
  private lastSound=new Map<string,number>();private lastKick=new Map<string,number>();
  private trauma=0;private holds=new Map<string|number,{at:number;until:number}>();
+ // 2026-12-04 剑阵整阵音效：雷火一条声道（蓄势被释放切断），两仪石磨一条循环声道；暂停时一起暂停。
+ private chan=new Map<string,AudioSource>();private grindId:string|null=null;private held:AudioSource[]|null=null;
 
  preload(){
   if(this.requested||this.dead)return;this.requested=true;
@@ -35,7 +39,7 @@ export class TowerHitImpact {
   const dt=Math.max(0,s.time-this.time);this.time=s.time;
   this.trauma=Math.max(0,this.trauma-dt*3.2);
   // A real pause adds no new hits; only settled or failed runs stop the feedback.
-  if(!['playing','paused'].includes(s.phase)||!(s.player?.hp>0)){this.trauma=0;this.holds.clear();return}
+  if(!['playing','paused'].includes(s.phase)||!(s.player?.hp>0)){this.trauma=0;this.holds.clear();this.stopZones();return}
   if(parent&&(!this.source||!isValid(this.source,true))&&isValid(parent,true)){
    this.source=parent.addComponent(AudioSource);this.source.playOnAwake=false;
   }
@@ -68,12 +72,43 @@ export class TowerHitImpact {
    const clip=this.clips.get(cue.sound);
    if(s.time-cue.at<=.12&&clip&&this.source&&prefs.soundVolume>0&&s.phase==='playing')this.source.playOneShot(clip,VOLUME[cue.sound]*prefs.soundVolume);
   }
+  this.zoneAudio(parent,s,prefs);
   // Hits add trauma; they never reset it. Cap keeps a volley readable.
   this.trauma=Math.min(.8,this.trauma+kick);
   for(const [id,h] of this.holds)if(h.until<=s.time)this.holds.delete(id);
   if(this.seen.size>4096)this.seen.clear();
  }
 
+ private channel(parent:Node|null,name:string){
+  const old=this.chan.get(name);if(old&&isValid(old,true))return old;
+  if(!parent||!isValid(parent,true))return null;
+  const a=parent.addComponent(AudioSource);a.playOnAwake=false;this.chan.set(name,a);return a;
+ }
+ private zoneAudio(parent:Node|null,s:any,prefs:any){
+  if(s.phase!=='playing'){
+   if(!this.held){this.held=[];for(const a of this.chan.values())if(isValid(a,true)&&a.playing){a.pause();this.held.push(a)}}
+   return;
+  }
+  if(this.held){for(const a of this.held)if(isValid(a,true))a.play();this.held=null}
+  for(const cue of formationCues(s)){
+   if(this.seen.has(cue.key)||s.time<cue.at)continue;this.seen.add(cue.key);
+   const clip=this.clips.get(cue.sound);
+   if(s.time-cue.at>.15||!clip||prefs.soundVolume<=0)continue;
+   const v=VOLUME[cue.sound]*prefs.soundVolume;
+   if(cue.channel){const a=this.channel(parent,cue.channel);if(!a)continue;a.stop();a.loop=false;a.clip=clip;a.volume=v;a.play()}
+   else if(this.source)this.source.playOneShot(clip,v);
+  }
+  // Millstone loop: fades in over 0.3 s and out over the zone's last 0.4 s.
+  const z=grindingFormation(s),g=this.clips.get('liangyi-grind');
+  if(!z||!g){if(this.grindId){this.chan.get('grind')?.stop();this.grindId=null}return}
+  const a=this.channel(parent,'grind');if(!a)return;
+  if(this.grindId!==z.id){a.stop();a.loop=true;a.clip=g;a.play();this.grindId=z.id}
+  a.volume=Math.max(0,Math.min(1,(s.time-z.startedAt)/.3,(z.expiresAt-s.time)/.4))*VOLUME['liangyi-grind']*prefs.soundVolume;
+ }
+ private stopZones(){
+  for(const a of this.chan.values())if(isValid(a,true))a.stop();
+  this.grindId=null;this.held=null;
+ }
  /** Smooth decaying shake (trauma²), never a per-frame random jitter. */
  cameraKick(time:number){
   if(this.trauma<=0||presentationPreferences().reducedMotion)return {x:0,y:0};
@@ -92,7 +127,8 @@ export class TowerHitImpact {
 
  reset(s:any=null){
   this.seen.clear();this.lastSound.clear();this.lastKick.clear();this.holds.clear();
-  this.trauma=0;this.state=s;this.time=Number.isFinite(s?.time)?s.time:-1;
+  this.trauma=0;this.state=s;this.time=Number.isFinite(s?.time)?s.time:-1;this.stopZones();
+  for(const cue of formationCues(s))if(cue.at<=s.time)this.seen.add(cue.key);
   // Effects already on screen when a run is (re)attached do not replay.
   for(const e of s?.effects||[])if(e?.kind==='hit'&&e.id)this.seen.add(e.id);
   for(const a of [s?.actions?.current,s?.actions?.basic])for(const cue of swingCues(a))if(cue.at<=s.time)this.seen.add(cue.key);
@@ -101,6 +137,7 @@ export class TowerHitImpact {
  destroy(){
   this.dead=true;this.reset();
   if(this.source&&isValid(this.source,true))this.source.destroy();this.source=null;
+  for(const a of this.chan.values())if(isValid(a,true))a.destroy();this.chan.clear();
   for(const c of this.clips.values())c.decRef();this.clips.clear();
  }
 }

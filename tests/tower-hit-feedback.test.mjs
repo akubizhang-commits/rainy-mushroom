@@ -54,7 +54,7 @@ test('leihuo hit roles: thunder is medium with a light kick, the finale is heavy
   const hit = role => ({ kind: 'hit', id: role, targetId: 'e', damage: 10, x: 0, y: 0, startedAt: 0, source: 'sj_qinglian',
     impact: { skill: 'sj_qinglian', dirX: 1, dirY: 0, pulseIndex: role === 'finale' ? 10 : role === 'fire' ? 14 : 3, pulseCount: 14, role } })
   const thunder = impactOf(hit('thunder')), finale = impactOf(hit('finale')), fire = impactOf(hit('fire'))
-  assert.equal(thunder.tier, 'medium'); assert.equal(thunder.sound, 'drop'); assert.ok(thunder.kick > 0 && thunder.hold > 0)
+  assert.equal(thunder.tier, 'medium'); assert.equal(thunder.sound, null); assert.ok(thunder.kick > 0 && thunder.hold > 0)
   assert.equal(finale.tier, 'heavy'); assert.equal(finale.sound, 'heavy'); assert.ok(finale.kick > thunder.kick && finale.hold > thunder.hold)
   assert.equal(fire.tier, 'light'); assert.equal(fire.sound, null); assert.equal(fire.kick, 0); assert.equal(fire.terminal, false)
   const p = r => poseOf(hit(r), .02).strength
@@ -82,4 +82,21 @@ test('swing cues land on each real release, rotate quick variants and only lead 
   assert.equal(basic[0].sound, 'swing-a'); assert.ok(Math.abs(basic[0].at - 1.13) < 1e-9)
   assert.deepEqual(swingCues({ skill: 'sj_formation', startedAt: 1, releaseAt: 1.3 }), [])
   assert.deepEqual(swingCues(null), [])
+})
+
+test('formation cues follow the real 九天雷火 and 两仪 zones, and 四象 keeps no millstone', async () => {
+  const { formationCues, grindingFormation, FORMATION_RAIN_LEAD } = await import('../js/xianxia/TowerHitFeedback.js')
+  const liangyi = { id: 'z1', kind: 'formation', formId: 'sj_formation', hostile: false, startedAt: 4, nextAt: 4.5, pulseIndex: 0, ticks: 16, expiresAt: 12.2 }
+  const sixiang = { ...liangyi, id: 'z2', formId: 'evo_sixiang' }
+  const leihuo = { id: 'z3', kind: 'qinglian', hostile: false, startedAt: 6, nextAt: 6.15, pulseIndex: 1, ticks: 14, expiresAt: 8.1 }
+  const s = { time: 5, zones: [liangyi, sixiang, leihuo], effects: [{ id: 'fx1', kind: 'qinglian', phase: 'windup', startedAt: 5.2 }] }
+  const cues = formationCues(s)
+  assert.deepEqual(cues.map(c => c.sound).sort(), ['leihuo-charge', 'leihuo-strike', 'liangyi-rain-a'])
+  assert.ok(Math.abs(cues.find(c => c.sound === 'liangyi-rain-a').at - (4.5 - FORMATION_RAIN_LEAD)) < 1e-9)
+  assert.equal(cues.find(c => c.sound === 'leihuo-strike').at, 6)
+  assert.equal(formationCues({ time: 5, zones: [{ ...liangyi, pulseIndex: 2, nextAt: 5.5 }] })[0].sound, 'liangyi-rain-b')
+  assert.equal(formationCues({ time: 5, zones: [{ ...liangyi, pulseIndex: 16 }] }).length, 0)
+  assert.equal(grindingFormation(s), liangyi)
+  assert.equal(grindingFormation({ time: 5, zones: [sixiang] }), null)
+  assert.equal(grindingFormation({ time: 13, zones: [liangyi] }), null)
 })

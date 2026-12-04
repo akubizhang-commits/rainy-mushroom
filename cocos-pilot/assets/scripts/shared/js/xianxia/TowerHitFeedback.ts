@@ -32,7 +32,8 @@ const TERMINAL_WEIGHT = Object.freeze({ sj_formation: 1.35, evo_sixiang: 1.35, e
 // 2026-11-29 九天雷火打击感：雷剑每下都是中档带轻震，合围是重击（定格+重音+镜头冲击），地火只做轻微受击、不出声。
 // 只按命中里的 role 决定，不再用“最后一次判定”当末击（最后一次是地火）。
 const LEIHUO_ROLE = Object.freeze({
-  thunder: Object.freeze({ tier: 'medium', sound: 'drop', hold: .05, kick: .16, strength: 1.05 }),
+  // 2026-12-04：雷剑的雷声由整阵音效 leihuo-strike 负责，命中不再叠落剑声。
+  thunder: Object.freeze({ tier: 'medium', sound: null, hold: .05, kick: .16, strength: 1.05 }),
   finale: Object.freeze({ tier: 'heavy', sound: 'heavy', hold: .1, kick: .5, strength: 1.6 }),
   fire: Object.freeze({ tier: 'light', sound: null, hold: 0, kick: 0, strength: .3 }),
 })
@@ -168,4 +169,33 @@ export function swingCues(action) {
     const sound = kind === 'quick' ? QUICK[i % QUICK.length] : kind
     return { key: `${action.skill}:${action.startedAt}:${i}`, sound, at: Math.max(action.startedAt, at - SWING_LEAD[sound]) }
   })
+}
+// 2026-12-04 剑阵整阵音效（只读状态，不改战斗）：
+// 九天雷火：起阵时电光蓄势（leihuo-charge），释放瞬间播完整的 8 雷 + 合围炸雷 + 地火（leihuo-strike，按 0.15 秒节拍制作）。
+// 两仪：阵存在期间循环石磨摩擦（liangyi-grind），每次落剑前 0.1 秒播剑雨落下（两种轮换）。四象不在此列。
+export const FORMATION_RAIN_LEAD = .1
+/** One-shot formation cues: [{key, sound, at, channel}]. channel 'leihuo' cuts its own previous clip. */
+export function formationCues(s) {
+  const cues = []
+  for (const e of s?.effects || [])
+    if (e?.kind === 'qinglian' && e.phase === 'windup' && Number.isFinite(e.startedAt))
+      cues.push({ key: `charge:${e.id}`, sound: 'leihuo-charge', at: e.startedAt, channel: 'leihuo' })
+  for (const z of s?.zones || []) {
+    if (z?.hostile || !Number.isFinite(z.startedAt)) continue
+    if (z.kind === 'qinglian') cues.push({ key: `strike:${z.id}`, sound: 'leihuo-strike', at: z.startedAt, channel: 'leihuo' })
+    if (z.kind === 'formation' && z.formId === 'sj_formation' && z.pulseIndex < z.ticks && Number.isFinite(z.nextAt)) {
+      const next = z.pulseIndex + 1
+      cues.push({ key: `rain:${z.id}:${next}`, sound: next % 3 ? 'liangyi-rain-a' : 'liangyi-rain-b',
+        at: Math.max(z.startedAt, z.nextAt - FORMATION_RAIN_LEAD), channel: null })
+    }
+  }
+  return cues
+}
+/** The 两仪 zone whose millstone loop should be audible now, or null. */
+export function grindingFormation(s) {
+  let best = null
+  for (const z of s?.zones || [])
+    if (z?.kind === 'formation' && z.formId === 'sj_formation' && !z.hostile && z.expiresAt > s.time
+      && (!best || z.startedAt > best.startedAt)) best = z
+  return best
 }
