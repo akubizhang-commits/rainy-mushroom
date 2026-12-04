@@ -190,5 +190,14 @@
 | `SwordShadowArt.ts` 交叉点 | 无 | 收尾一刀后 0.5 s 墨白飞溅：两层墨晕，7 颗墨点，7 颗白点 |
 | `SwordBurstArt.ts` 剑罡爆裂 | 纯白星芒 `244,245,253`；碎裂内层钢蓝 `145,192,232`；24 片白碎屑 | 浓墨飞溅加小纸白芯；碎裂内层中墨 `58,78,94`；墨点和白碎屑各半；12 把短剑不变 |
 | `TowerHitArt.ts`（只限 `sj_shadow`、`sj_gate`） | 加色闪光为本色加纯白内核；碎屑全白 | 闪光只留本色一层，×0.6；碎屑墨点和白点交替；其余技能不变 |
+### 复审 B3-1：剑破虚空改撕裂版（用户选方案 B）
+用户试玩反馈 v2“没有了空间被撕裂的效果，撕裂后黑暗的虚空表现的也不好”。方案见 `docs/xianxia/reports/skill-vfx-batch3/rift-options/README.md`，用户选 B，按其中 prompt 自行出图，0 CU。
+由 `derive_rift_tear.py` 生成（结果确定，可重复运行），数值见 `derive-report-rift-tear.json`。
+| 新图 | 来源 | 处理 |
+|---|---|---|
+| `source/line-rift-ink-v3-source.png` 1942×809 | 用户出图（纯绿底） | 原图，只读 |
+| `line-rift-ink-v3.png` 816×344（正式使用） | 上面的原图 | 绿度 `G−max(R,B)` 24–150 线性去背，边缘去绿溢色；裁到主体外框，两端尖头留 6px；预乘 alpha 后缩放，主体 800×200 居中；撕边亮部按明度加权向纸白 `236,238,232` 拉近（原均值约 `208,200,195`）。黑白灰占比 0.999，绿色残留 0.02% |
+| `line-rift-tear-a-v1.png` 816×344（占位，保留） | `line-rift-reference-v1` | 方案 A 本地派生：闪电尖刺压到 ±16px，纸白撕边 2–9px 带纤维，虚空三层墨色加墨云 |
+代码：`SwordLineArt.ts` 裂隙改为 24 段切片（SpriteFrame 子矩形，`originalSize` 与切片相同），由剑出发处向剑尖依次撕开：第 i 段推迟 `0.14·i/23` s 开始，各段都在原来的 0.78 s 全开，合拢、淡出、最大开口 154 不变。`line-rift-ink-v1`、`v2`、`line-rift-reference-v1` 保留。
 ### 验证
 见 `docs/xianxia/reports/skill-vfx-batch3/README.md`。

@@ -45,7 +45,7 @@ const effect={id:'line-1',kind:'line',source:'sj_line',shape:'line',x:10,y:20,to
 
 test('loads the existing sword and reference-derived rift; retired ground qi is never requested',()=>{
  const f=fixture();f.art.preload();f.load()
- assert.deepEqual(f.requested,['tower-skill-fx/line-sunlight-sword-ink-v1','tower-skill-fx/line-rift-ink-v2'])
+ assert.deepEqual(f.requested,['tower-skill-fx/line-sunlight-sword-ink-v1','tower-skill-fx/line-rift-ink-v3'])
  f.art.syncTower(f.parent,[effect],.1,camera)
  const a=f.art.actors.get(effect.id)
  assert.equal(a.sprite,undefined);assert.ok(a.sword.node.active)
@@ -83,10 +83,10 @@ test('fracture follows passage, survives blade fade, and pause rebuild is determ
  f.art.syncTower(f.parent,[],.15,camera,82)
  const a=f.art.actors.get(e.id)
  assert.ok(a.rift.node.active);assert.ok(a.rift.ui.width>0&&a.rift.ui.width<f.art.tracks.get(e.id).visualLength-22)
- const trace=JSON.stringify([a.rift.sprite.fillRange,a.rift.sprite.color,a.rift.ui.width,a.rift.ui.height]),x=a.sword.node.x
+ const trace=JSON.stringify([a.rift.segments.map(s=>[s.sprite.color,s.ui.width,s.ui.height]),a.rift.ui.width,a.rift.ui.height]),x=a.sword.node.x
  f.art.clearBindings();f.art.syncTower(f.parent,[],.15,camera,999)
  const rebuilt=f.art.actors.get(e.id)
- assert.equal(JSON.stringify([rebuilt.rift.sprite.fillRange,rebuilt.rift.sprite.color,rebuilt.rift.ui.width,rebuilt.rift.ui.height]),trace)
+ assert.equal(JSON.stringify([rebuilt.rift.segments.map(s=>[s.sprite.color,s.ui.width,s.ui.height]),rebuilt.rift.ui.width,rebuilt.rift.ui.height]),trace)
  assert.equal(rebuilt.sword.node.x,x);assert.equal(rebuilt.sword.node.y,82)
  f.art.syncTower(f.parent,[],.78,camera)
  assert.ok(rebuilt.rift.node.active);assert.equal(rebuilt.sword.node.active,false)
@@ -110,7 +110,7 @@ test('fracture never runs ahead of the blade and stays around the chest plane',(
  const a=f.art.actors.get(e.id),tip=a.sword.node.x+a.sword.ui.width*626/1376
  assert.ok(a.rift.node.x+a.rift.ui.width<=tip)
  assert.equal(a.rift.node.y,82)
- assert.notEqual(a.rift.sprite.type,1,'preserve the tapered image end instead of cutting a vertical edge')
+ for(const s of a.rift.segments)assert.notEqual(s.sprite.type,1,'preserve the tapered image end instead of cutting a vertical edge')
 })
 
 test('missing or late sword keeps fracture available; lifecycle balances references',()=>{
@@ -141,7 +141,7 @@ test('rift reaches the offscreen sword endpoint and opens after the sword leaves
  const e={...effect,x:0,y:0,toX:640,toY:0}
  f.art.syncTower(f.parent,[e],.68,camera,82)
  const a=f.art.actors.get(e.id)
- assert.notEqual(a.rift.sprite.type,1)
+ for(const s of a.rift.segments)assert.notEqual(s.sprite.type,1)
  assert.ok(Math.abs(a.rift.node.x+a.rift.ui.width-f.art.tracks.get(e.id).visualLength)<1e-6)
  f.art.syncTower(f.parent,[],.72,camera)
  assert.equal(a.sword.node.active,false);assert.ok(a.rift.node.active)
@@ -163,7 +163,7 @@ test('missing rift image keeps the sword and never restores rejected polygon art
  f.art.syncTower(f.parent,[effect],.2,camera)
  const a=f.art.actors.get(effect.id)
  assert.ok(a.sword.node.active);assert.equal(a.rift.node.active,false)
- assert.equal(a.rift.sprite.spriteFrame,undefined)
+ assert.equal(a.rift.segments.length,0)
  f.art.destroy();assert.equal(f.image.refs,0)
 })
 
@@ -176,7 +176,7 @@ test('rift arriving during a cast opens at the current flight distance',()=>{
  f.pending.shift()(null,f.riftImage)
  f.art.syncTower(f.parent,[],.3,camera)
  assert.ok(a.rift.node.active);assert.ok(a.rift.ui.width>300)
- assert.equal(a.rift.sprite.spriteFrame,f.art.riftFrame)
+ assert.deepEqual(a.rift.segments.map(s=>s.sprite.spriteFrame),f.art.riftFrames)
  f.art.destroy();assert.equal(f.riftImage.refs,0)
 })
 
@@ -186,7 +186,8 @@ test('sword leaves a thin trace before the rift opens, closes and fades',()=>{
  for(const age of [.075,.2,.35,.45,.5,.6,.7,.8,1.2,1.3,1.45,1.6,1.72,1.80]){
   f.art.syncTower(f.parent,age<.25?[effect]:[],age,camera,82)
   const r=f.art.actors.get(effect.id).rift
-  samples.push({age,height:r.ui.height,width:r.ui.width,y:r.node.y,alpha:r.sprite.color.a})
+  samples.push({age,height:r.ui.height,width:r.ui.width,y:r.node.y,alpha:r.segments[0].sprite.color.a,
+   lead:r.segments[0].ui.height,tip:r.segments.at(-1).ui.height,segs:r.segments.map(s=>[s.node.x,s.ui.width])})
   assert.equal(r.node.y,82)
  }
  for(const s of samples.slice(0,5))assert.equal(s.height,6,'thin trace before opening near screen exit')
@@ -198,5 +199,12 @@ test('sword leaves a thin trace before the rift opens, closes and fades',()=>{
  assert.equal(samples[11].alpha,255,'closing remains bright')
  assert.ok(samples[13].alpha<255,'only the closed seam fades')
  assert.equal(samples[7].width,samples[13].width,'opening and closing keep the full flight distance')
+ assert.ok(samples[5].lead>samples[5].tip+20,'tears open from the launch point toward the tip')
+ assert.equal(samples[7].tip,154,'every slice is fully open by the original opening end')
+ for(const s of samples){
+  assert.equal(s.segs.length,24);assert.equal(s.segs[0][0],0)
+  for(let i=1;i<s.segs.length;i++)assert.ok(Math.abs(s.segs[i][0]-s.segs[i-1][0]-s.segs[i-1][1])<1e-9,'slices tile without gaps')
+  assert.ok(Math.abs(s.segs.at(-1)[0]+s.segs.at(-1)[1]-s.width)<1e-9)
+ }
  f.art.syncTower(f.parent,[],1.82,camera);assert.equal(f.art.actors.size,0)
 })

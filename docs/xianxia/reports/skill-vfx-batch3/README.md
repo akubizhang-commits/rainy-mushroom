@@ -53,3 +53,10 @@ python3 -B docs/xianxia/reports/skill-vfx-batch3/tone_check.py before-844x390 af
 - 蚀骨剑意（补拍）：审计脚本按 2 级装，报 `Invalid growth sj_mark rank`，因为这个被动的上限是 1 级；本批按 1 级装。规则文本写明“无持续伤害、施法动作或特效动画”，实机里只有敌人名牌旁的状态小图标，那属于 UI，不在规则适用范围内，所以不改。旧版成长的“青萍剑痕”（`drawQingpingMarks`）在当前成长版本里不会触发，本批没有动。
 - 不改的技能：7 个 tag 共 77 帧/视口（流云斩、双月斩、玄月斩、逐月斩、两仪剑阵、普攻、蚀骨剑意），前后只有顶部系统时钟框不同（1280×720：x 1069–1093、y 25–43；844×390：x 705–721、y 16–29）。剑罡爆裂那一行同时有双月斩，双月斩本身的绘制没有动。
 - 敌方预警：怪物、Boss 和预警相关的代码与颜色都没有改。`TowerHitArt` 只对 `sj_shadow`、`sj_gate` 两个玩家技能换了画法，其余技能（包括九天雷火的自带闪光）走原来的代码路径，逐像素对比确认没有变化。
+
+## 复审 B3-1：剑破虚空撕裂版（替换上面“剑破虚空裂隙”一条）
+- 用户试玩否定 v2 墨笔（没有撕裂感，虚空不好）。方案对比见 `rift-options/README.md`，用户选 B（用户出静态图，0 CU）。
+- 现在用 `line-rift-ink-v3.png`：翻卷的纸白撕边、撕纸纤维，虚空里有淡墨远山和墨云，最深处近黑。没有闪电尖刺，没有青色。黑白灰占比（截图效果面积）从 78.5% 升到 87.2%（1280×720），从 81.6% 升到 88.0%（844×390）。
+- 裂隙分 24 段，从剑出发处向剑尖依次撕开；时序（0.5 s 起开、0.78 s 全开、1.3 s 合拢、1.82 s 结束）和最大开口 154 不变，伤害判定不变。
+- 撕开过程的连续帧：`compare/tear-sequence-1280x720.png`、`compare/tear-sequence-844x390.png`（目录 `tear-seq-after*/`，只有修改后构建，时刻相对施法起点 0.95–2.30 s；`tear_sheet.py` 拼图）。修改前后对比仍是 `compare/side-by-side-sj_line-*.png` 与 `closeup-*.png` 第 2 行。
+- 命令：`SKILLS='["sj_line"]' TIMES='[0.95,1.0,1.05,1.1,1.15,1.2,1.25,1.3,1.4,1.9,2.1,2.3]' OUT=tear-seq-after node docs/xianxia/reports/skill-vfx-batch3/capture.cjs`（844×390 加 `VIEWPORT=844x390`、`OUT=tear-seq-after-844x390`），然后 `python3 -B docs/xianxia/reports/skill-vfx-batch3/tear_sheet.py`。`after/`、`after-844x390/` 已全量重拍，pixel/tone 检查已重跑。

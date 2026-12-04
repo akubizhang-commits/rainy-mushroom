@@ -1,8 +1,10 @@
 import {towerResources as resources} from './TowerResources';
-import {Color,Graphics,ImageAsset,isValid,Node,Sprite,SpriteFrame,Texture2D,UITransform} from 'cc';
+import {Color,Graphics,ImageAsset,isValid,Node,Rect,Size,Sprite,SpriteFrame,Texture2D,UITransform} from 'cc';
 
 type Sword={node:Node;sprite:Sprite;ui:UITransform;impact:Graphics};
-type Rift={node:Node;sprite:Sprite;ui:UITransform};
+type Segment={node:Node;sprite:Sprite;ui:UITransform};
+/** Container sized to the whole tear; each segment shows one vertical slice of the texture. */
+type Rift={node:Node;ui:UITransform;segments:Segment[]};
 type Actor={node:Node;rift:Rift;seen:boolean;sword?:Sword};
 type Track={id:string;x:number;y:number;toX:number;toY:number;width:number;started:number;
  sword:boolean;lift:number;visualLength:number;hits:{along:number;across:number}[]};
@@ -10,6 +12,10 @@ const CAP=8,SOURCE_DURATION=.25;
 const SWORD_WIDTH=1376,SWORD_HEIGHT=320,SWORD_SPAN=1252;
 const FLIGHT_DURATION=.62,SWORD_DURATION=.72;
 const RIFT_OPEN_AT=.5,RIFT_OPEN_FOR=.28,RIFT_CLOSE_AT=1.3,RIFT_CLOSE_FOR=.42;
+// The tear opens slice by slice from the launch point toward the tip. Every slice still
+// finishes at RIFT_OPEN_AT+RIFT_OPEN_FOR, so the overall timing is unchanged.
+const RIFT_SEGMENTS=24,RIFT_SPREAD=.14,RIFT_WIDTH=816,RIFT_HEIGHT=344;
+const RIFT_TEXTURE='tower-skill-fx/line-rift-ink-v3';
 const DURATION=1.82;
 const ANTICIPATION=.025,IMPACT_DURATION=.12;
 
@@ -21,7 +27,7 @@ export class SwordLineArt {
  private swordImage:ImageAsset|null=null;private swordTexture:Texture2D|null=null;
  private swordFrame:SpriteFrame|null=null;
  private riftImage:ImageAsset|null=null;private riftTexture:Texture2D|null=null;
- private riftFrame:SpriteFrame|null=null;
+ private riftFrame:SpriteFrame|null=null;private riftFrames:SpriteFrame[]=[];
  private actors=new Map<string,Actor>();private tracks=new Map<string,Track>();
  private drawn=new Set<string>();
  private lastTime=-1;
@@ -38,16 +44,24 @@ export class SwordLineArt {
    texture.setFilters(Texture2D.Filter.LINEAR,Texture2D.Filter.LINEAR);
    const frame=this.swordFrame=new SpriteFrame();frame.texture=texture;
   });
-  // 2026-12 水墨统一第三批：裂隙改用墨痕笔触版 line-rift-ink-v2（去掉闪电式锯齿，起笔重、收笔尖、尾段飞白，尺寸不变）。
-  resources.load('tower-skill-fx/line-rift-ink-v2',ImageAsset,(error,image)=>{
+  // 2026-12 水墨统一第三批复审：裂隙改撕裂版（纸白撕边＋分层墨色虚空），分段由出发处向剑尖撕开。
+  // line-rift-ink-v3 由用户按方案 B 出图、本地去绿派生；占位 line-rift-tear-a-v1 与 v1、v2 保留。
+  resources.load(RIFT_TEXTURE,ImageAsset,(error,image)=>{
    if(this.dead)return;
-   if(error||!image||image.width!==816||image.height!==344){
+   if(error||!image||image.width!==RIFT_WIDTH||image.height!==RIFT_HEIGHT){
     console.warn('Reference rift unavailable; retaining the flying sword.');return;
    }
    image.addRef();this.riftImage=image;
    const texture=this.riftTexture=new Texture2D();texture.image=image;
    texture.setFilters(Texture2D.Filter.LINEAR,Texture2D.Filter.LINEAR);
    const frame=this.riftFrame=new SpriteFrame();frame.texture=texture;
+   for(let i=0;i<RIFT_SEGMENTS;i++){
+    const x0=Math.round(RIFT_WIDTH*i/RIFT_SEGMENTS),x1=Math.round(RIFT_WIDTH*(i+1)/RIFT_SEGMENTS);
+    const slice=new SpriteFrame();slice.texture=texture;slice.rect=new Rect(x0,0,x1-x0,RIFT_HEIGHT);
+    // Untrimmed sprites lay the rect out inside originalSize; it must match the slice.
+    slice.originalSize=new Size(x1-x0,RIFT_HEIGHT);
+    this.riftFrames.push(slice);
+   }
   });
  }
  /** Only IDs actually drawn suppress the procedural fallback. Cached tracks
@@ -105,9 +119,8 @@ export class SwordLineArt {
    node.addComponent(UITransform);
    const riftNode=new Node('长虹空间裂隙');riftNode.layer=parent.layer;node.addChild(riftNode);
    const ui=riftNode.addComponent(UITransform);ui.setAnchorPoint(0,.5);
-   const sprite=riftNode.addComponent(Sprite);sprite.sizeMode=Sprite.SizeMode.CUSTOM;sprite.trim=false;
    riftNode.active=false;
-   const rift={node:riftNode,ui,sprite};
+   const rift={node:riftNode,ui,segments:[]};
    actor={node,rift,seen:true};this.actors.set(id,actor);
   }
   actor.seen=true;
@@ -163,10 +176,11 @@ export class SwordLineArt {
   }
  }
  /** Open the full supplied contour behind the sword, preserving its pointed end.
-  * A cropped reveal would leave an opaque vertical wall at the moving front.
-  * The ink void is opaque; only the surrounding steel-blue feather is transparent. */
+  * Slices of the texture keep their own columns, so the tear has no cropped wall at
+  * the front; each slice opens a little later the farther it is from the launch point.
+  * The ink void is opaque; only the surrounding ink wash and faint haze are transparent. */
  private drawRift(rift:Rift,track:Track,length:number,age:number){
-  if(!this.riftFrame)return;
+  if(!this.riftFrame||this.riftFrames.length!==RIFT_SEGMENTS)return;
   const phase=Math.max(0,Math.min(1,(age-.045-ANTICIPATION)/(FLIGHT_DURATION-ANTICIPATION)));
   if(phase<=0||age>=DURATION)return;
   const reach=Math.min(length,260+(length-260)*phase);
@@ -174,16 +188,29 @@ export class SwordLineArt {
   const combatLength=Math.hypot(track.toX-track.x,track.toY-track.y);
   const ox=(track.toY-track.y)/combatLength*track.lift,oy=(track.toX-track.x)/combatLength*track.lift;
   rift.node.active=true;
-  rift.sprite.spriteFrame=this.riftFrame;
-  // Leave a fine trace first, then open as the sword approaches the screen edge.
+  if(!rift.segments.length)for(let i=0;i<RIFT_SEGMENTS;i++){
+   const node=new Node(`空间裂隙-${i}`);node.layer=rift.node.layer;rift.node.addChild(node);
+   const ui=node.addComponent(UITransform);ui.setAnchorPoint(0,.5);
+   const sprite=node.addComponent(Sprite);sprite.sizeMode=Sprite.SizeMode.CUSTOM;sprite.trim=false;
+   sprite.spriteFrame=this.riftFrames[i];rift.segments.push({node,ui,sprite});
+  }
+  // Leave a fine trace first, then tear open from the launch point toward the tip.
   // Hold and close back to the same seam without changing the travelled path.
   const smooth=(v:number)=>{const t=Math.max(0,Math.min(1,v));return t*t*(3-2*t)};
-  const opening=smooth((age-RIFT_OPEN_AT)/RIFT_OPEN_FOR);
   const closing=1-smooth((age-RIFT_CLOSE_AT)/RIFT_CLOSE_FOR);
   const fade=Math.max(0,Math.min(1,(DURATION-age)/.1));
-  rift.ui.setContentSize(reach-start,6+148*opening*closing);
+  const span=reach-start,color=new Color(255,255,255,Math.round(255*fade));
+  let tallest=0;
+  for(let i=0;i<RIFT_SEGMENTS;i++){
+   const u=i/(RIFT_SEGMENTS-1),delay=RIFT_SPREAD*u;
+   const opening=smooth((age-RIFT_OPEN_AT-delay)/(RIFT_OPEN_FOR-delay));
+   const height=6+148*opening*closing,seg=rift.segments[i];
+   const x0=span*i/RIFT_SEGMENTS,x1=span*(i+1)/RIFT_SEGMENTS;
+   seg.node.setPosition(x0,0);seg.ui.setContentSize(x1-x0,height);seg.sprite.color=color;
+   tallest=Math.max(tallest,height);
+  }
+  rift.ui.setContentSize(span,tallest);
   rift.node.setPosition(start+ox,oy);
-  rift.sprite.color=new Color(255,255,255,Math.round(255*fade));
  }
  /** Resize rebuilds bindings while preserving the same simulation phase. */
  clearBindings(){for(const id of this.actors.keys())this.remove(id)}
@@ -192,6 +219,7 @@ export class SwordLineArt {
   this.dead=true;this.reset();
   this.swordFrame?.destroy();this.swordTexture?.destroy();this.swordImage?.decRef();
   this.swordFrame=null;this.swordTexture=null;this.swordImage=null;
+  for(const frame of this.riftFrames)frame.destroy();this.riftFrames=[];
   this.riftFrame?.destroy();this.riftTexture?.destroy();this.riftImage?.decRef();
   this.riftFrame=null;this.riftTexture=null;this.riftImage=null;
  }
