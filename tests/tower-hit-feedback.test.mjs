@@ -62,7 +62,7 @@ test('leihuo hit roles: thunder is medium with a light kick, the finale is heavy
 })
 test('2026-12 ink-wash: sword-qi hit tints sit between the 流云斩 and 双月斩 references',()=>{
  assert.deepEqual(HIT_TINT.sj_arc,[196,226,242]);assert.deepEqual(HIT_TINT.sj_cross,[168,200,230])
- for(const skill of ['sj_moon','sj_moon_triple','sj_shadow','sj_gate','sj_line','evo_tiandi']){
+ for(const skill of ['sj_moon','sj_moon_triple','sj_shadow','sj_gate','sj_line','evo_tiandi','sj_yujian','sj_jinghong','evo_wanjian']){
   const [r,g,b]=HIT_TINT[skill]
   assert.ok(r>=168&&r<=196&&g>=200&&g<=226&&b>=230&&b<=242,`${skill} ${HIT_TINT[skill]}`)
  }

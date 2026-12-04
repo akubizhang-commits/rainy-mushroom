@@ -64,10 +64,10 @@ export const HIT_TIERS = Object.freeze({
 // 2026-11-30 命中闪光/火花的颜色跟随技能主色，按 2026-11-29 色调统一收淡（与两仪、三才、四象一致）。
 // 2026-12 剑气流水墨统一：玄月斩、逐月斩、分光连斩、剑罡爆裂收进流云斩 [196,226,242] 与双月斩 [168,200,230] 之间。
 export const HIT_TINT = Object.freeze({
-  basic_attack: [214, 232, 244], sj_yujian: [160, 214, 236], sj_arc: [196, 226, 242], sj_moon: [184, 214, 238],
-  sj_moon_triple: [176, 206, 234], sj_cross: [168, 200, 230], sj_wanjian: [160, 222, 226], sj_qinglian: [214, 226, 248],
-  sj_line: [178, 210, 236], sj_shadow: [182, 212, 236], sj_jinghong: [176, 234, 240], sj_sancai: [204, 234, 212],
-  sj_formation: [236, 236, 232], sj_mark: [140, 226, 200], sj_gate: [190, 220, 240], evo_wanjian: [156, 210, 246],
+  basic_attack: [214, 232, 244], sj_yujian: [176, 208, 234], sj_arc: [196, 226, 242], sj_moon: [184, 214, 238],
+  sj_moon_triple: [176, 206, 234], sj_cross: [168, 200, 230], sj_wanjian: [164, 198, 222], sj_qinglian: [214, 226, 248],
+  sj_line: [178, 210, 236], sj_shadow: [182, 212, 236], sj_jinghong: [186, 216, 238], sj_sancai: [204, 234, 212],
+  sj_formation: [236, 236, 232], sj_mark: [140, 226, 200], sj_gate: [190, 220, 240], evo_wanjian: [190, 220, 240],
   evo_tiandi: [188, 218, 240], evo_wuwo: [160, 220, 230], evo_sixiang: [232, 216, 176],
 })
 export const hitTint = skill => HIT_TINT[skill] ?? [214, 232, 244]

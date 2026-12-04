@@ -10,8 +10,9 @@ type Actor={node:Node;ui:UITransform;sprite:Sprite;tail:Graphics;lastTrail:Trail
 // 2026-11-09 用户要求：周天剑阵飞剑与御剑术外型、大小完全一致——同一张 orbit-sword-v1，显示尺寸同御剑术（YUJIAN_LENGTH）。
 // 判定几何不变；v2 修长剑模保留在资源中。
 const ART={path:'tower-skill-fx/orbit-sword-v1',width:544,height:128,span:496,thickness:88};
-// 尾迹配色与御剑术一致：宽淡青辉光、青色亮边、细白芯。
-const YUJIAN_GLOW=[109,224,248],YUJIAN_CORE=[237,255,255];
+// 2026-12 水墨统一第一批：去掉御剑青（旧 YUJIAN_GLOW=[109,224,248]、YUJIAN_CORE=[237,255,255]、亮边 145,226,244）。
+// 剑阵流规则“墨环配水蓝”：宽中墨晕为底，水蓝点缀边，纸白芯。
+const MID_INK=[58,78,94],WATER=[111,159,192],PAPER=[239,245,250];
 // 2026-11-30 精修：基础尾迹 .18→.26 秒，宽度、亮度上调，并补一层淡青宽辉光。
 const TRAIL_SECONDS=.26,TRAIL_SEGMENTS=20,HISTORY_CAP=64;
 
@@ -30,7 +31,7 @@ export class OrbitSwordArt {
  // 2026-11-13: the base orbit's motion clock (combat-paced) is sampled with the player so trails follow the same path.
  private historyClock=new Float64Array(HISTORY_CAP);private sampleClock=0;private clockOf:(time:number)=>number=t=>t;
  private historyHead=0;private historyCount=0;private sampleX=0;private sampleY=0;
- private stroke=new Color(145,226,244,255);
+ private stroke=new Color(WATER[0],WATER[1],WATER[2],255);
  private flowRequested=false;private flowImage:ImageAsset|null=null;private flowTexture:Texture2D|null=null;
  private flowFrame:SpriteFrame|null=null;private flowNode:Node|null=null;private flowUI:UITransform|null=null;
  private flowFrames:SpriteFrame[]=[];private flowSprite:Sprite|null=null;
@@ -207,14 +208,14 @@ export class OrbitSwordArt {
     const rx=point.worldX-x,ry=point.worldY-y;
     point.x=rx*dx+ry*dy;point.y=-rx*dy+ry*dx;
     if(j===0)continue;
-    const tone=strand?YUJIAN_CORE:YUJIAN_GLOW,fadeIn=Math.pow(j/steps,evolved?.9:1.8),taper=j/steps*(evolved?.92:.7)+(evolved?.08:.3);
+    const tone=strand?PAPER:WATER,fadeIn=Math.pow(j/steps,evolved?.9:1.8),taper=j/steps*(evolved?.92:.7)+(evolved?.08:.3);
     if(!strand){
-     // Broad faint wake under the cyan edge, as on 御剑术.
-     this.stroke.r=YUJIAN_GLOW[0];this.stroke.g=YUJIAN_GLOW[1];this.stroke.b=YUJIAN_GLOW[2];
-     this.stroke.a=Math.round((evolved?50:34)*depth*fadeIn);g.strokeColor=this.stroke;g.lineWidth=(evolved?11:8)*(.85+.15*speed)*taper;
+     // Broad faint ink wake under the water-blue edge.
+     this.stroke.r=MID_INK[0];this.stroke.g=MID_INK[1];this.stroke.b=MID_INK[2];
+     this.stroke.a=Math.round((evolved?80:60)*depth*fadeIn);g.strokeColor=this.stroke;g.lineWidth=(evolved?11:8)*(.85+.15*speed)*taper;
      g.moveTo(points[j-1].x,points[j-1].y);g.lineTo(point.x,point.y);g.stroke();
     }
-    this.stroke.r=evolved?tone[0]:145;this.stroke.g=evolved?tone[1]:226;this.stroke.b=evolved?tone[2]:244;
+    this.stroke.r=evolved?tone[0]:WATER[0];this.stroke.g=evolved?tone[1]:WATER[1];this.stroke.b=evolved?tone[2]:WATER[2];
     this.stroke.a=Math.round(trail.maxAlpha*fadeIn);
     g.strokeColor=this.stroke;g.lineWidth=trail.maxWidth*taper;
     g.moveTo(points[j-1].x,points[j-1].y);g.lineTo(point.x,point.y);g.stroke();

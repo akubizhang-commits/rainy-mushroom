@@ -100,3 +100,37 @@
 | `HIT_TINT` | `sj_line [140,202,246]`、`evo_tiandi [170,220,252]` | `[178,210,236]`、`[188,218,240]` |
 ### 验证
 见 `docs/xianxia/reports/sword-qi-ink-vfx-batch2/README.md`。
+## 剑修水墨统一 第一批：御剑尾流（2026-12）
+依据 `docs/xianxia/sect-tower-v1/95-skill-vfx-style-rules.md` 御剑流（黑白混色尾流）与周天剑阵（墨环配水蓝），范围为御剑术、御剑飞行、惊鸿剑、万剑归宗、周天剑阵。只改表现，0 CU。
+### 共用检查
+| 原图 | 使用者 | 处理 |
+|---|---|---|
+| `orbit-sword-v1.png` | 御剑术、周天剑阵、青莲剑旋 | 不改（剑身金属本色） |
+| `tiandi-solid-sword-v2.png` | 万剑归宗、一剑开天 | 不改 |
+| `convergence-ice-aura-sharp-v2.png`、`convergence-gold-sword-v2.png` | 仅万剑归宗 | 另存新版本 |
+| `flight-stream-v3.png` | 仅 `FlightStreamArt`（2026-11-01 起未渲染） | 另存新版本 |
+| `jianxin-aura-v1.png` | 已退役的周天剑域地环、剑心 | 不改 |
+### 新运行图
+由 `derive_yujian.py` 生成（`python3 -B design/xianxia-sword-qi-ink-2026-12/derive_yujian.py`，复用 `derive.py` 的 `grade()`，结果确定；数值见 `derive-report-yujian.json`，预览 `preview-yujian.png` 左旧右新）。尺寸与布局同原图。黑白混色尾流做法：按横向位置（左尾右尖）把 RGB 混向中墨 `58,78,94`，尾端 alpha 乘横向拉长的干笔噪声（飞白），再垫一层淡墨影。
+| 新图 | 来源 | 处理 | 平均饱和度 / 黑白灰占比（alpha 加权，饱和度 ≤ 0.25） |
+|---|---|---|---|
+| `flight-stream-ink-v1.png` 4096×1152（8×4） | `flight-stream-v3.png` | grade(208, ×0.12)；每格 u<0.55 混墨（最多 0.75），u<0.45 飞白（最多 0.85）；淡墨影膨胀 4px、模糊 6px、alpha×0.35 | 0.485 → 0.188 / 22% → 92% |
+| `convergence-ink-aura-v1.png` 1024×384 | `convergence-ice-aura-sharp-v2.png` | grade(208, ×0.15, 明度×0.95)；u<0.6 混墨（最多 0.7），飞白同上；淡墨影 alpha×0.30 | 0.832 → 0.223 / 6% → 93% |
+| `convergence-steel-sword-v1.png` 1280×224 | `convergence-gold-sword-v2.png` | grade(208, ×0.25)，金黄变钢灰，纹样不变 | 0.223 → 0.054 / 81% → 100% |
+`.meta` 同前两批做法。原图和历次版本全部保留。生成 0、上传 0、费用 0 CU。
+### 代码改色
+| 位置 | 旧 | 新 |
+|---|---|---|
+| `TowerProjectileArt.ts` 御剑术尾流三层 | `109,214,240` 宽辉光 / 亮边，`237,255,255` 芯 | 中墨 `58,78,94` 宽晕（衰减最慢，尾端固定断口）/ 钢蓝 `145,192,232` 淡边 / 纸白 `239,245,250` 芯（衰减最快）；宽度向尾端收尖 |
+| `TowerProjectileArt.ts` 资源缺失时的几何剑 | `150,230,243` 等御剑青 | 钢灰剑身、纸白刃线、钢蓝剑格、中墨剑柄 |
+| `FlightStreamArt.ts` 素材 | `flight-stream-v3` | `flight-stream-ink-v1`（类目前未被调用） |
+| `JinghongSwordArt.ts` | `GLOW 109,224,248`、`CORE 237,255,255` | 剑身两侧浓墨/中墨晕；瞄准线钢蓝；冲刺残影为中墨笔触加纸白短芯；剑痕中墨、钢蓝、纸白三层 |
+| `ConvergenceArt.ts` 素材 | `convergence-gold-sword-v2`、`convergence-ice-aura-sharp-v2` | `convergence-steel-sword-v1`、`convergence-ink-aura-v1` |
+| `ConvergenceArt.ts` 主剑 / 其余剑 | 全部剑带冰蓝剑芒和 `170,238,255` 尾线 | 主剑（每 3 把第 1 把主层、出击剑、收束剑）带剑芒与中墨加纸白尾线；其余剑不带剑芒、透明度 60%、剑后一道中墨短痕 |
+| `ConvergenceArt.ts` 阵纹双环 | `141,224,247` 细圈加等长刻度 | 48 段墨环（宽度、浓淡随固定噪声变化，有断口）加纸白断续边、收尖刻度 |
+| `ConvergenceArt.ts` 出击线、收束线、命中圈 | `162,237,255`、金 `255,221,141`、`255,252,232`、`191,246,255`、`255,225,160`，终段白色放射线 | 中墨/浓墨晕加纸白；命中圈墨晕加纸白（收束）或钢蓝；终段墨点、白点交替 |
+| `OrbitSwordArt.ts` 周天剑阵尾迹 | `109,224,248` 宽辉光 / 亮边，`237,255,255` 芯，`145,226,244` | 中墨宽晕 / 水蓝 `111,159,192` 边 / 纸白芯 |
+| `TowerSkillEffects.ts` 周天剑阵内圈 | `145,220,228` 单像素圆 | 36 段墨环，粗细 2–5.5px、浓淡随固定噪声变化，断续处点缀水蓝 |
+| `HIT_TINT` | `sj_yujian [160,214,236]`、`sj_jinghong [176,234,240]`、`evo_wanjian [156,210,246]`、`sj_wanjian [160,222,226]` | `[176,208,234]`、`[186,216,238]`、`[190,220,240]`、`[164,198,222]`（周天剑阵带一点水蓝，饱和度 0.26） |
+### 验证
+见 `docs/xianxia/reports/skill-vfx-batch1/README.md`。

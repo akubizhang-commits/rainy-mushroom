@@ -372,7 +372,17 @@ export class TowerSkillEffects {
   const f=this.orbitForm,x=s.player.x-this.cx,y=s.player.y-this.cy;
   if((evo||f.motion==='wuwo')&&f.innerRadius){
    // Ground coverage stays understated; the waist-centered flow is decorative.
-   this.lineColor(g,145,220,228,18,1);g.circle(x,y,f.innerRadius);g.stroke();
+   // 2026-12 水墨统一第一批：细青圈（145,220,228）改为粗细、浓淡有变化的墨环，断续处点缀水蓝。
+   const SEG=36,spin=s.time*.3;
+   for(let i=0;i<SEG;i++){
+    const v=Math.sin(i*127.1+311.7)*43758.5453,k=v-Math.floor(v);if(k<.1)continue;
+    const a0=spin+i*Math.PI*2/SEG,a1=a0+Math.PI*2/SEG*1.04,r=f.innerRadius;
+    this.lineColor(g,58,78,94,(45+35*k),2+3.5*k);
+    g.moveTo(x+Math.cos(a0)*r,y+Math.sin(a0)*r);g.lineTo(x+Math.cos(a1)*r,y+Math.sin(a1)*r);g.stroke();
+    if(k<.55)continue;
+    this.lineColor(g,111,159,192,40+40*k,.8+1.2*k);
+    g.moveTo(x+Math.cos(a0)*r,y+Math.sin(a0)*r);g.lineTo(x+Math.cos(a1)*r,y+Math.sin(a1)*r);g.stroke();
+   }
   }
   // The evolution's inner coverage remains visible even when sprites replace the outer swords.
   if(outerSprites)return;

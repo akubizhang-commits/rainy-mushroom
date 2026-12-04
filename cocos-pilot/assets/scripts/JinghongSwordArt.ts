@@ -6,7 +6,9 @@ import {jinghongSwordOffset,JINGHONG_HOLD,JINGHONG_LEAD,JINGHONG_SCAR,JINGHONG_S
 // 2026-11-30 用户反馈重剑太大、不够精细：改用守山剑手持图（jinghong-sword-v2，v1 保留），显示长度 176→144px。
 const ART={path:'tower-skill-fx/jinghong-sword-v2',width:689,height:118};
 const SWORD_LENGTH=144,POOL=6;
-const GLOW=[109,224,248],CORE=[237,255,255];
+// 2026-12 水墨统一第一批：去掉御剑青 GLOW=[109,224,248]、冰白 CORE=[237,255,255]。
+// 剑身两侧改淡墨晕；交叉闪与剑痕为纸白芯加墨晕；速度残影为墨痕（规则见 95-skill-vfx-style-rules.md）。
+const PAPER=[239,245,250],STEEL=[145,192,232],MID_INK=[58,78,94],INK=[22,33,41];
 type Actor={node:Node;ui:UITransform;sprite:Sprite;opacity:UIOpacity};
 const lift=(r:number)=>Math.max(20,Math.min(88,(r||18)*1.25));
 const easeOutBack=(t:number)=>{const c=1.7;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)};
@@ -71,21 +73,22 @@ export class JinghongSwordArt {
    const k=Math.min(1,o.age/.12);alpha=Math.min(1,o.age/.06);scale=.8+.2*easeOutBack(k);
    // Faint aim line toward the body during the hold.
    const reach=JINGHONG_SPAWN_DISTANCE*.85,fade=Math.min(1,o.age/.1)*(o.age<JINGHONG_HOLD?.55:0);
-   this.line(g,x,y,x+o.dirX*reach,y+o.dirY*reach,GLOW,60*fade,2);
+   this.line(g,x,y,x+o.dirX*reach,y+o.dirY*reach,STEEL,55*fade,1.6);
    // Spawn flash.
-   if(o.age<.1){this.fill.set(CORE[0],CORE[1],CORE[2],Math.round(110*(1-o.age/.1)));g.fillColor=this.fill;g.circle(x,y,8+o.age*80);g.fill()}
+   if(o.age<.1){this.fill.set(PAPER[0],PAPER[1],PAPER[2],Math.round(110*(1-o.age/.1)));g.fillColor=this.fill;g.circle(x,y,8+o.age*80);g.fill()}
   }else{
-   // Short speed streak behind the sword during the dash.
-   this.line(g,x,y,x-o.dirX*90,y-o.dirY*90,GLOW,110,7);this.line(g,x,y,x-o.dirX*90,y-o.dirY*90,CORE,200,2);
+   // Short speed streak behind the sword during the dash: an ink stroke, heavy at the sword, tapering away,
+   // with a short paper-white core just behind the hilt.
+   this.stroke(g,x,y,-o.dirX,-o.dirY,90,9,MID_INK,120);this.stroke(g,x,y,-o.dirX,-o.dirY,54,2.4,PAPER,200);
   }
-  // Cyan rim under the steel sprite ties the sword to its scar.
+  // Faint ink halo under the steel sprite (was a cyan rim) ties the sword to its scar.
   const hx=o.dirX*SWORD_LENGTH*.46*scale,hy=o.dirY*SWORD_LENGTH*.46*scale;
-  this.line(g,x-hx,y-hy,x+hx,y+hy,GLOW,60*alpha,10*scale);this.line(g,x-hx,y-hy,x+hx,y+hy,GLOW,110*alpha,4*scale);
+  this.line(g,x-hx,y-hy,x+hx,y+hy,INK,70*alpha,12*scale);this.line(g,x-hx,y-hy,x+hx,y+hy,MID_INK,90*alpha,5*scale);
   a.opacity.opacity=Math.round(255*alpha);
   a.node.setPosition(x,y);a.node.angle=angle*180/Math.PI;
   a.ui.setContentSize(SWORD_LENGTH*scale,SWORD_LENGTH*ART.height/ART.width*scale);
   // Sword glow halo under the sprite (drawn in the same layer, below the actors).
-  if(!a.node.active){this.line(g,x-o.dirX*SWORD_LENGTH/2,y-o.dirY*SWORD_LENGTH/2,x+o.dirX*SWORD_LENGTH/2,y+o.dirY*SWORD_LENGTH/2,CORE,230*alpha,6)}
+  if(!a.node.active){this.line(g,x-o.dirX*SWORD_LENGTH/2,y-o.dirY*SWORD_LENGTH/2,x+o.dirX*SWORD_LENGTH/2,y+o.dirY*SWORD_LENGTH/2,PAPER,230*alpha,6)}
  }
  /** Sharp tapered scar along the full path, brightest at the body; holds briefly then fades. */
  private scar(g:Graphics,x:number,y:number,dx:number,dy:number,t:number){
@@ -99,11 +102,18 @@ export class JinghongSwordArt {
    g.moveTo(sx,sy);g.lineTo(x+nx*w,y+ny*w);g.lineTo(ex,ey);g.lineTo(x-nx*w,y-ny*w);g.close();g.fill();
   };
   const thin=.75+.25*fade;
-  blade(11*thin,GLOW,55);blade(5*thin,GLOW,170);blade(2*thin,CORE,255);
+  // Ink wash outside, a thin steel edge, paper-white core.
+  blade(13*thin,MID_INK,120);blade(5*thin,STEEL,110);blade(2*thin,PAPER,255);
  }
  private line(g:Graphics,x1:number,y1:number,x2:number,y2:number,c:number[],a:number,w:number){
   if(a<=0)return;this.glow.set(c[0],c[1],c[2],Math.round(Math.min(255,a)));g.strokeColor=this.glow;g.lineWidth=w;
   g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();
+ }
+ /** Brush stroke from (x,y) along (dx,dy): full width at the start, tip at the end. */
+ private stroke(g:Graphics,x:number,y:number,dx:number,dy:number,length:number,width:number,c:number[],a:number){
+  if(a<=0)return;const nx=-dy*width/2,ny=dx*width/2;
+  this.fill.set(c[0],c[1],c[2],Math.round(Math.min(255,a)));g.fillColor=this.fill;
+  g.moveTo(x+nx,y+ny);g.lineTo(x+dx*length,y+dy*length);g.lineTo(x-nx,y-ny);g.close();g.fill();
  }
  private bind(parent:Node){
   this.clearBindings();this.parent=parent;

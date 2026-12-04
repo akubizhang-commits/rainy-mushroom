@@ -6,6 +6,12 @@ type Actor={node:Node;body:Sprite;fallback:Graphics;opacity:UIOpacity;size:UITra
 type Art={requested:boolean;image:ImageAsset|null;texture:Texture2D|null;frame:SpriteFrame|null};
 const freshArt=():Art=>({requested:false,image:null,texture:null,frame:null});
 const TAIL=.25,POOL_LIMIT=64;
+// 剑修水墨色板（docs/xianxia/sect-tower-v1/95-skill-vfx-style-rules.md）。
+const PAPER=[239,245,250],STEEL=[145,192,232],MID_INK=[58,78,94];
+// [宽度, alpha, 颜色, 随剩余寿命衰减的幂]：墨晕衰减最慢，纸白芯最快。
+const TRAIL_LAYERS:[number,number,number[],number][]=[[14,78,MID_INK,.6],[5,64,STEEL,1.2],[2,232,PAPER,1.8]];
+/** 飞白：按采样时刻取固定的伪随机断口，同一帧重绘结果不变。 */
+const dryGap=(at:number)=>{const v=Math.sin(at*9371.3)*43758.5453;return v-Math.floor(v)<.38};
 /** Approved v3 swords. All animation uses simulation time; rendering never changes combat state. */
 export class TowerProjectileArt {
  private dead=false;private modern=freshArt();private legacy=freshArt();private featherArt=freshArt();private sonicArt=freshArt();private poisonArt=freshArt();
@@ -45,12 +51,13 @@ export class TowerProjectileArt {
   if(fade<=0)return true;
   const history=(shot.trail||[]).filter((p:any)=>p.at>=end-TAIL&&p.at<=end);
   if(g&&history.length>1){
-   // Layer a broad cyan wake, its bright edge, and a narrow white core.
-   // 2026-11-30 精修：尾迹加宽、加亮，并向剑尖收细（旧值 [9,35],[4,105],[1.2,210] 等宽）。
-   for(const [width,alpha] of [[14,42],[6,120],[1.8,225]])for(let i=1;i<history.length;i++){
-    const a=history[i-1],b=history[i],strength=Math.max(0,1-(end-b.at)/TAIL)*fade;
-    g.strokeColor=width<2?new Color(237,255,255,Math.round(alpha*strength)):new Color(109,214,240,Math.round(alpha*strength));
-    g.lineWidth=width*(.45+.55*strength);g.moveTo(a.x-camera.x,a.y-camera.y);g.lineTo(b.x-camera.x,b.y-camera.y);g.stroke();
+   // 2026-12 水墨统一第一批：黑白混色尾流（旧为青色宽辉光 109,214,240 + 冰白芯 237,255,255）。
+   // 宽中墨外晕留到尾端并断续（飞白），极少量钢蓝边，纸白芯在前、比墨先淡出；尾端收尖。
+   for(const [width,alpha,tone,power] of TRAIL_LAYERS)for(let i=1;i<history.length;i++){
+    const a=history[i-1],b=history[i],life=Math.max(0,1-(end-b.at)/TAIL),strength=Math.pow(life,power)*fade;
+    if(tone===MID_INK&&life<.5&&dryGap(b.at))continue;
+    g.strokeColor=new Color(tone[0],tone[1],tone[2],Math.round(alpha*strength));
+    g.lineWidth=width*(.25+.75*life);g.moveTo(a.x-camera.x,a.y-camera.y);g.lineTo(b.x-camera.x,b.y-camera.y);g.stroke();
    }
   }
   for(let i=4;i>=1;i--){
@@ -116,10 +123,11 @@ export class TowerProjectileArt {
  }
  private fallback(g:Graphics,length:number){
   g.clear();const l=length/2;
-  g.fillColor=new Color(150,230,243,240);g.moveTo(-l*.58,-2);g.lineTo(l*.72,-1.5);g.lineTo(l,0);g.lineTo(l*.72,1.5);g.lineTo(-l*.58,2);g.close();g.fill();
-  g.strokeColor=new Color(247,255,255,255);g.lineWidth=.8;g.moveTo(-l*.58,0);g.lineTo(l,0);g.stroke();
-  g.strokeColor=new Color(159,221,225,255);g.lineWidth=2;g.moveTo(-l*.62,-4);g.lineTo(-l*.62,4);g.stroke();
-  g.strokeColor=new Color(101,173,186,255);g.lineWidth=2.2;g.moveTo(-l,0);g.lineTo(-l*.63,0);g.stroke();
+  // 资源未载入时的几何剑：钢灰剑身、纸白刃线、淡墨剑格与剑柄（旧为御剑青 150,230,243 等）。
+  g.fillColor=new Color(196,208,218,240);g.moveTo(-l*.58,-2);g.lineTo(l*.72,-1.5);g.lineTo(l,0);g.lineTo(l*.72,1.5);g.lineTo(-l*.58,2);g.close();g.fill();
+  g.strokeColor=new Color(PAPER[0],PAPER[1],PAPER[2],255);g.lineWidth=.8;g.moveTo(-l*.58,0);g.lineTo(l,0);g.stroke();
+  g.strokeColor=new Color(119,158,192,255);g.lineWidth=2;g.moveTo(-l*.62,-4);g.lineTo(-l*.62,4);g.stroke();
+  g.strokeColor=new Color(MID_INK[0],MID_INK[1],MID_INK[2],255);g.lineWidth=2.2;g.moveTo(-l,0);g.lineTo(-l*.63,0);g.stroke();
  }
  endFrame(){for(const [id,actor] of this.actors)if(!actor.seen)this.remove(id);}
  clearBindings(){for(const id of this.actors.keys())this.remove(id);for(const actor of this.pool)actor.node.destroy();this.pool=[];this.heading=null;this.lastTime=-1;this.enabled=false;}

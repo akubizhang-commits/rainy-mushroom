@@ -149,6 +149,8 @@ test('heavy sword suppresses only its rendered release and keeps windup plus una
   assert.ok(g.calls.length>0,`${kind}/${source} retains its own presentation`)
  }
 })
+// 2026-12 水墨统一：内圈由单个 circle 改为墨环分段；按落在 innerRadius 上的分段起点计数。
+const innerRing=(g,r)=>g.calls.filter(c=>c[0]==='move'&&Math.abs(Math.hypot(c[1],c[2])-r)<1e-6).length>=20
 test('orbit renders exactly the shared pose count and preserves the near-body gap',()=>{
  for(const [level,count] of [[1,4],[3,5],[6,6],[10,8]]){
   const {art,g,state,poses}=fixture();state.loadout.active.sj_wanjian=level
@@ -158,7 +160,7 @@ test('orbit renders exactly the shared pose count and preserves the near-body ga
  }
  const {art,g,state,poses}=fixture();state.loadout.active.sj_wanjian=10;state.loadout.evolutions=['evo_wuwo'];state.loadout.evolutionLevels.evo_wuwo=2
  art.draw(g,state,camera);assert.equal(poses.length,12)
- assert.ok(g.calls.some(c=>c[0]==='circle'&&c[3]===50),'evolved inner field matches innerRadius')
+ assert.ok(innerRing(g,50),'evolved inner field matches innerRadius')
 })
 test('loaded orbit sprites suppress only the outer fallback and retain the evolved inner field',()=>{
  for(const evolved of [false,true]){
@@ -166,7 +168,7 @@ test('loaded orbit sprites suppress only the outer fallback and retain the evolv
   if(evolved){state.loadout.evolutions=['evo_wuwo'];state.loadout.evolutionLevels.evo_wuwo=2}
   art.draw(g,state,camera,undefined,undefined,undefined,undefined,true)
   assert.equal(poses.length,0,'sprite swords cannot be doubled by procedural swords')
-  assert.equal(g.calls.some(c=>c[0]==='circle'),evolved,'only evolved inner coverage remains')
+  assert.equal(innerRing(g,50),evolved,'only evolved inner coverage remains')
   g.calls=[];art.draw(g,state,camera,undefined,undefined,undefined,undefined,false)
   assert.equal(poses.length,evolved?12:8,'resource failure still draws all outer swords')
  }
