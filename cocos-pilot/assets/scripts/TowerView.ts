@@ -35,6 +35,7 @@ import {JinghongSwordArt} from './JinghongSwordArt';
 import {TowerHitArt} from './TowerHitArt';
 import {TowerDamageNumbers} from './TowerDamageNumbers';
 import {TowerDebuffIcons} from './TowerDebuffIcons';
+import {TowerSkillIcons} from './TowerSkillIcons';
 import {SwordTiandiArt} from './SwordTiandiArt';
 import {CrossBurstArt} from './CrossBurstArt';
 import {SwordQiArt} from './SwordQiArt';
@@ -60,6 +61,8 @@ import {TowerMonsterMechanicsView} from './TowerMonsterMechanicsView';
 import {TowerCharacterArt} from './TowerCharacterArt';
 
 const C=(s:string)=>new Color(s);
+// Skill readiness HUD: icon with a clock-wipe shadow. The art mask is 88/96 of the icon.
+const CAST_ICON=52,CAST_RADIUS=CAST_ICON/2*88/96;
 const UI={paper:'#F2F0E6',surface:'#FBF9F1',jade:'#35685C',ink:'#263F39',muted:'#59695F',edge:'#BCC7B6',gold:'#9A7744',danger:'#A44B3D'};
 // Visual presets only: future realms do not add levels or change progression.
 const FAMILY:any={rhino:['犀','#87928A'],yak:['牦','#554C41'],boar:['猪','#b59a7a'],wolf:['狼','#aabcc9'],spider:['蛛','#b49cc3'],crocodile:['鳄','#88a57b'],snake:['蛇','#8fba96'],bear:['熊','#aa947d'],tiger:['虎','#d9ad64'],bat:['蝠','#8c92c0'],scorpion:['蝎','#b19382'],centipede:['蜈','#ad7d79'],ape:['猿','#c2b39b'],falcon:['隼','#95b5c1']};
@@ -119,7 +122,8 @@ export class TowerView {
  private projectileLayer:Node|null=null;
  private characterArt=new TowerCharacterArt();
  private characterLayer:Node|null=null;
- private castLabel:Label|null=null;private castBar:Graphics|null=null;
+ private castLabel:Label|null=null;private castShade:Graphics|null=null;private castRing:Graphics|null=null;
+ private castIconLayer:Node|null=null;private castIcons=new Map<string,Node>();private hudSkillIcons=new TowerSkillIcons();
  private labels:Label[]=[];private title:Label|null=null;private stats:Label|null=null;private foot:Label|null=null;
  private pickupFeedback=new PickupFeedback();
  private width=720;private height=1280;private page='hall';private notice='';
@@ -598,9 +602,13 @@ export class TowerView {
   hud.xpBar.node.getComponent(UITransform)!.setContentSize(W-32,4);
   this.hpBar=hud.hpBar;this.hpLabel=hud.hpLabel;this.manaLabel=hud.manaLabel;this.xpBar=hud.xpBar;this.stats=hud.stats;
   this.portraitGraphics=hud.portraitGraphics;this.portraitRealm='';
-  const casting=this.node('HUD.Casting',root,240,32);casting.setPosition(-W/2+220,H/2-153);
-  this.castLabel=this.label('',casting,0,3,240,25,16,UI.surface);
-  this.castBar=casting.addComponent(Graphics);
+  const casting=this.node('HUD.Casting',root,CAST_ICON,CAST_ICON);casting.setPosition(-W/2+120+CAST_ICON/2,H/2-160);
+  this.hudSkillIcons.clearBindings();this.castIcons.clear();
+  this.castIconLayer=this.node('HUD.CastingIcon',casting,CAST_ICON,CAST_ICON);
+  this.castShade=this.node('HUD.CastingShade',casting,CAST_ICON,CAST_ICON).addComponent(Graphics);
+  this.castRing=this.node('HUD.CastingRing',casting,CAST_ICON,CAST_ICON).addComponent(Graphics);
+  this.castLabel=this.label('',casting,0,0,CAST_ICON,CAST_ICON,22,UI.surface);this.castLabel.enableWrapText=false;
+  this.outlineHudText(this.castLabel);casting.active=false;
   this.buildCurrencyHud(root,H);
   // Fit directly below the currency row without painting over the battlefield.
   this.bossPanel=this.node('HUD.Boss',root,300,54);this.bossPanel.setPosition(0,H/2-83);
@@ -1287,22 +1295,32 @@ export class TowerView {
   this.refreshHudPortrait(stage.realm);
   this.stats!.string=TowerMenu.realmLabel(c,stage);
   const realmPulse=this.levelEffects?.at(-1);this.stats!.color=C(realmPulse&&s.time-realmPulse.started<1.2?'#A56B23':UI.ink);
-  if(this.castLabel&&this.castBar){
+  if(this.castLabel&&this.castShade&&this.castRing){
    const action=s.actions?.current;
    const visible=action&&action.releaseAt-action.startedAt>=.29&&s.time<action.releaseAt;
    const burstKnown=(s.loadout.passive?.sj_gate||0)>0,burstWait=Math.max(0,(s.swordBurstReadyAt||0)-s.time);
-   this.castLabel.node.active=!!visible||burstKnown;this.castBar.clear();
-   if(!visible&&burstKnown){
-    this.castLabel.string=burstWait>0?`剑罡冷却 ${burstWait.toFixed(1)}秒`:'剑罡已就绪 · 等待重招';
-    this.castBar.fillColor=C('#243C42');this.castBar.rect(-100,-14,200,3);this.castBar.fill();
-    this.castBar.fillColor=C('#D6BD7F');this.castBar.rect(-100,-14,200*(1-Math.min(1,burstWait/10)),3);this.castBar.fill();
-   }
-   if(visible){
-    const definition=[...GROWTH_SKILLS,...GROWTH_EVOLUTIONS].find((entry:any)=>entry.id===action.skill);
-    this.castLabel.string=`${definition?.name||'施法'}  ${Math.max(0,action.releaseAt-s.time).toFixed(1)}秒`;
-    const progress=Math.min(1,Math.max(0,(s.time-action.startedAt)/(action.releaseAt-action.startedAt)));
-    this.castBar.fillColor=C('#243C42');this.castBar.rect(-100,-14,200,3);this.castBar.fill();
-    this.castBar.fillColor=C('#D6BD7F');this.castBar.rect(-100,-14,200*progress,3);this.castBar.fill();
+   const casting=this.castLabel.node.parent!;casting.active=!!visible||burstKnown;
+   const shade=this.castShade,ring=this.castRing;shade.clear();ring.clear();
+   if(casting.active){
+    let remaining=0;
+    if(visible){
+     remaining=1-Math.min(1,Math.max(0,(s.time-action.startedAt)/(action.releaseAt-action.startedAt)));
+     this.showCastIcon(action.skill);this.castLabel.string='';
+    }else{
+     const cooldown=Number((this.run as any)?._passive?.('sj_gate','trigger_cooldown',s.loadout))||10;
+     remaining=Math.min(1,burstWait/cooldown);
+     this.showCastIcon('sj_gate');this.castLabel.string=burstWait>0?`${Math.ceil(burstWait)}`:'';
+    }
+    if(remaining>0){
+     // Clock wipe from 12 o'clock: the lit part grows clockwise as time passes.
+     const tint=C('#0A1214');tint.a=170;shade.fillColor=tint;shade.moveTo(0,0);
+     const steps=Math.max(2,Math.ceil(64*remaining));
+     for(let i=0;i<=steps;i++){const a=Math.PI/2+remaining*Math.PI*2*i/steps;shade.lineTo(CAST_RADIUS*Math.cos(a),CAST_RADIUS*Math.sin(a));}
+     shade.close();shade.fill();
+    }
+    const ready=!visible&&burstWait<=0;
+    const edge=C(ready?'#E7CB86':'#243C42');if(ready)edge.a=Math.round(190+65*Math.sin(s.time*Math.PI*2/1.4));
+    ring.strokeColor=edge;ring.lineWidth=ready?3:2;ring.circle(0,0,CAST_RADIUS+1.5);ring.stroke();
    }
   }
   const boss=(s.enemies||[]).find((e:any)=>e.id===this.attackTargetId&&e.hp>0);
@@ -1441,8 +1459,19 @@ export class TowerView {
   else{g.ellipse(x,y,r,r*.85);g.fill();g.circle(x-r*.6,y+r*.6,r*.35);g.circle(x+r*.6,y+r*.6,r*.35);g.fill();if(f==='boar'){g.fillColor=C('#e0d3b4');g.moveTo(x-r*.7,y-r*.3);g.lineTo(x-r*.9,y-r);g.lineTo(x-r*.2,y-r*.5);g.close();g.fill();}}
   g.fillColor=C('#26322f');g.circle(x-r*.28,y+r*.12,Math.max(2,r*.09));g.circle(x+r*.28,y+r*.12,Math.max(2,r*.09));g.fill();
  }
+ private showCastIcon(id:string){
+  let icon=this.castIcons.get(id);
+  if(!icon&&this.castIconLayer&&isValid(this.castIconLayer,true)){
+   // Reuse the 96-unit menu icon framing, scaled to the HUD size.
+   icon=this.node(`HUD.CastingIcon.${id}`,this.castIconLayer,96,96);icon.setScale(CAST_ICON/96,CAST_ICON/96,1);
+   const back=icon.addComponent(Graphics);back.fillColor=C('#243C42');back.circle(0,0,44);back.fill();
+   this.hudSkillIcons.attach(icon,this.node('HUD.CastingGlyph',icon,96,96),id,true);
+   this.castIcons.set(id,icon);
+  }
+  for(const [key,node] of this.castIcons)if(isValid(node,true))node.active=key===id;
+ }
  destroy(){
-  this.debuffIcons.destroy();this.targetDebuffIcons.destroy();
+  this.debuffIcons.destroy();this.targetDebuffIcons.destroy();this.hudSkillIcons.destroy();this.castIcons.clear();
   this.levelBeam.destroy();this.levelBeamLayer=null;
   if(this.disposed)return;this.hide();this.disposed=true;this.resetInput();
   if(typeof window!=='undefined')window.removeEventListener('keydown',this.preventMenuKeyDefault,true);
