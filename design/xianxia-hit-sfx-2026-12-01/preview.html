@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>剑招音效试听</title>
+<style>body{font:15px system-ui;margin:24px;background:#141820;color:#dde}button{margin:4px;padding:8px 12px;font-size:14px;border-radius:6px;border:1px solid #567;background:#223;color:#eef;cursor:pointer}h3{margin:18px 0 6px}small{color:#89a}</style>
+<h2>剑招音效试听（2026-12-04）</h2><small>新版为真实录音合成；"旧版"是 2026-11-11 的合成音。</small>
+<h3>连招（按游戏里的真实出刀/命中时刻）</h3><div id="combo"></div>
+<h3>挥剑 / 破空（出刀时播放）</h3><div id="swing"></div>
+<h3>砍中（命中时播放）</h3><div id="hit"></div>
+<h3>旧版命中音（对比）</h3><div id="old"></div>
+<script>
+const ctx=new AudioContext(),buf={};
+const VOL={'hit-slash':.5,'hit-crescent':.55,'hit-stab':.45,'hit-graze':.24,'hit-drop':.5,'hit-heavy':.7,'swing-a':.36,'swing-b':.3,'swing-c':.32,'swing-wide':.34,'swing-heavy':.5,'launch':.34};
+async function get(p){if(!buf[p])buf[p]=await ctx.decodeAudioData(await (await fetch(p)).arrayBuffer());return buf[p]}
+async function play(p,at=0,v=1){const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=await get(p);g.gain.value=v;s.connect(g).connect(ctx.destination);s.start(ctx.currentTime+.05+at)}
+const n=k=>`out/${k}.wav`,vol=k=>VOL[k]??.5;
+function btn(id,label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{ctx.resume();fn()};document.getElementById(id).append(b)}
+for(const [k,l] of [['swing-a','快斩A'],['swing-b','快斩B'],['swing-c','快斩C'],['swing-wide','月牙宽斩'],['swing-heavy','破空大招'],['launch','飞剑出鞘']])btn('swing',l,()=>play(n(k),0,vol(k)));
+for(const [k,l] of [['hit-slash','斩中'],['hit-crescent','月牙斩中'],['hit-stab','刺中'],['hit-graze','擦伤(轻)'],['hit-drop','落剑'],['hit-heavy','重击']])btn('hit',l,()=>play(n(k),0,vol(k)));
+for(const k of ['hit-slash','hit-crescent','hit-stab','hit-graze','hit-drop','hit-heavy'])btn('old',k,()=>play(`previous-synth-2026-11-11/${k}.wav`,0,.5));
+// swing cue = release - lead; hit ≈ release (+ travel for sword qi)
+const seq=list=>()=>list.forEach(([k,t])=>play(n(k),t,vol(k)));
+btn('combo','普攻 ×3',seq([['swing-a',0],['hit-slash',.07],['swing-a',.6],['hit-slash',.67],['swing-a',1.2],['hit-slash',1.27]]));
+btn('combo','逐月斩 三连斩',seq([['swing-a',0],['swing-b',.18],['swing-c',.34],['hit-crescent',.12],['hit-crescent',.28],['hit-crescent',.44]]));
+btn('combo','流云斩 踏步三斩',seq([['swing-a',0],['hit-slash',.07],['swing-b',.24],['hit-slash',.29],['swing-c',.44],['hit-slash',.49]]));
+btn('combo','双月斩',seq([['swing-wide',0],['hit-crescent',.1],['swing-wide',.16],['hit-crescent',.26]]));
+btn('combo','剑破虚空',seq([['swing-heavy',0],['hit-heavy',.11]]));
+btn('combo','御剑术',seq([['launch',0],['hit-stab',.5],['launch',.55],['hit-stab',1.1]]));
+</script>

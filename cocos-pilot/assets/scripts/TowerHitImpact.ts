@@ -1,11 +1,14 @@
 import {AudioClip,AudioSource,Node,isValid} from 'cc';
 import {towerResources as resources} from './TowerResources';
 import {presentationPreferences} from './TowerPreferences';
-import {hitImpact} from './shared/js/xianxia/TowerHitFeedback';
+import {hitImpact,swingCues} from './shared/js/xianxia/TowerHitFeedback';
 
-const SOUNDS=['slash','crescent','stab','graze','drop','heavy'];
-// Per-sound base volume: light layers stay under heavy ones.
-const VOLUME:Record<string,number>={slash:.42,crescent:.48,stab:.38,graze:.22,drop:.46,heavy:.62};
+// 2026-12-04: hits are real blade/flesh recordings; swings (挥剑/破空) play on the actual sword release.
+const SOUNDS=['hit-slash','hit-crescent','hit-stab','hit-graze','hit-drop','hit-heavy',
+ 'swing-a','swing-b','swing-c','swing-wide','swing-heavy','swing-launch'];
+// Per-sound base volume: light layers stay under heavy ones; swings sit under hits.
+const VOLUME:Record<string,number>={'hit-slash':.5,'hit-crescent':.55,'hit-stab':.45,'hit-graze':.24,'hit-drop':.5,'hit-heavy':.7,
+ 'swing-a':.36,'swing-b':.3,'swing-c':.32,'swing-wide':.34,'swing-heavy':.5,'swing-launch':.34};
 const MAX_PER_FRAME=3;
 
 /** 2026-11-09 打击感（game-feel）：每个真实正伤害命中只读一次，按档位驱动
@@ -20,7 +23,7 @@ export class TowerHitImpact {
 
  preload(){
   if(this.requested||this.dead)return;this.requested=true;
-  for(const name of SOUNDS)resources.load(`tower-skill-fx/hit-${name}`,AudioClip,(err,clip)=>{
+  for(const name of SOUNDS)resources.load(`tower-skill-fx/${name}`,AudioClip,(err,clip)=>{
    if(this.dead||err||!clip)return;clip.addRef();this.clips.set(name,clip);
   });
  }
@@ -44,9 +47,9 @@ export class TowerHitImpact {
    this.seen.add(e.id);
    const impact=hitImpact(e);if(!impact)continue;
    if(impact.sound&&played<MAX_PER_FRAME&&s.time-(this.lastSound.get(impact.sound)??-9)>=impact.gap){
-    const clip=this.clips.get(impact.sound);
+    const clip=this.clips.get(`hit-${impact.sound}`);
     if(clip&&this.source&&prefs.soundVolume>0){
-     this.source.playOneShot(clip,VOLUME[impact.sound]*prefs.soundVolume*(e.critical?1.15:1));
+     this.source.playOneShot(clip,VOLUME[`hit-${impact.sound}`]*prefs.soundVolume*(e.critical?1.15:1));
      this.lastSound.set(impact.sound,s.time);played++;
     }
    }
@@ -58,6 +61,12 @@ export class TowerHitImpact {
     if(!old||old.until<=at)this.holds.set(e.targetId,{at,until:at+impact.hold});
     else old.until=Math.max(old.until,at+impact.hold);
    }
+  }
+  // Swings: each real release once, started `lead` early so the whoosh peaks on the cut.
+  for(const a of [s.actions?.current,s.actions?.basic])for(const cue of swingCues(a)){
+   if(this.seen.has(cue.key)||s.time<cue.at)continue;this.seen.add(cue.key);
+   const clip=this.clips.get(cue.sound);
+   if(s.time-cue.at<=.12&&clip&&this.source&&prefs.soundVolume>0&&s.phase==='playing')this.source.playOneShot(clip,VOLUME[cue.sound]*prefs.soundVolume);
   }
   // Hits add trauma; they never reset it. Cap keeps a volley readable.
   this.trauma=Math.min(.8,this.trauma+kick);
@@ -86,6 +95,7 @@ export class TowerHitImpact {
   this.trauma=0;this.state=s;this.time=Number.isFinite(s?.time)?s.time:-1;
   // Effects already on screen when a run is (re)attached do not replay.
   for(const e of s?.effects||[])if(e?.kind==='hit'&&e.id)this.seen.add(e.id);
+  for(const a of [s?.actions?.current,s?.actions?.basic])for(const cue of swingCues(a))if(cue.at<=s.time)this.seen.add(cue.key);
  }
 
  destroy(){

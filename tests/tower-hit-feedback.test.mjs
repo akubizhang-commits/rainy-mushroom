@@ -67,3 +67,19 @@ test('2026-12 ink-wash: sword-qi hit tints sit between the 流云斩 and 双月�
   assert.ok(r>=168&&r<=196&&g>=200&&g<=226&&b>=230&&b<=242,`${skill} ${HIT_TINT[skill]}`)
  }
 })
+
+test('swing cues land on each real release, rotate quick variants and only lead the first cut of big swings', async () => {
+  const { swingCues, SWING_LEAD } = await import('../js/xianxia/TowerHitFeedback.js')
+  const { castActionTiming } = await import('../js/xianxia/TowerSkillTiming.js')
+  const triple = swingCues({ skill: 'sj_moon_triple', startedAt: 10, releaseAt: 10.18, hits: 3, speed: 0 })
+  const releases = castActionTiming('sj_moon_triple', 3, 0).releases
+  assert.deepEqual(triple.map(c => c.sound), ['swing-a', 'swing-b', 'swing-c'])
+  triple.forEach((c, i) => assert.ok(Math.abs(c.at - (10 + releases[i] - SWING_LEAD[c.sound])) < 1e-9))
+  assert.equal(new Set(triple.map(c => c.key)).size, 3)
+  const line = swingCues({ skill: 'sj_line', startedAt: 2, releaseAt: 2.35, hits: 3, speed: 0 })
+  assert.equal(line.length, 1); assert.equal(line[0].sound, 'swing-heavy'); assert.ok(line[0].at >= 2)
+  const basic = swingCues({ skill: 'basic_attack', startedAt: 1, releaseAt: 1.2 })
+  assert.equal(basic[0].sound, 'swing-a'); assert.ok(Math.abs(basic[0].at - 1.13) < 1e-9)
+  assert.deepEqual(swingCues({ skill: 'sj_formation', startedAt: 1, releaseAt: 1.3 }), [])
+  assert.deepEqual(swingCues(null), [])
+})
