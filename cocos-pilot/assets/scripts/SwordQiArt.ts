@@ -1,6 +1,6 @@
 import {towerResources as resources} from './TowerResources';
 import {Color,ImageAsset,isValid,Node,Sprite,SpriteFrame,Texture2D,UITransform} from 'cc';
-import {swordQiVisualLift,swordQiPoseIndex,MOON_SWEEP} from './shared/js/xianxia/TowerSwordQi';
+import {swordQiVisualLift,swordQiPoseIndex,swordQiMirrored,MOON_SWEEP} from './shared/js/xianxia/TowerSwordQi';
 
 type Part={node:Node;sprite:Sprite;ui:UITransform;color:Color};
 type Actor={node:Node;parts:Part[];seen:boolean};
@@ -92,11 +92,14 @@ export class SwordQiArt {
   actor.seen=true;actor.node.active=true;
   actor.node.setPosition(item.x-camera.x,item.y-camera.y+swordQiVisualLift(item));
   actor.node.angle=Math.atan2(dy,dx)*180/Math.PI;
+  // 2026-12-04：左向挥剑是右向原图的镜像，月牙剑气同样镜像（与判定一致），不只是转180°。
+  actor.node.setScale(1,kind==='crescent'&&!moon&&swordQiMirrored(dx)?-1:1,1);
   const dissolved=Number.isFinite(item.dissolveAt)&&time>=item.dissolveAt;
   // 2026-11-30 精修：玄月斩淡出曲线 .65→.45，弧光在命中后多停留一些（寿命不变）。
   const opacity=moon?Math.min(1,(time-started)/.05)*Math.pow(Math.max(0,1-(time-started)/(expires-started)),.45):near?Math.pow(Math.max(0,1-(time-started)/(expires-started)),1.2):
    dissolved?Math.pow(Math.max(0,1-(time-item.dissolveAt)/Math.max(.001,expires-item.dissolveAt)),1.35):
-   Math.min(1,(time-started)/.055);
+   // 2026-12-04：剑气在出刀那一帧就要看得见（与人物出刀帧对应），从六成亮度淡入。
+   Math.min(1,.6+.4*(time-started)/.055);
   // 2026-11-30 玄月斩精修：月弧在 MOON_SWEEP 内逆时针转进到位，三层残影随之收拢；
   // 淡出阶段略向外扩。旋转只是画面，判定区域不变。
   const age=time-started,life=expires-started,sweep=moon?1-Math.pow(1-Math.min(1,age/MOON_SWEEP),3):1;

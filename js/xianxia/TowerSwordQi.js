@@ -5,6 +5,9 @@ import { TOWER_PILLARS, PILLAR_FOOTPRINT } from './TowerObstacles.js'
 // share this geometry; a broad bounding rectangle is never a damage region.
 // Preserve the original arc's single/triple flying-blade sequence.
 export const swordQiPoseIndex = item => item.pulseIndex || 1
+// 2026-12-04：剑气要和挥剑对应。左向人物是右向原图的水平镜像，左向剑气也做同样的镜像
+// （判定与画面一起沿飞行方向翻转横向），而不是把右向剑气整体转180°。
+export const swordQiMirrored = dirX => dirX < 0
 const cache = new Map()
 const crescentTipBack = .7 * (1 - Math.SQRT1_2)
 const crescentPoint = i => {
@@ -64,8 +67,9 @@ export function moonSweepFraction(localAngle, angleDeg) {
   const half = angleDeg * Math.PI / 360
   return half > 0 && Number.isFinite(localAngle) ? Math.max(0, Math.min(1, (localAngle / half + 1) / 2)) : 0
 }
-export function swordQiSegments(kind, width, pulseIndex=1) {
-  const key = `${kind}:${width}:${kind==='crescent'?pulseIndex:0}`
+export function swordQiSegments(kind, width, pulseIndex=1, mirror=false) {
+  const flip = kind==='crescent' && mirror
+  const key = `${kind}:${width}:${kind==='crescent'?pulseIndex:0}:${flip?1:0}`
   if (cache.has(key)) return cache.get(key)
   let segments
   if (kind === 'cross') {
@@ -80,7 +84,7 @@ export function swordQiSegments(kind, width, pulseIndex=1) {
   } else if (kind === 'crescent') {
     const point = i => {
       const p = iceBladePoint(iceBladePixels[i],pulseIndex)
-      return { x: width * p.x, y: width * p.y }
+      return { x: width * p.x, y: width * (flip ? -p.y : p.y) }
     }
     segments = Array.from({ length: iceBladePixels.length-1 }, (_, i) => ({ a: point(i), b: point(i + 1) }))
   } else throw new RangeError(`Unknown sword qi kind: ${kind}`)
@@ -96,12 +100,12 @@ function segmentDistance(x, y, a, b) {
 }
 
 /** Continuous translation of the actual blade, including its thickness. */
-export function swordQiHits(kind, width, thickness, from, to, dx, dy, target, pulseIndex=1) {
+export function swordQiHits(kind, width, thickness, from, to, dx, dy, target, pulseIndex=1, mirror=false) {
   const x = (target.x-from.x)*dx + (target.y-from.y)*dy
   const y = -(target.x-from.x)*dy + (target.y-from.y)*dx
   const travel = (to.x-from.x)*dx + (to.y-from.y)*dy
   const r = target.radius + thickness / 2
-  for (const { a, b } of swordQiSegments(kind, width,pulseIndex)) {
+  for (const { a, b } of swordQiSegments(kind, width,pulseIndex,mirror)) {
     if (Math.abs(travel) < 1e-9) {
       if (segmentDistance(x,y,a,b) <= r) return true
       continue
@@ -153,10 +157,10 @@ function pillarLimit(a,b,dx,dy,limit,radius,pillar) {
 }
 
 /** Distance until any part of the blade meets actual terrain, not the camera. */
-export function swordQiTravelLimit(kind,width,thickness,origin,dx,dy,range,arenaVersion,pulseIndex=1) {
+export function swordQiTravelLimit(kind,width,thickness,origin,dx,dy,range,arenaVersion,pulseIndex=1,mirror=false) {
   let limit=range
   const radius=thickness/2
-  for(const segment of swordQiSegments(kind,width,pulseIndex)) {
+  for(const segment of swordQiSegments(kind,width,pulseIndex,mirror)) {
     const a=world(segment.a,origin,dx,dy), b=world(segment.b,origin,dx,dy)
     for(const p of [a,b]) {
       if(arenaVersion===1) limit=Math.min(limit,clipHexRay(p,dx,dy,limit,radius))

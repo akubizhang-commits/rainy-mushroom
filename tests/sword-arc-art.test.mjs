@@ -12,6 +12,7 @@ function fixture(profile) {
   addChild(n){this.children.push(n);n.parent=this}
   addComponent(C){const c=new C();this.components.push(c);return c}
   setPosition(x,y){this.x=x;this.y=y}
+  setScale(x,y){this.scaleX=x;this.scaleY=y}
   destroy(){this.isValid=false}
   removeFromParent(){this.parent=null}
  }
@@ -194,4 +195,14 @@ test('approved white three-cut atlas uses distinct animated frames and per-cut l
  f.art.syncTower(f.parent,[],10.26,{x:0,y:0});assert.equal(f.art.actors.size,1);assert.ok(f.art.actors.has('cut3'));
  f.art.syncTower(f.parent,[],10.32,{x:0,y:0});assert.equal(f.art.actors.size,0);
  f.art.destroy();assert.equal(f.image.refs,0);
+});
+test('2026-12-04 流云斩 arcs are formed on the release frame and mirror for a left-facing swing',()=>{
+ const f=fixture('tower-liuyun');f.art.preload();f.load();
+ const right={...effect,id:'r',startedAt:10,dirX:1,dirY:0,faceX:1,faceY:0,pulseIndex:1},left={...right,id:'l',dirX:-1,faceX:-1};
+ f.art.syncTower(f.parent,[right,left],10,{x:0,y:0});
+ const r=f.art.actors.get('r'),l=f.art.actors.get('l');
+ assert.equal(r.node.scaleY,1);assert.equal(l.node.angle,180);assert.equal(l.node.scaleY,-1);
+ assert.equal(r.sprite.spriteFrame,f.art.liuyunAssets[0].frames[3],'release frame already shows the formed stroke');
+ f.art.syncTower(f.parent,[],10.239,{x:0,y:0});assert.equal(f.art.actors.get('r').sprite.spriteFrame,f.art.liuyunAssets[0].frames[15]);
+ f.art.destroy();
 });

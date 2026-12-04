@@ -1,6 +1,6 @@
 import {Color,Graphics} from 'cc';
 import {skillForm,orbitSwordPose,orbitMotionTime} from './shared/js/xianxia/TowerSkillForms';
-import {swordQiSegments,swordQiVisualLift,swordQiPoseIndex,MOON_SWEEP} from './shared/js/xianxia/TowerSwordQi';
+import {swordQiSegments,swordQiVisualLift,swordQiPoseIndex,swordQiMirrored,MOON_SWEEP} from './shared/js/xianxia/TowerSwordQi';
 import {SHADOW_LIFT,shadowPreviewLine,shadowHitFeedback} from './shared/js/xianxia/TowerShadow';
 import {sancaiVertices} from './shared/js/xianxia/TowerSancai';
 import {drawQinglianWindup,drawQinglianBurst} from './QinglianFormationArt';
@@ -338,8 +338,8 @@ export class TowerSkillEffects {
   const ended=Number.isFinite(e.dissolveAt)&&time>=e.dissolveAt;
   const alpha=near?Math.pow(Math.max(0,1-(time-started)/(expires-started)),1.2):
    ended?Math.pow(Math.max(0,1-(time-e.dissolveAt)/Math.max(.001,expires-e.dissolveAt)),1.35):
-   Math.min(1,(time-started)/.055);
-  const segments=swordQiSegments(kind,width,swordQiPoseIndex(e)),thickness=e.bladeWidth||12;
+   Math.min(1,.6+.4*(time-started)/.055);
+  const segments=swordQiSegments(kind,width,swordQiPoseIndex(e),swordQiMirrored(dx)),thickness=e.bladeWidth||12;
   for(let layer=0;layer<2;layer++){
    this.lineColor(g,layer?211:72,layer?251:200,255,alpha*(layer?240:65),thickness*(layer?.55:1.7));
    for(const edge of segments){

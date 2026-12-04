@@ -30,9 +30,9 @@ ANCHOR_SRC = (ANCHOR[0] / SCALE, ANCHOR[1] / SCALE)
 COLUMNS = 8
 REMOVE_WIDTH = 16                      # blade ≈6 px wide in the 480 px source, plus its dark edge
 FPS = 24
-# Mirrors CAST_ACTIONS.sj_moon_triple in js/xianxia/TowerSkillTiming.js (60 Hz ticks).
-PREVIEW_RELEASES = (21, 53, 75)
-PREVIEW_DURATION = 78
+# Mirrors CAST_ACTIONS in js/xianxia/TowerSkillTiming.js (60 Hz ticks, speed 0).
+# 2026-12-04: 逐月斩 0.58 s fast combo, 流云斩 the 1.3 s rhythm.
+PREVIEWS = {'preview.gif': ((11, 21, 30), 35), 'preview-liuyun.gif': ((21, 53, 75), 78)}
 BLADE_CELL = 72 / (108 / BODY_HEIGHT)  # default 72-unit display blade in cell px
 
 
@@ -175,16 +175,15 @@ def blade(draw, frame, ox=0, oy=0, scale=1.0, colour='#b8deed'):
     draw.line([P(gx + nx * 6, gy + ny * 6), P(gx - nx * 6, gy - ny * 6)], fill='#c4beaa', width=max(1, round(2 * scale)))
 
 
-def preview_ordinals(cuts):
+def preview_ordinals(cuts, times, duration):
     """Same windup/recovery mapping as TowerCharacterArt.drawTriple at speed 0."""
-    times = PREVIEW_RELEASES
     out = []
-    for tick in range(PREVIEW_DURATION):
+    for tick in range(duration):
         k = 0
         while k < len(times) - 1 and tick >= (times[k] + times[k + 1]) / 2:
             k += 1
         start = (times[k - 1] + times[k]) / 2 if k else 0
-        end = (times[k] + times[k + 1]) / 2 if k < len(times) - 1 else PREVIEW_DURATION
+        end = (times[k] + times[k + 1]) / 2 if k < len(times) - 1 else duration
         cut = cuts[k]
         if tick < times[k]:
             span = cut['hit'] - cut['start']
@@ -196,6 +195,23 @@ def preview_ordinals(cuts):
     return out
 
 
+def write_preview(path, ticks, images, frames):
+    gif, durations = [], []
+    for ordinal in ticks:
+        if gif and ordinal == gif[-1][0]:
+            durations[-1] += 1000 / 60
+            continue
+        tile = Image.new('RGBA', CELL, '#24443e')
+        tile.alpha_composite(images[ordinal])
+        blade(ImageDraw.Draw(tile), frames[ordinal])
+        tile = tile.crop((37, 110, 229, 302)).resize((384, 384), Image.Resampling.LANCZOS).convert('RGB')
+        tile = tile.quantize(64, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+        gif.append((ordinal, tile))
+        durations.append(1000 / 60)
+    durations[-1] += 500
+    durations = [max(20, round(d / 10) * 10) for d in durations]
+    gif[0][1].save(path, save_all=True, append_images=[t for _, t in gif[1:]],
+                   duration=durations, loop=0, optimize=True)
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, default=DESIGN,
@@ -285,25 +301,9 @@ def main():
                       (k % COLUMNS * tile_size, k // COLUMNS * tile_size))
     overlay.save(OUT / 'track-overlay.jpg', quality=85)
 
-    # Preview at the in-game 逐月斩 timing (2× of a 192 px crop around the body).
-    ticks = preview_ordinals(cuts)
-    gif, durations = [], []
-    for ordinal in ticks:
-        if gif and ordinal == gif[-1][0]:
-            durations[-1] += 1000 / 60
-            continue
-        tile = Image.new('RGBA', CELL, '#24443e')
-        tile.alpha_composite(images[ordinal])
-        blade(ImageDraw.Draw(tile), frames[ordinal])
-        tile = tile.crop((37, 110, 229, 302)).resize((384, 384), Image.Resampling.LANCZOS).convert('RGB')
-        tile = tile.quantize(64, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-        gif.append((ordinal, tile))
-        durations.append(1000 / 60)
-    durations[-1] += 500
-    durations = [max(20, round(d / 10) * 10) for d in durations]
-    gif[0][1].save(OUT / 'preview.gif', save_all=True, append_images=[t for _, t in gif[1:]],
-                   duration=durations, loop=0, optimize=True)
-
+    # Previews at the in-game 逐月斩 / 流云斩 timing (2× of a 192 px crop around the body).
+    for preview, (times, duration) in PREVIEWS.items():
+        write_preview(OUT / preview, preview_ordinals(cuts, times, duration), images, frames)
     for name in ('triple-slash.png', 'triple-slash.json'):
         (RUNTIME / name).write_bytes((OUT / name).read_bytes())
     print(json.dumps({'frames': len(frames), 'atlas': atlas.size, 'cuts': cuts,

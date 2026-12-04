@@ -44,7 +44,7 @@ import { towerEnemyStats, towerEnemyRadius, ENEMY_INCOMING_DAMAGE_MULTIPLIER } f
 import { skillForm, skillHitShare, orbitSwordPose, orbitReach, convergenceRainMultiplier, leihuoPulseShare, leihuoPulseRole } from './TowerSkillForms.js'
 import { sancaiContains, sancaiTarget } from './TowerSancai.js'
 import { jinghongSpawnDir, JINGHONG_SCAR } from './TowerJinghong.js'
-import { swordQiPoseIndex, swordQiReleaseOffset, swordQiHits, swordQiTravelLimit, MOON_SWEEP, moonSweepFraction } from './TowerSwordQi.js'
+import { swordQiPoseIndex, swordQiMirrored, swordQiReleaseOffset, swordQiHits, swordQiTravelLimit, MOON_SWEEP, moonSweepFraction } from './TowerSwordQi.js'
 import { newYujianState, yujianGenerationInterval, retimeYujian, turnYujian, yujianHeading, yujianHoverPose, stepYujianFlight,
   yujianVisualPose, validYujianState, validYujianShot, avoidYujianBoundary, YUJIAN_TAIL } from './TowerYujian.js'
 
@@ -74,8 +74,9 @@ const weaponSkill = source => WEAPON_SOURCES[source] ?? source
 const continuousSource = source => ['sancai', 'sj_sancai', 'formation', 'sj_formation', 'evo_sixiang',
   'qinglian', 'sword_rain', 'rain', 'evo_wanjian'].includes(source)
 const BOUNDS = { xmin: -912, xmax: 978, ymin: -1140, ymax: 1020 }
-const TRIPLE_SLASH_STEP = 12 // 2026-12-03 用户确认：逐月斩每刀前进12（合计36），体验后可调
-const TRIPLE_SLASH_STEP_WINDOW = .2
+// 2026-12-04 用户确认：流云斩每刀前进20（合计60）并推怪；逐月斩改为原地三连斩，不前进不推怪。
+const CUT_STEPS = Object.freeze({ sj_arc: 20 })
+const CUT_STEP_WINDOW = .2
 // Boss召唤的目标物不能被推，与 TowerMonsterMechanics.js 的 objectives 保持一致。
 const UNPUSHABLE_KINDS = Object.freeze(['core', 'crystal', 'pillar', 'egg', 'lock'])
 const PORTALS = FLOOR01.arena.portals
@@ -484,7 +485,7 @@ function validSwordQi(shot, s) {
     || shot.hitIds.length > form.targetCap || new Set(shot.hitIds).size !== shot.hitIds.length
     || shot.hitIds.some(id=>!validSwordHitId(id,s))) return false
   const range = swordQiTravelLimit(form.bladeKind,form.width,form.bladeWidth,
-    {x:shot.originX,y:shot.originY},shot.dirX,shot.dirY,form.reach,s.arenaVersion,swordQiPoseIndex(shot))
+    {x:shot.originX,y:shot.originY},shot.dirX,shot.dirY,form.reach,s.arenaVersion,swordQiPoseIndex(shot),swordQiMirrored(shot.dirX))
   if (Math.abs(range-shot.range)>1e-6) return false
   const expected = castAttack(shot.castContext)
     * levelValue(shot.source,'damage',level,shot.castContext.loadout)
@@ -1220,17 +1221,17 @@ export class TowerRun {
     }
   }
 
-  // 逐月斩每刀在出刀前的窗口内匀速前进 TRIPLE_SLASH_STEP，完全由已存的动作时钟推出，不新增存档字段。
-  _tripleSlashStep() {
-    const s = this.state, a = s.actions.current
-    const { releases } = castActionTiming('sj_moon_triple', a.hits, a.speed)
+  // 流云斩每刀在出刀前的窗口内匀速前进 CUT_STEPS[skill]，完全由已存的动作时钟推出，不新增存档字段。
+  _cutStep() {
+    const s = this.state, a = s.actions.current, step = CUT_STEPS[a.skill]
+    const { releases } = castActionTiming(a.skill, a.hits, a.speed)
     const now = s.time - a.startedAt
     let length = 0
     for (let k = 0; k < releases.length; k++) {
-      const window = Math.min(TRIPLE_SLASH_STEP_WINDOW, releases[k] - (k ? releases[k - 1] : 0))
+      const window = Math.min(CUT_STEP_WINDOW, releases[k] - (k ? releases[k - 1] : 0))
       // Travel = rate x overlap of this tick with the window, so a cut always totals exactly one step.
       const overlap = Math.min(now, releases[k]) - Math.max(now - STEP, releases[k] - window)
-      if (overlap > EPS) length += TRIPLE_SLASH_STEP / window * overlap
+      if (overlap > EPS) length += step / window * overlap
     }
     if (length > EPS) this._pushStep({ x: a.dirX, y: a.dirY }, length)
   }
@@ -1301,9 +1302,9 @@ export class TowerRun {
     }
     if (s.enemies.some(e => e.hp > 0 && distance(oldPlayer, e) >= standingDistance(p, e) - EPS
       && distance(p, e) < standingDistance(p, e) - EPS)) Object.assign(p, oldPlayer)
-    // 2026-12-04 用户确认：定身优先，定身期间逐月斩只挥剑，不前进也不推怪。
-    if (locked && s.actions.current.skill === 'sj_moon_triple' && !(control && s.time < control.rootUntil))
-      this._tripleSlashStep()
+    // 2026-12-04 用户确认：定身优先，定身期间流云斩只挥剑，不前进也不推怪。
+    if (locked && CUT_STEPS[s.actions.current.skill] && !(control && s.time < control.rootUntil))
+      this._cutStep()
     const inputPosition = { x: p.x, y: p.y }
     if (s.view?.followPlayer === true) {
       const dx = p.x - oldPlayer.x, dy = p.y - oldPlayer.y
@@ -1810,7 +1811,7 @@ export class TowerRun {
       const offset = swordQiReleaseOffset(form)
       const x=p.x+dir.x*offset, y=p.y+dir.y*offset
       const range=swordQiTravelLimit(form.bladeKind,form.width,form.bladeWidth,
-        {x,y},dir.x,dir.y,form.reach,s.arenaVersion,swordQiPoseIndex({source:id,pulseIndex:c.pulseIndex}))
+        {x,y},dir.x,dir.y,form.reach,s.arenaVersion,swordQiPoseIndex({source:id,pulseIndex:c.pulseIndex}),swordQiMirrored(dir.x))
       // A blade with no room at its release position is blocked by terrain.
       // Do not render an already out-of-bounds body or settle an invisible hit.
       if (range <= EPS) return
@@ -2062,7 +2063,7 @@ export class TowerRun {
         shot.x=shot.originX+shot.dirX*shot.travelled
         shot.y=shot.originY+shot.dirY*shot.travelled
         const hits=s.enemies.filter(e=>e.hp>0 && !shot.hitIds.includes(e.id)
-          && swordQiHits(shot.bladeKind,shot.width,shot.bladeWidth,old,shot,shot.dirX,shot.dirY,e,swordQiPoseIndex(shot)))
+          && swordQiHits(shot.bladeKind,shot.width,shot.bladeWidth,old,shot,shot.dirX,shot.dirY,e,swordQiPoseIndex(shot),swordQiMirrored(shot.dirX)))
           .sort((a,b)=>distance(a,old)-distance(b,old)||a.id.localeCompare(b.id))
           .slice(0,Math.max(0,shot.targetCap-shot.hitIds.length))
         for(const e of hits) {

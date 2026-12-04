@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
 import {runInNewContext} from 'node:vm'
-import {swordQiSegments,swordQiVisualLift,swordQiPoseIndex} from '../js/xianxia/TowerSwordQi.js'
+import {swordQiSegments,swordQiVisualLift,swordQiPoseIndex,swordQiMirrored} from '../js/xianxia/TowerSwordQi.js'
 import {SHADOW_LIFT,shadowPreviewLine,shadowHitFeedback} from '../js/xianxia/TowerShadow.js'
 
 const source=name=>stripTypeScriptTypes(readFileSync(new URL(`../cocos-pilot/assets/scripts/${name}.ts`,import.meta.url),'utf8').replace(/^import .*$/gm,''),{mode:'transform'}).replace(/^export /gm,'')
@@ -26,7 +26,7 @@ function fixture(){
   return {x:Math.cos(angle)*100,y:Math.sin(angle)*100,angle,baseX:Math.cos(angle)*84,baseY:Math.sin(angle)*84,
    tipX:Math.cos(angle)*116,tipY:Math.sin(angle)*116}
  }
- const Art=runInNewContext(`(()=>{${source('TowerSkillEffects')};return TowerSkillEffects})()`,{Color,Graphics,skillForm,orbitSwordPose,orbitMotionTime:s=>Number.isFinite(s?.orbitClock)?s.orbitClock:s?.time??0,swordQiSegments,swordQiVisualLift,swordQiPoseIndex,SHADOW_LIFT,shadowPreviewLine,shadowHitFeedback,Math,Number})
+ const Art=runInNewContext(`(()=>{${source('TowerSkillEffects')};return TowerSkillEffects})()`,{Color,Graphics,skillForm,orbitSwordPose,orbitMotionTime:s=>Number.isFinite(s?.orbitClock)?s.orbitClock:s?.time??0,swordQiSegments,swordQiVisualLift,swordQiPoseIndex,swordQiMirrored,SHADOW_LIFT,shadowPreviewLine,shadowHitFeedback,Math,Number})
  const state={time:10,phase:'paused',player:{x:0,y:0,hp:100},loadout:{active:{},passive:{},evolutions:[],evolutionLevels:{}},zones:[],effects:[],enemies:[]}
  return {art:new Art(),g:new Graphics(),state,poses}
 }
@@ -327,7 +327,8 @@ test('fallback projects chest lift vertically for every firing direction and fre
    x:200,y:100,width:180,bladeWidth:12,dirX:dx,dirY:dy,startedAt,expiresAt:12,
    castContext:{loadout:{passive:{sj_flight:1}}}}
   art.drawSwordQi(g,shot,1,{x:0,y:0})
-  const edge=swordQiSegments('crescent',180)[0].a,first=g.calls.find(c=>c[0]==='move')
+  // 2026-12-04：左向剑气是右向的镜像。
+  const edge=swordQiSegments('crescent',180,1,swordQiMirrored(dx))[0].a,first=g.calls.find(c=>c[0]==='move')
   assert.ok(Math.abs(first[1]-(200+edge.x*dx-edge.y*dy))<1e-8)
   assert.ok(Math.abs(first[2]-(expectedY+edge.x*dy+edge.y*dx))<1e-8)
  }

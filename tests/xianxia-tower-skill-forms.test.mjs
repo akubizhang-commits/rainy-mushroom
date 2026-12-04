@@ -154,7 +154,7 @@ test('sixiang range follows its own evolution rank instead of parent investment'
 })
 
 for (const [id, counts, seconds, total] of [
-  ['sj_arc', [3, 3, 3, 3], 1, 1],
+  ['sj_arc', [3, 3, 3, 3], 1.4, 1], // 2026-12-04：流云斩改为1.3秒三刀
   ['sj_line', [1, 1, 2, 3], 1, 1],
   ['sj_shadow', [1, 2, 3, 4], 1.6, 1],
   ['sj_formation', [12, 12, 14, 16], 8.4, 6],
@@ -188,7 +188,8 @@ test('line combo retains its first released ray when the caster moves between be
 test('arc volley keeps its facing but releases later blades at the current caster position', () => {
   const { run } = make('sj_arc', 7)
   start(run, 'sj_arc')
-  const hits = sample(run, 1, i => { if (i === 16) run.state.player.y += 400 })
+  // 2026-12-04：流云斩0.35/0.88/1.25秒出刀，在第一、二刀之间移开。
+  const hits = sample(run, 1.4, i => { if (i === 30) run.state.player.y += 400 })
   assert.equal(hits.length, 1, 'moving away must move subsequent arc hitboxes away from the first target')
 })
 
@@ -532,7 +533,7 @@ test('critical hit presentation marks an actual critical without an additional d
   run.state.loadout.passive.sj_heart = 4
   run.state.rng = 1
   start(run, 'sj_arc')
-  const hits = sample(run, .25)
+  const hits = sample(run, .40) // 2026-12-04：流云斩首刀0.35秒出刀
   assert.equal(hits.length, 1)
   assert.equal(hits[0].critical, true)
   close(hits[0].damage, attackFor(run, 'sj_arc') * coefficient('sj_arc', 1) * .25 * 1.5)

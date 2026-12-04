@@ -91,7 +91,8 @@ test('partial inventory space, repeated checkpoints and reload match single sett
  const run=TowerRun.restore(a.snapshot)
  run.setPlaytestAssist(true);run.resume()
  for(let tick=0;tick<15000&&run.state.phase==='playing'&&run.state.wave<12;tick++) {
-  for(const e of run.state.enemies){e.hp=1;e.x=run.state.player.x+60;e.y=run.state.player.y;e.ai.graceUntil=99999}
+  // 2026-12-04：流云斩每刀前进推怪，怪放在有空间的一侧，避免把人推到地图边缘后怪被摆出界。
+  for(const e of run.state.enemies){e.hp=1;e.x=run.state.player.x+(run.state.player.x>0?-60:60);e.y=run.state.player.y;e.ai.graceUntil=99999}
   run.advance(1/60)
   if(tick%50===0){assert.equal(many.store.act({type:'checkpoint',snapshot:run.snapshot()},0).ok,true);many.store=new TowerCampaignStore(many.disk,0);assert.equal(many.store.readOnly,false)}
  }

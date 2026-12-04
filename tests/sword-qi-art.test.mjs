@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
 import {runInNewContext} from 'node:vm'
-import {swordQiReleaseOffset,swordQiSegments,swordQiVisualLift,swordQiPoseIndex,MOON_SWEEP} from '../js/xianxia/TowerSwordQi.js'
+import {swordQiReleaseOffset,swordQiSegments,swordQiVisualLift,swordQiPoseIndex,swordQiMirrored,MOON_SWEEP} from '../js/xianxia/TowerSwordQi.js'
 import {skillForm} from '../js/xianxia/TowerSkillForms.js'
 
 function fixture() {
@@ -13,6 +13,7 @@ function fixture() {
   addChild(n){this.children.push(n);n.parent=this}
   addComponent(C){const c=new C();this.components.push(c);return c}
   setPosition(x,y){this.x=x;this.y=y}
+  setScale(x,y){this.scaleX=x;this.scaleY=y}
   destroy(){this.isValid=false}
   removeFromParent(){if(this.parent)this.parent.children=this.parent.children.filter(n=>n!==this);this.parent=null}
  }
@@ -21,7 +22,7 @@ function fixture() {
  class Texture2D {static Filter={LINEAR:1};setFilters(){}destroy(){this.dead=true}}
  class SpriteFrame {destroy(){this.dead=true}}
  class Color {constructor(r,g,b,a){Object.assign(this,{r,g,b,a})}}
- const context={Node,UITransform,Sprite,Texture2D,SpriteFrame,Color,swordQiVisualLift,swordQiPoseIndex,MOON_SWEEP,
+ const context={Node,UITransform,Sprite,Texture2D,SpriteFrame,Color,swordQiVisualLift,swordQiPoseIndex,swordQiMirrored,MOON_SWEEP,
   ImageAsset:class{},isValid:n=>!!n?.isValid,
   resources:{load:(path,type,callback)=>{requested.push(path);pending.push({path,callback})}},
   console:{warn:s=>warnings.push(s)}}
@@ -196,3 +197,19 @@ test('stationary moon renders wide centered arc and retires at expiry',()=>{
  for(const t of [.04,.15,.3]){art.syncTower(parent,[],[fx],t,camera);const a=art.actors.get('sweep');assert.ok(a);assert.equal(a.node.x,100);assert.equal(a.node.y,264);assert.equal(a.parts[0].ui.anchorX,.5);const w=460*1024/880;if(t<=.2)assert.ok(Math.abs(a.parts[0].ui.width-w)<1e-6);else assert.ok(a.parts[0].ui.width>=w&&a.parts[0].ui.width<=w*1.06+1e-6,'closing arc expands at most 6%');assert.equal(a.parts[0].sprite.spriteFrame,art.assets.moonWhite.frame)}
  art.syncTower(parent,[],[fx],.43,camera);assert.equal(art.actors.size,0);
 });
+test('2026-12-04 left-facing crescents mirror the right-facing swing instead of turning it upside down',()=>{
+ const {art,parent}=ready()
+ for(const pulseIndex of [1,2,3]){
+  const right={...crescent,id:`r${pulseIndex}`,pulseIndex},left={...right,id:`l${pulseIndex}`,dirX:-1,vx:-960}
+  art.syncTower(parent,[right,left],[],.2,camera)
+  assert.equal(art.actors.get(right.id).node.scaleY,1)
+  assert.equal(art.actors.get(left.id).node.angle,180)
+  assert.equal(art.actors.get(left.id).node.scaleY,-1,'rotating 180° and flipping local Y is a horizontal mirror')
+  // Collision follows the same mirror: the left blade is the right blade reflected across the vertical axis.
+  const r=swordQiSegments('crescent',180,pulseIndex,swordQiMirrored(1)),l=swordQiSegments('crescent',180,pulseIndex,swordQiMirrored(-1))
+  r.forEach((s,i)=>{assert.equal(l[i].a.x,s.a.x);assert.equal(l[i].a.y,-s.a.y)})
+ }
+ // Visible on the release frame itself, matching the character's hit frame.
+ art.syncTower(parent,[{...crescent,id:'fresh',startedAt:.2}],[],.2,camera)
+ assert.ok(art.actors.get('fresh').parts[0].sprite.color.a>=150)
+})

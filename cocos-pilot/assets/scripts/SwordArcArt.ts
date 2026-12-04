@@ -3,7 +3,7 @@ import {Color,ImageAsset,isValid,Node,Rect,Size,Sprite,SpriteFrame,Texture2D,UIT
 
 type Actor={node:Node;sprite:Sprite;ui:UITransform;seen:boolean};
 type Track={id:string;x:number;y:number;radius:number;faceX:number;faceY:number;started:number;pulseIndex:number};
-const FRAMES=16,CELL=256,COLUMNS=4,CAP=8;
+const FRAMES=16,CELL=256,COLUMNS=4,CAP=8,LIUYUN_FIRST_FRAME=3;
 const PROFILES={
  legacy:{resource:'tower-skill-fx/sword-arc',duration:.5,sizeRatio:1.2,forwardOffset:.5},
  // 816px square crop around source pivot (384,352); the source's 394px
@@ -91,9 +91,11 @@ export class SwordArcArt {
   const ice=this.profile==='tower-ice',liuyun=this.profile==='tower-liuyun';
   actor.node.setPosition(x+dx/d*radius*layout.forwardOffset,y+dy/d*radius*layout.forwardOffset+(ice||liuyun?64:0));
   actor.node.angle=Math.atan2(dy,dx)*180/Math.PI;
+  // 2026-12-04：流云斩左向挥剑是右向的镜像，弧光同样镜像；出刀帧从第4帧起画，刀光已成形。
+  actor.node.setScale(1,liuyun&&dx<0?-1:1,1);
   actor.ui.setContentSize(radius*layout.sizeRatio,radius*layout.sizeRatio);
   actor.ui.setAnchorPoint(liuyun?.25:ice ? .9319826338639653 : .5,ice ? .5014471780028944 : .5);
-  actor.sprite.spriteFrame=liuyun?this.liuyunAssets[Math.max(0,Math.min(2,pulseIndex-1))].frames[Math.min(15,Math.floor(progress*16))]:ice?this.iceAssets[Math.max(0,Math.min(2,pulseIndex-1))].frame:this.frames[Math.min(FRAMES-1,Math.floor(progress*FRAMES))];
+  actor.sprite.spriteFrame=liuyun?this.liuyunAssets[Math.max(0,Math.min(2,pulseIndex-1))].frames[Math.min(15,LIUYUN_FIRST_FRAME+Math.floor(progress*(16-LIUYUN_FIRST_FRAME)))]:ice?this.iceAssets[Math.max(0,Math.min(2,pulseIndex-1))].frame:this.frames[Math.min(FRAMES-1,Math.floor(progress*FRAMES))];
   actor.sprite.color=ice?new Color(255,255,255,Math.round((reduced?140:255)*Math.min(1,progress/.08)*Math.min(1,(1-progress)/.38))):
    reduced?this.reducedWhite:this.white;
   this.drawn.add(id);

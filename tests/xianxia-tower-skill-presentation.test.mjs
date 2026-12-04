@@ -355,12 +355,13 @@ test('real cooldown ring applies its damage and awareness too, preserves hit uni
  run.state.enemies=[{id:77,hp:100000,x:80,y:0,radius:5,woundBudget:0,orbitNextAt:0}]
  run._skills([])
  // Skills now share the body channel. Measure cooldown from the actual start.
- for(let i=0;i<180&&!run.state.casts.some(c=>c.skill==='sj_line');i++){run.state.ticks++;run.state.time=run.state.ticks/60;run._skills([])}
+ // 2026-12-04：流云斩整招约1.3秒占用身体动作，等待上限180→300帧。
+ for(let i=0;i<300&&!run.state.casts.some(c=>c.skill==='sj_line');i++){run.state.ticks++;run.state.time=run.state.ticks/60;run._skills([])}
  const line=run.state.casts.find(c=>c.skill==='sj_line');assert.ok(line)
  close(run.state.cooldowns.sj_line-line.startedAt,12*.85)
  close(line.releaseAt-line.startedAt,castActionTiming('evo_tiandi',1,equipmentCastSpeed(combatLoadout(s),s.xp)).windup)
  let rainStart=null
- for(let i=0;i<180&&!run.state.zones.some(z=>z.kind==='sword_rain');i++){
+ for(let i=0;i<300&&!run.state.zones.some(z=>z.kind==='sword_rain');i++){
   run.state.ticks++;run.state.time=run.state.ticks/60;run._skills([])
   const rain=run.state.casts.find(c=>c.formId==='evo_wanjian');if(rain)rainStart=rain.startedAt
  }

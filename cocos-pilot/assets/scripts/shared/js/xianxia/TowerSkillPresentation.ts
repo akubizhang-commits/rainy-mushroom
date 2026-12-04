@@ -130,7 +130,7 @@ function presentRank(state, id) {
   const spiritRank = loadout.passive.sj_spirit || 0
   if (id === 'sj_yujian' && spiritRank) form.reach *= 1 + field(combatDefinitions.get('sj_spirit'), 'reach_bonus', spiritRank)
   const flyingBlade = ['crescent-projectile', 'cross-projectile'].includes(form.shape)
-  if (id === 'sj_arc') description = '挥剑如流云，向身前连续斩出三道月弧，逐斩增强，对近身敌人造成伤害。'
+  if (id === 'sj_arc') description = '挥剑如流云，向身前连续斩出三道月弧，逐斩增强，对近身敌人造成伤害。每斩前进一小步，推着身前的普通敌人一起前进；Boss与Boss召出的物件推不动。'
   if (id === 'sj_moon') description = '挥出一道宽阔的玄月剑气，在原地横扫周围大范围敌人。每次施放对同一敌人造成一次伤害，最多命中6个目标。'
   if (id === 'sj_moon_triple') description = '依次释放斜斩、横斩、下劈三道月牙剑气，沿固定方向贯穿敌人；各道均分整招伤害，各级均为三发。'
   if (id === 'sj_cross') description = '向角色前方原地斩出两道白紫交叉剑气，蓝黑剑气衬于底层，剑气不向外飞行。攻击前方180°范围内的可见敌人，最多命中8个目标，每个目标仅受一次伤害。4级和7级扩大范围。'

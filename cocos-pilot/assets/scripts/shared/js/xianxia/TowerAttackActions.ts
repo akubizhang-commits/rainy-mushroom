@@ -24,7 +24,7 @@ export function startSkillAction(actions, time, duration, skill, basicReady, cas
   delete actions.waiting[skill]
   if (basicReady) actions.bypasses = 1
 }
-// 2026-12-03 用户确认：只有带脚步或僵直的动作锁摇杆（逐月斩三连斩、流云斩原地三挥、一剑开天掐剑诀），
+// 2026-12-03 用户确认：只有带脚步或僵直的动作锁摇杆（逐月斩原地三连斩、流云斩踏步三连斩、一剑开天掐剑诀；2026-12-04 调整），
 // 整个动作含收招都不能移动；其余技能保持原样。按招式 id 判断：进化后的一剑开天是 evo_tiandi，普通剑破虚空不锁。
 export const MOVEMENT_LOCKED_SKILLS = Object.freeze(['sj_moon_triple', 'sj_arc', 'evo_tiandi'])
 export function movementLocked(actions, time) {
