@@ -68,11 +68,11 @@ test('pulse 1 draws only the rear diagonal blade and pulse 2 only the front hori
  const f=fixture();f.art.preload();f.load()
  for(const [pulse,only] of [[1,0],[2,1]])for(const dirX of [1,-1]){
   const fx={...e,id:'burst-'+pulse+dirX,pulseIndex:pulse,dirX,dirY:0}
-  f.art.syncTower(f.parent,[fx],2+1/60,{x:0,y:0})
+  f.art.syncTower(f.parent,[fx],2,{x:0,y:0})
   const a=f.art.actors.get(fx.id)
   assert.deepEqual([...a.arcs.map(p=>p.node.active)],[0,1].map(i=>i===only),`pulse ${pulse}`)
   assert.equal(a.arcs[only].sprite.spriteFrame,f.art.frames[only])
-  assert.ok(a.arcs[only].sprite.color.a>0,'visible from its own release')
+  assert.equal(a.arcs[only].sprite.color.a,255,'fully formed on its own release frame')
   assert.equal(a.node.angle,dirX<0?180:0);assert.equal(a.node.scaleY,dirX<0?-1:1)
   f.art.clearBindings()
  }

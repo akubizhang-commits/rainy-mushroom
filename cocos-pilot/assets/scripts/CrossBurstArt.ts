@@ -6,7 +6,7 @@ type Arc={node:Node;ui:UITransform;sprite:Sprite};
 type Actor={node:Node;light:Graphics;arcs:Arc[]};
 /** Frozen self-centered burst; all timing follows simulation time, never wall time.
  * 2026-12-05: 双月斩 swings twice; pulse 1 draws only the rear (diagonal) blade, pulse 2 only the
- * front (horizontal) blade, each from its own release. Effects without a pulse index draw both. */
+ * front (horizontal) blade, each fully formed on its own release frame. Effects without a pulse index draw both. */
 export class CrossBurstArt {
  private dead=false;private requested=false;
  private images:ImageAsset[]=[];private textures:Texture2D[]=[];private frames:(SpriteFrame|null)[]=[null,null];
@@ -75,7 +75,8 @@ export class CrossBurstArt {
   // Both images share the traced reference canvas; their crossing angles live in the paintings.
   const angle=0,sector=0;
   const size=r,x=r*.49,y=0;
-  const alpha=Math.min(1,Math.max(0,local/.045))*Math.pow(Math.max(0,1-t),.65);
+  // A per-swing blade is already formed on its release frame; only the legacy two-arc burst fades in.
+  const alpha=(only===null?Math.min(1,Math.max(0,local/.045)):local>=0?1:0)*Math.pow(Math.max(0,1-t),.65);
   return {active:local>=0&&local<life,x,y,angle,size,alpha,t,sector};
  }
  private lights(g:Graphics,r:number,age:number,seed:number,only:number|null=null){

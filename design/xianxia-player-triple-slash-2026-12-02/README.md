@@ -31,3 +31,5 @@
   - 核对图见 `production/track-overlay.jpg`。
 - 预览：`production/preview.gif` 按逐月斩0.58秒播放，`production/preview-liuyun.gif` 按流云斩0.65秒播放。
 - 游戏表现：逐月斩0.58秒原地三刀；流云斩0.65秒三刀，每刀前进14。御剑或图集没加载好时，仍退回原挥剑，按三刀各放一遍。
+## 双月斩复用（2026-12-05）
+双月斩原地连挥两剑，直接复用本图集第一刀（斜斩）和第二刀（横斩），按0.18/0.34秒出刀、整招0.42秒播放；御剑或图集没加载好时退回原挥剑，按两刀各放一遍。没有新素材，0 CU。验证见 `docs/xianxia/reports/double-moon-two-swings/`。
