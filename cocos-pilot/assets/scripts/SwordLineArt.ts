@@ -38,7 +38,8 @@ export class SwordLineArt {
    texture.setFilters(Texture2D.Filter.LINEAR,Texture2D.Filter.LINEAR);
    const frame=this.swordFrame=new SpriteFrame();frame.texture=texture;
   });
-  resources.load('tower-skill-fx/line-rift-ink-v1',ImageAsset,(error,image)=>{
+  // 2026-12 水墨统一第三批：裂隙改用墨痕笔触版 line-rift-ink-v2（去掉闪电式锯齿，起笔重、收笔尖、尾段飞白，尺寸不变）。
+  resources.load('tower-skill-fx/line-rift-ink-v2',ImageAsset,(error,image)=>{
    if(this.dead)return;
    if(error||!image||image.width!==816||image.height!==344){
     console.warn('Reference rift unavailable; retaining the flying sword.');return;

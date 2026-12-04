@@ -8,6 +8,8 @@ import {collectHitFeedback,skillHitFeedback} from './shared/js/xianxia/TowerHitF
 const GLOW='tower-skill-fx/leihuo-glow-v1';
 const FLASH={light:{life:.08,size:46,alpha:.55},medium:{life:.11,size:70,alpha:.72},heavy:{life:.16,size:110,alpha:.9}} as const;
 const OWN_FLASH=new Set(['sj_qinglian']);
+// 2026-12 水墨统一第三批：分光连斩、剑罡爆裂的命中碎屑改为墨点与白点交替，目标闪光去掉纯白内核并减弱（其余技能不变）。
+const INK_SPLASH=new Set(['sj_shadow','sj_gate']);
 type Actor={node:Node;ui:UITransform;sprite:Sprite};
 /** Shared settled-hit presentation. The host samples once for both body and
  * foreground; simultaneous skills cannot multiply a monster's displacement. */
@@ -65,6 +67,10 @@ export class TowerHitArt {
    for(let i=0;i<count;i++){
     const angle=(i/count)*Math.PI*2+.35+(p.hit.targetId?.toString().length??0)*.7,travel=(6+age*reach)*k;
     const a=Math.cos(angle),b=Math.sin(angle),len=(heavy?10:7)*fade;
+    if(INK_SPLASH.has(p.skill)&&i%2===0){
+     g.fillColor=new Color(22,33,41,Math.round(220*fade));const r=(heavy?3:2.4)*(.6+.4*fade),u=x+a*travel,v=y+b*travel*.7;
+     for(let k=0;k<8;k++){const q=k*Math.PI/4;k?g.lineTo(u+Math.cos(q)*r,v+Math.sin(q)*r):g.moveTo(u+r,v)}g.close();g.fill();continue;
+    }
     color(230,heavy?1.8:1.4,true);ray(a*travel,b*travel*.7,a*(travel+len),b*(travel+len)*.7);
    }
   }
@@ -88,7 +94,9 @@ export class TowerHitArt {
    if(p.age>=f.life)continue;
    const u=p.age/f.life,tint=p.terminal&&p.shape==='rain'?[248,226,170]:p.tint??[214,232,244];
    const size=f.size*(.7+.3*Math.min(1.6,p.strength))*(1+.5*u)*Math.max(.8,Math.min(1.8,(p.hit.targetRadius||18)/18));
-   for(const [scale,rgb,alpha] of [[1,tint,f.alpha*(1-u)**1.3],[.45,[250,252,255],f.alpha*(1-u)**2]] as const){
+   const ink=INK_SPLASH.has(p.skill);
+   const layers:[number,readonly number[],number][]=ink?[[.8,tint,f.alpha*.6*(1-u)**1.3]]:[[1,tint,f.alpha*(1-u)**1.3],[.45,[250,252,255],f.alpha*(1-u)**2]];
+   for(const [scale,rgb,alpha] of layers){
     if(!this.pool[used]||!isValid(this.pool[used].node,true))this.pool[used]=this.actor(parent!,used);
     const a=this.pool[used];used++;
     if(a.node.parent!==parent){a.node.removeFromParent();parent!.addChild(a.node)}

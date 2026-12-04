@@ -1,13 +1,13 @@
 import {towerResources as resources} from './TowerResources';
 import {Color,Graphics,ImageAsset,isValid,Node,Rect,Size,Sprite,SpriteFrame,Texture2D,UITransform} from 'cc';
 
-type Actor={node:Node;sprite:Sprite;ui:UITransform;seen:boolean};
+type Actor={node:Node;sprite:Sprite;ui:UITransform;seen:boolean;accent:Graphics};
 type Track={id:string;x:number;y:number;toX:number;toY:number;width:number;started:number};
 type Aura={node:Node;sprite:Sprite;ui:UITransform};
 type Blade={id:string;x:number;y:number;toX:number;toY:number;width:number;start:number;strike:number;
  lift:number;released:boolean;hit:boolean;pivotX:number;pivotY:number;tipX:number;tipY:number;
  node?:Node;sprite?:Sprite;ui?:UITransform;fxNode?:Node;fx?:Graphics;auras?:Aura[];
- sweepNode?:Node;sweep?:Graphics};
+ sweepNode?:Node;sweep?:Graphics;inkNode?:Node;ink?:Graphics};
 const FRAMES=16,COLUMNS=4,CELL_WIDTH=1024,CELL_HEIGHT=192,CAP=8;
 const FORWARD=64; // One body of visual clearance; clipped endpoint remains fixed.
 const DURATION=.75,SOURCE_DURATION=.5,STRIKE_DURATION=.0625,COMBAT_DURATION=.25;
@@ -125,6 +125,9 @@ export class SwordTiandiArt {
   if(!this.bladeFrame)return;
   if(b.node&&(!isValid(b.node,true)||b.node.parent!==parent))this.removeBlade(b);
   if(!b.node){
+   // 2026-12 水墨统一第三批：落点墨痕垫在巨剑和扫光下面。
+   const inkNode=b.inkNode=new Node('一剑开天·落点墨痕');inkNode.layer=parent.layer;parent.addChild(inkNode);
+   b.ink=inkNode.addComponent(Graphics);
    const sweepNode=b.sweepNode=new Node('一剑开天·下劈扫光');sweepNode.layer=parent.layer;parent.addChild(sweepNode);
    b.sweep=sweepNode.addComponent(Graphics);
    // Store the sweep as fixed-time poses, rather than echoes that chase the sword.
@@ -196,12 +199,13 @@ export class SwordTiandiArt {
    }
   }
   const g=b.fx!;g.clear();b.fxNode!.setPosition(b.x-camera.x,b.y-camera.y);
+  this.drawInk(b,age,arm,length,dx,dy,camera);
   if(age<0||age>=.22)return;
-  // Ground shock follows the same corridor, with a brief visual hold on impact.
-  const fade=Math.pow(1-age/.22,2);
   const ray=(a:number,c:number,side:number)=>{
    g.moveTo(dx*a-dy*side,dy*a+dx*side);g.lineTo(dx*c-dy*side,dy*c+dx*side);g.stroke();
   };
+  // Ground shock follows the same corridor, with a brief visual hold on impact.
+  const fade=Math.pow(1-age/.22,2);
   g.strokeColor=new Color(239,245,250,Math.round(235*fade));g.lineWidth=4+5*fade;
   ray(arm,length,0);
   g.strokeColor=new Color(145,192,232,Math.round(190*fade));g.lineWidth=2;
@@ -216,6 +220,36 @@ export class SwordTiandiArt {
    }
   }
  }
+ /** Ink layering under the landing slash: a tapered ink-wash band that spreads
+  * slightly and fades slowly (until the .75s tail ends), broken brush segments, and ink droplets on hits. */
+ private drawInk(b:Blade,age:number,arm:number,length:number,dx:number,dy:number,camera:{x:number;y:number}){
+  const g=b.ink!;g.clear();b.inkNode!.setPosition(b.x-camera.x,b.y-camera.y);
+  if(age<0||age>=.75)return;
+  const fade=Math.pow(1-age/.75,1.2),spread=1+.35*Math.min(1,age/.4);
+  const band=(t0:number,t1:number,side:number,width:number,r:number,gg:number,bb:number,alpha:number)=>{
+   const a=arm+(length-arm)*t0,c=arm+(length-arm)*t1;
+   g.strokeColor=new Color(r,gg,bb,Math.round(alpha));g.lineWidth=width;
+   g.moveTo(dx*a-dy*side,dy*a+dx*side);g.lineTo(dx*c-dy*side,dy*c+dx*side);g.stroke();
+  };
+  // Wide mid-ink wash, then a narrower dense-ink core; both press heavy near the caster and taper out.
+  for(let j=0;j<12;j++){
+   const t0=j/12,t1=(j+1)/12,taper=Math.sin(Math.PI*Math.min(1,(t0+.04)/1.02))**.6*(1-.45*t0);
+   const noise=.75+.25*Math.sin(j*2.7+1.3);
+   band(t0,t1,0,b.width*1.7*spread*taper,58,78,94,95*fade*noise);
+   if(j%5!==3)band(t0,t1,b.width*.04,b.width*.95*spread*taper,22,33,41,165*fade*noise);
+  }
+  // Dry-brush hairs along both edges.
+  for(let k=0;k<6;k++){
+   const side=(k%2?1:-1)*b.width*(.62+.07*k)*spread,from=.1+.09*k,to=Math.min(.96,from+.42+.05*k);
+   band(from,to,side,1.2,22,33,41,150*fade);
+  }
+  if(b.hit)for(let i=0;i<9;i++){
+   const along=arm+(length-arm)*(.14+i*.09),off=(i%2?1:-1)*b.width*(.45+.25*((i*7)%3))*spread+(i%2?1:-1)*age*30;
+   g.fillColor=new Color(22,33,41,Math.round(200*fade));
+   const r=(2+(i%3))*(.7+.3*fade),u=dx*along-dy*off,v=dy*along+dx*off;
+   for(let k=0;k<8;k++){const q=k*Math.PI/4;k?g.lineTo(u+Math.cos(q)*r,v+Math.sin(q)*r):g.moveTo(u+r,v)}g.close();g.fill();
+  }
+ }
  /** One short, decaying camera impulse for a settled positive heavy hit. */
  cameraKick(time:number){
   for(const b of this.blades.values()){
@@ -228,10 +262,10 @@ export class SwordTiandiArt {
   return {x:0,y:0};
  }
  private removeBlade(b:Blade){
-  for(const node of [b.node,b.fxNode,b.sweepNode,...(b.auras||[]).map(a=>a.node)])if(node&&isValid(node,true)){node.removeFromParent();node.destroy()}
+  for(const node of [b.node,b.fxNode,b.sweepNode,b.inkNode,...(b.auras||[]).map(a=>a.node)])if(node&&isValid(node,true)){node.removeFromParent();node.destroy()}
   b.node=undefined;b.fxNode=undefined;b.ui=undefined;b.sprite=undefined;b.fx=undefined;
   b.auras=undefined;
-  b.sweep=undefined;b.sweepNode=undefined;
+  b.sweep=undefined;b.sweepNode=undefined;b.ink=undefined;b.inkNode=undefined;
  }
  private draw(parent:Node,id:string,track:Track,time:number,camera:{x:number;y:number}){
   if(!this.ready||!isValid(parent,true)||![camera.x,camera.y].every(Number.isFinite))return;
@@ -242,7 +276,9 @@ export class SwordTiandiArt {
    const node=new Node(`一剑开天-${id}`);node.layer=parent.layer;parent.addChild(node);
    const ui=node.addComponent(UITransform);ui.setAnchorPoint(PIVOT_X,.5);
    const sprite=node.addComponent(Sprite);sprite.sizeMode=Sprite.SizeMode.CUSTOM;sprite.trim=false;
-   actor={node,sprite,ui,seen:true};this.actors.set(id,actor);
+   // 朱砂点睛画在剑光精灵的子节点上，才不会被剑光盖住。
+   const accentNode=new Node('一剑开天·朱砂劈痕');accentNode.layer=parent.layer;node.addChild(accentNode);
+   actor={node,sprite,ui,seen:true,accent:accentNode.addComponent(Graphics)};this.actors.set(id,actor);
   }
   actor.seen=true;
   const dx=track.toX-track.x,dy=track.toY-track.y,age=time-track.started;
@@ -255,6 +291,20 @@ export class SwordTiandiArt {
   actor.ui.setContentSize((length-forward)*LENGTH_RATIO,track.width*WIDTH_RATIO);
   actor.sprite.spriteFrame=this.frames[Math.min(FRAMES-1,Math.floor(sourceAge/SOURCE_DURATION*FRAMES))];
   actor.sprite.color=this.white;this.drawn.add(id);
+  this.drawAccent(actor.accent,length-forward,track.width,age);
+ }
+ /** 2026-12 水墨统一第三批 朱砂点睛（规则第 4 条）：劈痕上一道起笔重、收笔尖、中间一处干笔断口的细红线，
+  * 偏在白芯一侧，落在剑光与墨痕之上；面积远小于 10%。比白色冲击多留一会儿再淡出，不影响判定。 */
+ private drawAccent(g:Graphics,length:number,width:number,age:number){
+  g.clear();
+  if(age<0||age>=.6||!(length>0))return;
+  const alpha=Math.min(1,age/.03)*Math.pow(1-age/.6,1.2),side=width*.12;
+  for(let j=0;j<10;j++){
+   if(j===6)continue;
+   const t0=.1+.075*j,t1=t0+.07;
+   g.strokeColor=new Color(184,50,42,Math.round(235*alpha*(1-.3*t0)));g.lineWidth=(1-.6*t0)*4.2;
+   g.moveTo(length*t0,side);g.lineTo(length*t1,side);g.stroke();
+  }
  }
  /** Resizing rebuilds bindings without restarting a cast or its tail. */
  clearBindings(){for(const id of this.actors.keys())this.remove(id);for(const b of this.blades.values())this.removeBlade(b)}

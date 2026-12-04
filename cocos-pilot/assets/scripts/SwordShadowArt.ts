@@ -120,10 +120,10 @@ export class SwordShadowArt {
   b.sprite.spriteFrame=this.frames[ghost?1:0];
   b.sprite.color=new Color(255,255,255,Math.round(255*Math.min(1,opacity)));
  }
- private line(g:Graphics,x:number,y:number,tx:number,ty:number,opacity:number,width:number,tone:'paper'|'steel'|'ink'='paper'){
-  // 2026-12 水墨统一：纸白亮线、钢蓝柔线、淡墨细丝（原为淡紫/冰白）。
-  const steel=tone==='steel',ink=tone==='ink';
-  this.color.r=steel?119:ink?58:239;this.color.g=steel?158:ink?78:245;this.color.b=steel?192:ink?94:250;
+ private line(g:Graphics,x:number,y:number,tx:number,ty:number,opacity:number,width:number,tone:'paper'|'steel'|'ink'|'dark'='paper'){
+  // 2026-12 水墨统一：纸白亮线、钢蓝柔线、淡墨细丝（原为淡紫/冰白）；第三批加浓墨 dark（墨点）。
+  const steel=tone==='steel',ink=tone==='ink',dark=tone==='dark';
+  this.color.r=steel?119:ink?58:dark?22:239;this.color.g=steel?158:ink?78:dark?33:245;this.color.b=steel?192:ink?94:dark?41:250;
   this.color.a=Math.round(255*Math.max(0,Math.min(1,opacity)));
   g.strokeColor=this.color;g.lineWidth=width;g.moveTo(x,y);g.lineTo(tx,ty);g.stroke();
  }
@@ -140,6 +140,26 @@ export class SwordShadowArt {
   const markAlpha=(.26+.34*phase)*Math.min(1,Math.max(0,(z.expiresAt-time)/.5));
   this.line(a.ink,-8,-SHADOW_LIFT-3,11,-SHADOW_LIFT+4,markAlpha,1.4,'steel');
   this.line(a.ink,-6,-SHADOW_LIFT+1,-3,-SHADOW_LIFT-6,markAlpha,1.2,'steel');
+  // 2026-12 水墨统一第三批：收尾一刀之后在交叉点溅开墨点与白点，墨晕略外扩、慢慢变淡（不再是纯白星芒）。
+  const lastAt=z.nextAt+(z.pulseCount-1)*z.interval,age=time-lastAt;
+  if(age>=0&&age<.5)this.splash(a.ink,age);
+ }
+ private splash(g:Graphics,age:number){
+  // Stroke-only drawing (dots are short thick dabs; the wash is a thick ring around its own centre).
+  const fade=Math.pow(1-age/.5,1.3),open=1-Math.pow(1-Math.min(1,age/.18),3);
+  const wash=(r:number,alpha:number)=>{
+   this.color.r=22;this.color.g=33;this.color.b=41;this.color.a=Math.round(255*Math.max(0,Math.min(1,alpha)));
+   g.strokeColor=this.color;g.lineWidth=r;
+   for(let k=0;k<=16;k++){const q=k*Math.PI/8,x=Math.cos(q)*r/2,y=Math.sin(q)*r/2*.78;k?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();
+  };
+  wash(20+60*open,.22*fade);
+  wash(12+30*open,.3*fade);
+  for(let i=0;i<14;i++){
+   const ink=i%2===0,a=i*2.399+.4,reach=(ink?14+(i%5)*5:20+(i%4)*8)*open+age*(ink?18:42);
+   const r=ink?(2.2+(i%3)*1.1)*(.75+.25*fade):(1.1+(i%3)*.45)*fade;
+   const x=Math.cos(a)*reach,y=Math.sin(a)*reach*.78,ux=Math.cos(a)*r*.6,uy=Math.sin(a)*r*.6;
+   this.line(g,x-ux,y-uy,x+ux,y+uy,ink?.82*fade:.9*fade,r*2,ink?'dark':'paper');
+  }
  }
  private stroke(a:Actor,t:Track,time:number,camera:{x:number;y:number}){
   const age=time-t.started,length=Math.hypot(t.toX-t.x,t.toY-t.y);
@@ -148,10 +168,15 @@ export class SwordShadowArt {
   a.node.angle=Math.atan2(t.toY-t.y,t.toX-t.x)*180/Math.PI;
   a.glow.node.active=true;a.glow.node.setPosition(length/2,0);a.glow.node.angle=0;
   const peak=Math.pow(Math.max(0,1-age/.09),2),weight=t.finisher?1.4:1;
-  a.glow.ui.setContentSize(length*544/496,88+24*peak*weight);a.glow.sprite.spriteFrame=this.frames[2];
-  a.glow.sprite.color=new Color(255,255,255,Math.round(255*fade));
-  this.line(a.ink,0,0,length,0,.24*fade,8+7*peak*weight,'steel');
-  this.line(a.ink,0,0,length,0,.82*fade+peak*.18,1.8+3.2*peak*weight);
+  // 2026-12 水墨统一第三批：柔光变窄变淡，刀痕下垫一道中墨，几刀交叉时不再叠成大片纯白星芒。
+  a.glow.ui.setContentSize(length*544/496,72+12*peak*weight);a.glow.sprite.spriteFrame=this.frames[2];
+  a.glow.sprite.color=new Color(255,255,255,Math.round(255*fade*(t.finisher?.34:.42)));
+  // 墨在下、慢慢淡；纸白芯在上、两端收尖并更快淡出，几刀交叉时是墨白相间的刀痕。
+  this.line(a.ink,0,0,length,0,.3*fade,18+6*peak*weight,'ink');
+  this.line(a.ink,0,0,length,0,.6*fade,7+5*peak*weight,'dark');
+  this.line(a.ink,0,0,length,0,.2*fade,6+5*peak*weight,'steel');
+  const paper=Math.pow(fade,1.8)*.82+peak*.18;
+  for(let k=0;k<6;k++)this.line(a.ink,length*k/6,0,length*(k+1)/6,0,paper,(1.4+3*peak*weight)*Math.pow(Math.sin(Math.PI*(k+.5)/6),.8));
   const swordLength=Math.min(72,length);
   for(let i=0;i<3;i++){
    const local=age-[0,.016,.032][i],opacity=local<0?0:Math.max(0,Math.min(1,(.13-local)/.055))*[1,.48,.28][i];

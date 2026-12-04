@@ -2,7 +2,8 @@ import {presentationPreferences} from './TowerPreferences';
 import {towerResources as resources} from './TowerResources';
 import {Color,Graphics,isValid,Node,AudioSource,AudioClip} from 'cc';
 /** Approved v4: a body fracture followed by staggered white, pointed jian silhouettes.
- * 2026-12 剑气流水墨统一：青色裂纹与光晕改钢蓝，碎裂底改墨影，剑格改淡墨，亮部改纸白（形状、时序不变）。 */
+ * 2026-12 剑气流水墨统一：青色裂纹与光晕改钢蓝，碎裂底改墨影，剑格改淡墨，亮部改纸白（形状、时序不变）。
+ * 2026-12 第三批：碎裂内层钢蓝改中墨；爆点的纯白星芒改为墨溅底上的小纸白芯，24 片白碎屑改为墨点与白点交替，墨点外扩、慢慢变淡。 */
 export class SwordBurstArt {
  private clip:AudioClip|null=null;private sound:AudioSource|null=null;private requested=false;private dead=false;
  private bursts=new Map<string,any>();private sounded=new Set<string>();private state:any=null;private time=-1;private lastSound=-1;
@@ -50,8 +51,11 @@ export class SwordBurstArt {
    if(s.phase==='playing'&&!this.sounded.has(id)){this.sounded.add(id);if(this.clip&&this.sound&&s.time-this.lastSound>.09){this.sound.stop();this.sound.clip=this.clip;this.sound.play();this.lastSound=s.time}}
    const fade=(1-clamp(age/.52))**1.6,open=ease(age/.16),pts:number[][]=[];
    for(let i=0;i<40;i++){const a=i*Math.PI/20,r=(i%2?11+rand(i)*16:38+rand(i)*36)*(.4+.6*open);pts.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r*.8])}
-   poly(pts,new Color(22,33,41,Math.round(120*fade)));poly(pts.map(([u,v])=>[cx+(u-cx)*.87,cy+(v-cy)*.87]),new Color(145,192,232,Math.round(85*fade)));
-   if(age<.085){const star:number[][]=[];for(let i=0;i<24;i++){const a=i*Math.PI/12,r=(i%2?8+rand(i)*7:23+rand(i)*35)*(.7+.3*open);star.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r*.77])}poly(star,new Color(244,245,253,Math.round(255*(1-age/.085))))}
+   poly(pts,new Color(22,33,41,Math.round(120*fade)));poly(pts.map(([u,v])=>[cx+(u-cx)*.87,cy+(v-cy)*.87]),new Color(58,78,94,Math.round(110*fade)));
+   if(age<.085){const k=1-age/.085,splash:number[][]=[],star:number[][]=[];
+    for(let i=0;i<24;i++){const a=i*Math.PI/12,r=(i%2?10+rand(i)*8:26+rand(i)*34)*(.7+.3*open);splash.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r*.77])}
+    for(let i=0;i<16;i++){const a=i*Math.PI/8+.2,r=(i%2?4+rand(i+31)*3:11+rand(i+31)*12)*(.7+.3*open);star.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r*.77])}
+    poly(splash,new Color(22,33,41,Math.round(200*k)));poly(star,new Color(239,245,250,Math.round(235*k)))}
    if(age<.28){const f=1-age/.28,r=17+72*ease(age/.2);for(let k=0;k<3;k++){const arc:number[][]=[];for(let j=0;j<15;j++){const a=k*2.17+.3+j*.055,rr=r*(.95+.055*Math.sin(j*2+k));arc.push([cx+Math.cos(a)*rr,cy+Math.sin(a)*rr*.73])}line(arc,1.4*f,new Color(239,245,250,Math.round(170*f)))}}
    // Twelve visual short swords: staggered starts and distances, no gameplay hits.
    for(let i=0;i<12;i++){const a=i*2.399+.19,launch=.026+rand(i+90)*.064,duration=.16+rand(i+53)*.07,local=age-launch;
@@ -59,6 +63,7 @@ export class SwordBurstArt {
     sword(`${id}:short:${i}`,x+Math.cos(a)*dist,y+Math.sin(a)*dist,a,(31+rand(i+6)*16)*(.65+.35*ease(local/.025)),255*clamp(local/.008)*clamp((duration-local)/.045),true);
    }
    for(let i=0;i<24;i++){const a=i*2.399,r=(24+rand(i)*72)*ease(age/(.17+rand(i+3)*.2)),u=cx+Math.cos(a)*r,v=cy+Math.sin(a)*r*.8-age*age*43,l=(2+rand(i+9)*5)*fade;
+    if(i%2){const r=(1.6+rand(i+17)*2.4)*(.7+.3*fade);poly([0,1,2,3,4,5,6,7].map(k=>[u+Math.cos(k*Math.PI/4)*r,v+Math.sin(k*Math.PI/4)*r]),new Color(22,33,41,Math.round(210*fade)));continue}
     poly([[u+Math.cos(a)*l,v+Math.sin(a)*l],[u-Math.sin(a),v+Math.cos(a)],[u-Math.cos(a)*l*.55,v-Math.sin(a)*l*.55]],new Color(239,245,250,Math.round(180*fade)));
    }
   }
