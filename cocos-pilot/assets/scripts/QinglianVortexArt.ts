@@ -13,10 +13,12 @@ const SWORD={path:'tower-skill-fx/orbit-sword-v1',width:544,height:128,span:496}
 // User-drawn seal (design/xianxia-leihuo-2026-11-14/prepare.py): 1024² black-keyed, centred on the 8 thunder nodes,
 // whose ring is 359.2 px; it is shown so that ring lands on the 150 px judgment ring.
 // 2026-11-29: v2 is the colour-graded plate (grade.py); v1 is kept.
-const PLATE={path:'tower-skill-fx/leihuo-plate-v2',size:1024,nodeRingPx:359.2,fireEdgePx:468.9};
+// 2026-12 ink restyle: ink-v1 (design/xianxia-sword-qi-ink-2026-12/derive_formation.py) has paper-white thunder over a
+// faint ink cloud, cinnabar fire and an ink-pattern base under the seal; v1/v2 are kept.
+const PLATE={path:'tower-skill-fx/leihuo-plate-ink-v1',size:1024,nodeRingPx:359.2,fireEdgePx:468.9};
 // 2026-11-29 motion layers (design/xianxia-leihuo-2026-11-14/prepare-motion.py): fire rim and thunder lines cut from
 // the plate (512², same framing as the plate), plus a soft glow and a flame-tongue particle. All drawn additively.
-const LAYERS={fire:'tower-skill-fx/leihuo-fire-v2',bolt:'tower-skill-fx/leihuo-bolt-v2',glow:'tower-skill-fx/leihuo-glow-v1',flame:'tower-skill-fx/leihuo-flame-v1'};
+const LAYERS={fire:'tower-skill-fx/leihuo-fire-ink-v1',bolt:'tower-skill-fx/leihuo-bolt-ink-v1',glow:'tower-skill-fx/leihuo-glow-v1',flame:'tower-skill-fx/leihuo-flame-ink-v1'};
 type LayerKey=keyof typeof LAYERS;
 type Tex={image:ImageAsset;texture:Texture2D;frame:SpriteFrame};
 type Actor={node:Node;ui:UITransform;sprite:Sprite};
@@ -76,7 +78,7 @@ export class QinglianVortexArt {
  private paintPlate(b:Binding,f:Frame,t:number){
   const p=b.plate,m=leihuoMotion(t,f);
   b.spinner.angle=-m.spin;
-  f.nodes.forEach((n,i)=>{const a=b.burns[i];this.layer(a,'glow',(110+18*Math.sin(t*13+i))*n.fire,0,[236,146,92],n.fire*.6);a.node.setPosition(n.x,n.y+6)});
+  f.nodes.forEach((n,i)=>{const a=b.burns[i];this.layer(a,'glow',(110+18*Math.sin(t*13+i))*n.fire,0,[196,72,54],n.fire*.6);a.node.setPosition(n.x,n.y+6)});
   if(!this.plateFrame){p.node.active=false;for(const a of [b.fireA,b.fireB,b.bolt,b.eye,...b.seals])a.node.active=false;this.paintSeal(b.seal,f,t);this.paintFlames(b,m);return}
   p.node.active=f.seal>0;
   const size=PLATE.size*f.nodeRing/PLATE.nodeRingPx*f.grow*(1+.03*f.finale);
@@ -85,13 +87,13 @@ export class QinglianVortexArt {
   const flicker=.04*Math.sin(t*11)+.03*Math.sin(t*23+1);
   p.sprite.color=new Color(255,255,255,Math.round(255*Math.max(0,Math.min(1,f.seal*(.78+.22*lit+flicker)))));
   // Flowing fire rim: two copies turning in opposite directions; crackling thunder lines.
-  this.layer(b.fireA,'fire',size,m.fireA,[245,214,180],m.fireAlpha*.6);
-  this.layer(b.fireB,'fire',size*1.025,m.fireB,[240,180,140],m.fireAlpha*.4);
-  this.layer(b.bolt,'bolt',size*(1+.006*Math.sin(t*40)),0,[214,226,248],m.boltAlpha*.85);
+  this.layer(b.fireA,'fire',size,m.fireA,[255,236,228],m.fireAlpha*.6);
+  this.layer(b.fireB,'fire',size*1.025,m.fireB,[236,206,196],m.fireAlpha*.4);
+  this.layer(b.bolt,'bolt',size*(1+.006*Math.sin(t*40)),0,[236,240,244],m.boltAlpha*.55);
   // Chase light around the 8 seals and the centre eye.
   const k=size/PLATE.size;
-  m.seals.forEach((s,i)=>{const a=b.seals[i];this.layer(a,'glow',150*k*(1+.35*s.glow),0,[180,198,236],s.glow*.7);a.node.setPosition(s.x*f.grow,s.y*f.grow)});
-  this.layer(b.eye,'glow',260*k*(1+.3*m.eye),0,[206,204,240],m.eye*.65);
+  m.seals.forEach((s,i)=>{const a=b.seals[i];this.layer(a,'glow',150*k*(1+.35*s.glow),0,[214,222,230],s.glow*.45);a.node.setPosition(s.x*f.grow,s.y*f.grow)});
+  this.layer(b.eye,'glow',260*k*(1+.3*m.eye),0,[222,198,150],m.eye*.65);
   const g=b.seal;g.clear();if(f.seal<=0){this.paintFlames(b,m);return}
   for(const n of f.nodes)if(n.hit>0){g.fillColor=C(P.core,n.hit*.55);g.circle(n.x,n.y,26*(1+.4*n.hit));g.fill();}
   // Finale (user-approved 2026-11-29): no tint over the whole plate; the fire rim of the art flares instead,
@@ -127,7 +129,7 @@ export class QinglianVortexArt {
   g.clear();const a=f.seal;if(a<=0)return;
   const R=f.radius*f.grow,boost=1+.8*f.finale;
   // Dark base and the fire rim: two rings plus flame tongues turning slowly.
-  g.fillColor=C([20,16,40],a*.35);g.circle(0,0,R);g.fill();
+  g.fillColor=C([22,33,41],a*.35);g.circle(0,0,R);g.fill();
   g.lineWidth=10;g.strokeColor=C(P.ember,a*.35*boost);g.circle(0,0,R*.97);g.stroke();
   g.lineWidth=3;g.strokeColor=C(P.gold,a*.75*boost);g.circle(0,0,R*.97);g.stroke();
   g.lineWidth=1.5;g.strokeColor=C(P.fire,a*.55);g.circle(0,0,R*.88);g.stroke();
@@ -149,7 +151,7 @@ export class QinglianVortexArt {
   // Thunder node seals.
   for(const n of f.nodes){
    const x=n.x*f.grow,y=n.y*f.grow,on=n.on,lit=.5+.5*Math.max(n.hit,f.finale);
-   g.fillColor=C([40,30,90],on*.7);g.circle(x,y,17);g.fill();
+   g.fillColor=C([22,33,41],on*.7);g.circle(x,y,17);g.fill();
    g.lineWidth=2.5;g.strokeColor=C(P.thunder,on*(.6+.4*lit));g.circle(x,y,17);g.stroke();
    g.lineWidth=1;g.strokeColor=C(P.violet,on*.6);g.circle(x,y,22);g.stroke();
    this.stroke(g,[{x:x-4,y:y+10},{x:x+3,y:y+2},{x:x-2,y:y},{x:x+5,y:y-10}],2,C(P.core,on*(.7+.3*lit)));
@@ -163,20 +165,23 @@ export class QinglianVortexArt {
  private paintAir(b:Binding,f:Frame,t:number){
   const g=b.fx;g.clear();const m=leihuoMotion(t,f);
   for(const p of f.bursts){
+   // 2026-12 ink restyle: an ink-wash disc under the impact ring, a wide ink ring under the paper ring,
+   // and the rays alternate ink and paper/ochre (no pure white starburst).
    const tone=p.main?P.gold:P.thunder;
-   g.fillColor=C(tone,p.alpha*(p.main?.25:.15));g.circle(p.x,p.y,p.r);g.fill();
+   g.fillColor=C(P.violet,p.alpha*(p.main?.3:.24));g.circle(p.x,p.y,p.r);g.fill();
+   g.lineWidth=p.main?11:7;g.strokeColor=C(P.violet,p.alpha*.4);g.circle(p.x,p.y,p.r);g.stroke();
    g.lineWidth=p.main?4:2.5;g.strokeColor=C(P.core,p.alpha*.9);g.circle(p.x,p.y,p.r);g.stroke();
-   g.lineWidth=1.6;g.strokeColor=C(tone,p.alpha*.8);
-   for(let i=0;i<10;i++){const ang=i*TAU/10+.3,c=Math.cos(ang),s=Math.sin(ang);g.moveTo(p.x+c*p.r*.3,p.y+s*p.r*.3);g.lineTo(p.x+c*p.r*.75,p.y+s*p.r*.75);}
-   g.stroke();
+   for(const odd of [0,1]){g.lineWidth=odd?1.6:3.2;g.strokeColor=C(odd?tone:P.violet,p.alpha*(odd?.8:.55));
+    for(let i=odd;i<10;i+=2){const ang=i*TAU/10+.3,c=Math.cos(ang),s=Math.sin(ang);g.moveTo(p.x+c*p.r*.3,p.y+s*p.r*.3);g.lineTo(p.x+c*p.r*.75,p.y+s*p.r*.75);}
+    g.stroke();}
   }
   for(const chain of f.chain){this.stroke(g,chain,6,C(P.violet,f.finale*.35*f.fade));this.stroke(g,chain,2,C(P.core,f.finale*.9*f.fade));}
-  // Thunder bolts: wide violet glow, blue body, white core (2026-11-29 refined from two strokes).
+  // Thunder bolts: wide ink cloud (violet key = mid ink since 2026-12), steel body, paper core (2026-11-29 refined from two strokes).
   for(const bo of f.bolts){this.stroke(g,bo.pts,bo.width*6,C(P.violet,bo.alpha*.18));this.stroke(g,bo.pts,bo.width*2.6,C(P.thunder,bo.alpha*.55));this.stroke(g,bo.pts,bo.width,C(P.core,bo.alpha));}
   // 打击感: finale shockwave and strike sparks.
   if(m.shock){g.lineWidth=m.shock.width*2.2;g.strokeColor=C(P.gold,m.shock.alpha*.3);g.circle(0,0,m.shock.r);g.stroke();
    g.lineWidth=m.shock.width;g.strokeColor=C(P.core,m.shock.alpha*.85);g.circle(0,0,m.shock.r);g.stroke();}
-  for(const sp of m.sparks){g.lineWidth=sp.width;g.strokeColor=C(P.core,sp.alpha);g.moveTo(sp.x1,sp.y1);g.lineTo(sp.x2,sp.y2);g.stroke();}
+  m.sparks.forEach((sp,i)=>{const ink=i%2===1;g.lineWidth=sp.width*(ink?1.6:1);g.strokeColor=C(ink?P.violet:P.core,sp.alpha*(ink?.7:1));g.moveTo(sp.x1,sp.y1);g.lineTo(sp.x2,sp.y2);g.stroke();});
   const tex=this.layers.glow;
   while(b.flashes.length<m.flashes.length)b.flashes.push(this.additive(this.actor(b.air,b.flashes.length,'雷火落点闪光')));
   b.flashes.forEach((a,i)=>{const fl=m.flashes[i];a.node.active=!!fl&&!!tex&&fl.alpha>0;if(!a.node.active)return;
@@ -192,7 +197,7 @@ export class QinglianVortexArt {
    a.node.setPosition(s.x,s.y);a.node.angle=s.angle;
    a.ui.setContentSize(s.length*SWORD.width/SWORD.span,s.length*SWORD.height/SWORD.span);
    a.sprite.spriteFrame=this.frame;
-   const tint=s.main?[246,228,190]:[214,226,246];
+   const tint=s.main?[238,226,200]:[226,232,238];
    a.sprite.color=new Color(tint[0],tint[1],tint[2],Math.round(255*Math.max(0,Math.min(1,s.alpha))));
   });
  }

@@ -89,7 +89,8 @@ export function leihuoMotion(t: number, f: ReturnType<typeof leihuoFrame>) {
   for (let j = 0; j < M.flames; j++) {
    const life = M.flameLife * (.8 + .4 * hash(k, j + 11)), u = (((t + j * life / M.flames + k * .137) / life) % 1 + 1) % 1;
    const lane = (hash(k, j) - .5) * 44, sway = 5 * Math.sin(t * 9 + j * 2.1 + k);
-   const hot = clamp(1 - u * 2.2), rgb = [245, Math.round(150 + 90 * hot), Math.round(96 + 130 * hot * hot)];
+   // 2026-12 水墨统一：朱砂火舌，焰心偏纸白（贴图已改灰度，颜色全由这里给）。
+   const hot = clamp(1 - u * 2.2), rgb = [Math.round(196 + 36 * hot), Math.round(66 + 96 * hot * hot), Math.round(50 + 90 * hot * hot)];
    flames.push({x: n.x + lane * (1 - .5 * u) + sway * u, y: n.y - 8 + u * 56, scale: n.fire * (.5 + .7 * Math.sin(Math.PI * Math.min(1, u * 1.15))) * (1 - .3 * Math.abs(lane) / 22),
     alpha: n.fire * Math.pow(Math.sin(Math.PI * u), .7), rgb});
   }
@@ -116,15 +117,16 @@ export function leihuoMotion(t: number, f: ReturnType<typeof leihuoFrame>) {
   const local = n.local;
   if (local >= 0 && local < .22) {
    const u = local / .22;
-   flashes.push({x: n.x, y: n.y, size: 90 + 120 * ease(u), alpha: f.fade * Math.pow(1 - u, 1.4), rgb: [236, 242, 250]});
-   flashes.push({x: n.x, y: n.y, size: 160 + 90 * u, alpha: f.fade * .55 * (1 - u), rgb: [168, 188, 232]});
+   flashes.push({x: n.x, y: n.y, size: 90 + 120 * ease(u), alpha: f.fade * Math.pow(1 - u, 1.4), rgb: [239, 245, 250]});
+   flashes.push({x: n.x, y: n.y, size: 160 + 90 * u, alpha: f.fade * .55 * (1 - u), rgb: [150, 168, 184]});
   }
   burst(n.x, n.y, local, 12, 80, .28, 31 + k);
  });
  const fl = t - A.finaleAt;
  if (fl >= 0 && fl < .3) {
   const u = fl / .3;
-  flashes.push({x: 0, y: 0, size: 240 + 380 * ease(u), alpha: f.fade * Math.pow(1 - u, 1.2), rgb: [248, 238, 214]});
+  // 2026-12: finale flash kept but softer (rule 4: no large additive white-out).
+  flashes.push({x: 0, y: 0, size: 240 + 380 * ease(u), alpha: f.fade * .75 * Math.pow(1 - u, 1.2), rgb: [242, 232, 208]});
  }
  burst(0, 0, fl, 28, f.radius * 1.05, .38, 211);
  const shock = fl >= 0 && fl < .4 ? {r: f.radius * (.15 + .85 * ease(fl / .32)), alpha: f.fade * (1 - fl / .4), width: 14 * (1 - fl / .4) + 2} : null;
@@ -136,6 +138,8 @@ export function drawQinglianWindup(_g: Graphics, _x: number, _y: number, _age: n
 export function drawQinglianBurst(_g: Graphics, _x: number, _y: number, _time: number, _startedAt: number,
  _duration: number, _pulseIndex: number) {}
 // 2026-11-29 色调统一：从霓虹蓝紫/橙红收到与两仪、三才、四象一致的淡雅冷蓝与朱金（饱和度约降四成）。
-export const LEIHUO_PALETTE = {thunder: [176, 204, 238], violet: [168, 174, 226], core: [244, 247, 252],
- fire: [236, 138, 84], gold: [240, 206, 140], ember: [190, 84, 52]} as const;
+// 2026-12 水墨统一（docs/xianxia/sect-tower-v1/95-skill-vfx-style-rules.md）：雷为纸白芯、钢灰身、中墨云（violet 键改中墨），
+// 火为朱砂，金改赭金。原值 thunder[176,204,238] violet[168,174,226] core[244,247,252] fire[236,138,84] gold[240,206,140] ember[190,84,52]。
+export const LEIHUO_PALETTE = {thunder: [200, 212, 222], violet: [58, 78, 94], core: [239, 245, 250],
+ fire: [192, 66, 50], gold: [206, 168, 98], ember: [140, 44, 36]} as const;
 export const leihuoColour = (rgb: readonly number[], alpha: number) => new Color(rgb[0], rgb[1], rgb[2], Math.round(255 * clamp(alpha)));

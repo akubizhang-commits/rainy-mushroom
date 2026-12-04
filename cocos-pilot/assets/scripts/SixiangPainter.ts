@@ -6,9 +6,12 @@
   const TAU = Math.PI * 2;
   const clamp = n => Math.max(0, Math.min(1, n));
   const ease = n => 1 - (1 - clamp(n)) ** 3;
-  const WHITE = [233, 255, 254], CYAN = [61, 232, 255];
-  const GOLD = [255, 213, 125], VIOLET = [170, 183, 255], BLUE = [17, 90, 166];
-  const COLORS = [[255, 91, 39], [235, 243, 255], [64, 166, 255], [62, 229, 155]];
+  // 2026-12 水墨统一（docs/xianxia/sect-tower-v1/95-skill-vfx-style-rules.md）：朱雀朱砂、白虎纸白、玄武花青、青龙石绿，
+  // 饱和度收到规则范围；金改赭金；剑柱的发光改成浓墨衬影（不再泛青光）。
+  // 原值 WHITE[233,255,254] GOLD[255,213,125] COLORS[[255,91,39],[235,243,255],[64,166,255],[62,229,155]]。
+  const WHITE = [239, 245, 250], INK = [22, 33, 41];
+  const GOLD = [214, 178, 110];
+  const COLORS = [[198, 86, 66], [239, 245, 250], [120, 166, 200], [110, 172, 134]];
   const SPIRITS = ['zhuque', 'baihu', 'xuanwu', 'qinglong'];
   const SEAL_TILES = [2, 1, 3, 0], SEAL_CENTER=.5, SEAL_RADIUS=.5;
   // World coordinates: north, east, south, west.
@@ -140,10 +143,10 @@
       fill.addColorStop(.55, rgba(color, alpha * .16)); fill.addColorStop(1, rgba(color, 0));
       g.fillStyle = fill; g.fillRect(x - radius, y - radius, radius * 2, radius * 2);
     }
-    sword(g, image, x, y, length, angle, alpha, color = CYAN) {
+    sword(g, image, x, y, length, angle, alpha, _color = WHITE) {
       if (!image || alpha <= 0) return;
       g.save(); g.translate(x, y); g.rotate(angle); g.globalAlpha = clamp(alpha);
-      g.shadowColor = rgba(color, .9); g.shadowBlur = 7;
+      g.shadowColor = rgba(INK, .6); g.shadowBlur = 7;
       const w = length * 544 / 496, h = length * 128 / 496;
       g.drawImage(image.image, image.sx, 0, 544, 128, -w / 2, -h / 2, w, h);
       g.restore();

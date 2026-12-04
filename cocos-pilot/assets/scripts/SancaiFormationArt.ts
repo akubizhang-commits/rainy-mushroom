@@ -7,6 +7,8 @@ type Sword = {node:Node;sprite:Sprite;fallback:Graphics;opacity:UIOpacity};
 type Slot = {id:string|null;ground:Node;air:Node;g:Graphics;energy:Graphics;
  plate:Sprite;plateOpacity:UIOpacity;swords:Sword[];key:string};
 const CAP=4;
+// 2026-12 ink restyle (docs/xianxia/sect-tower-v1/95-skill-vfx-style-rules.md): paper white and dense ink.
+const PAPER=[239,245,250],INK=[22,33,41];
 
 /** Three fixed eyes share the actual triangular combat boundary. User-supplied
  * art and tinted existing swords animate from simulation time, never wall time.
@@ -32,7 +34,8 @@ export class SancaiFormationArt {
    }
   });
   // 2026-11-14 用户反馈颜色太深、不够国风：改用降饱和的矿物色阵盘 v2（v1 保留）。
-  resources.load('tower-skill-fx/sancai-triad-v2',ImageAsset,(error,image)=>{
+  // 2026-12 水墨统一：ink-v1 压低玉石辉光、垫淡墨底，天水蓝/地赭金/人石绿（derive_formation.py；v1、v2 保留）。
+  resources.load('tower-skill-fx/sancai-triad-ink-v1',ImageAsset,(error,image)=>{
    if(this.dead||error||!image)return;
    try{
     image.addRef();this.plateImage=image;this.plateTexture=new Texture2D();this.plateTexture.image=image;
@@ -60,10 +63,10 @@ export class SancaiFormationArt {
    n.getComponent(UITransform)!.setContentSize(112,112*128/544);
    const sprite=n.addComponent(Sprite);sprite.sizeMode=Sprite.SizeMode.CUSTOM;sprite.trim=false;
    const opacity=n.addComponent(UIOpacity),fallback=this.node('灵剑轮廓',n).addComponent(Graphics);
-   fallback.fillColor=new Color(222,249,255,255);
+   fallback.fillColor=new Color(239,245,250,255);
    fallback.moveTo(56,0);fallback.lineTo(40,5);fallback.lineTo(-35,4);
    fallback.lineTo(-35,-4);fallback.lineTo(40,-5);fallback.close();fallback.fill();
-   fallback.strokeColor=new Color(168,220,234,255);fallback.lineWidth=3;
+   fallback.strokeColor=new Color(145,192,232,255);fallback.lineWidth=3;
    fallback.moveTo(-35,-9);fallback.lineTo(-35,9);fallback.moveTo(-36,0);fallback.lineTo(-51,0);fallback.stroke();
    n.angle=-90;
    swords.push({node:n,sprite,fallback,opacity});
@@ -119,22 +122,23 @@ export class SancaiFormationArt {
    slot.plateOpacity.opacity=Math.round((174+motion.breath*43+flash*28)*fade);
    const g=slot.g,energy=slot.energy;g.clear();energy.clear();
    if(!this.plateFrame){
-    g.strokeColor=new Color(125,211,235,Math.round(160*fade));g.lineWidth=2;
+    g.strokeColor=new Color(124,164,192,Math.round(160*fade));g.lineWidth=2;
     this.triangle(g,vertices);g.stroke();
    }
    for(const flow of motion.flows){
     const color=SANCAI_COLORS[flow.tone];
-    this.stroke(g,flow.points,color,45*fade,9);
+    // 2026-12: the soft colour halo is now an ink underlay (辅色铺在墨上), with a paper-white head.
+    this.stroke(g,flow.points,INK,70*fade,9);
     this.stroke(g,flow.points,color,175*fade,3);
-    this.stroke(g,flow.points.slice(0,3),[240,255,250],240*fade,1.2);
+    this.stroke(g,flow.points.slice(0,3),PAPER,240*fade,1.2);
    }
    for(const blade of motion.blades){
     const color=SANCAI_COLORS[blade.tone],alpha=blade.alpha*fade;
-    this.stroke(energy,blade.points,color,45*alpha,12);
+    this.stroke(energy,blade.points,INK,80*alpha,12);
     this.stroke(energy,blade.points,color,200*alpha,4);
     // Taper each segment towards the tail instead of a blunt laser line.
     for(let k=1;k<blade.points.length;k++)
-     this.stroke(energy,blade.points.slice(k-1,k+1),[245,255,248],
+     this.stroke(energy,blade.points.slice(k-1,k+1),PAPER,
       255*alpha*(1-k/10),Math.max(.45,2.4-k*.25));
    }
    for(let i=0;i<3;i++){
@@ -146,7 +150,7 @@ export class SancaiFormationArt {
       return {x:v.x+Math.cos(a)*eyeRadius,y:v.y+Math.sin(a)*eyeRadius};
      });
      this.stroke(g,arc,color,(130+impact*110)*fade,2);
-     this.stroke(g,arc.slice(-3),[240,255,248],220*fade,1.5);
+     this.stroke(g,arc.slice(-3),PAPER,220*fade,1.5);
     }
     if(landed&&!reducedMotion&&impact>0){
      g.strokeColor=new Color(color[0],color[1],color[2],Math.round(230*impact*fade));g.lineWidth=2.5*impact+.5;

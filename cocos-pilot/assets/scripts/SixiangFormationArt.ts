@@ -9,10 +9,11 @@ type Track={id:string;x:number;y:number;radius:number;startedAt:number;pulseInde
  pulseCount:number;pulseAt:number|null;nextPulseAt:number|null;hitPoints:HitPoint[];hitKey:string};
 type Slot={track:Track|null;painter:SixiangPainter;surfaces:{ground:Surface;air:Surface};
  ground:Actor|null;air:Actor|null;lastKey:string};
+// 2026-12 ink restyle: saturation-trimmed copies (design/xianxia-sword-qi-ink-2026-12/derive_formation.py); v1 kept.
 const ART=[
- {key:'seals',path:'tower-skill-fx/sixiang-spirit-seals-v1',width:1024,height:1024},
- {key:'swordsWarm',path:'tower-skill-fx/sixiang-swords-warm-v1',width:1088,height:128},
- {key:'swordsCool',path:'tower-skill-fx/sixiang-swords-cool-v1',width:1088,height:128},
+ {key:'seals',path:'tower-skill-fx/sixiang-spirit-seals-ink-v1',width:1024,height:1024},
+ {key:'swordsWarm',path:'tower-skill-fx/sixiang-swords-ink-warm-v1',width:1088,height:128},
+ {key:'swordsCool',path:'tower-skill-fx/sixiang-swords-ink-cool-v1',width:1088,height:128},
 ];
 const CAP=4,END=SixiangPainter.visualEnd;
 const base=(z:any)=>z&&!z.hostile&&z.kind==='formation'&&z.source==='evo_sixiang'

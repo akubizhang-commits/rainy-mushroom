@@ -134,3 +134,41 @@
 | `HIT_TINT` | `sj_yujian [160,214,236]`、`sj_jinghong [176,234,240]`、`evo_wanjian [156,210,246]`、`sj_wanjian [160,222,226]` | `[176,208,234]`、`[186,216,238]`、`[190,220,240]`、`[164,198,222]`（周天剑阵带一点水蓝，饱和度 0.26） |
 ### 验证
 见 `docs/xianxia/reports/skill-vfx-batch1/README.md`。
+## 剑修水墨统一 第二批：剑阵（2026-12）
+依据 `docs/xianxia/sect-tower-v1/95-skill-vfx-style-rules.md` 剑阵流，范围为九天雷火、三才、四象；两仪不改。只改表现，0 CU。
+### 共用检查
+| 原图 | 使用者 | 处理 |
+|---|---|---|
+| `leihuo-plate-v2`、`leihuo-fire-v2`、`leihuo-bolt-v2`、`leihuo-flame-v1` | 仅九天雷火 | 另存新版本 |
+| `leihuo-glow-v1`（白色软光） | 仅九天雷火 | 不改，代码着色 |
+| `orbit-sword-v1` | 御剑术、周天剑阵、九天雷火落剑 | 不改（代码染色改为纸白/钢灰） |
+| `sancai-triad-v2` | 仅三才 | 另存新版本 |
+| `liangyi-pure-white-v1`（三才落剑） | 两仪、三才 | 不改（三才代码染色） |
+| `sixiang-spirit-seals-v1`、`sixiang-swords-{warm,cool}-v1` | 仅四象 | 另存新版本 |
+### 新运行图
+由 `derive_formation.py` 生成（`python3 -B design/xianxia-sword-qi-ink-2026-12/derive_formation.py`，结果确定；数值见 `derive-report-formation.json`，预览 `preview-formation.png` 左旧右新，贴在战斗地面色上）。尺寸与布局同原图。
+| 新图 | 来源 | 处理 | 平均饱和度 |
+|---|---|---|---|
+| `leihuo-plate-ink-v1.png` 1024² | `leihuo-plate-v2` | 雷（色相 190–300°）按 smooth(明度, .5, 1)^1.4 从中墨 `58,78,94` 到纸白；火（335–32°）改朱砂 4°、饱和度 ≤ 0.66、明度 ×0.9，暗处混中墨；金（33–70°）改赭金 38°、饱和度 ≤ 0.5；下垫墨纹底（火环内淡墨云 0.30–0.62，阵印环、外环、阵眼环三道断续墨环，最高 alpha 0.82） | 0.441 → 0.311 |
+| `leihuo-fire-ink-v1.png`、`leihuo-bolt-ink-v1.png` 512² | `leihuo-fire-v2`、`leihuo-bolt-v2` | 同上调色，不垫墨底 | 0.492 → 0.485、0.375 → 0.051 |
+| `leihuo-flame-ink-v1.png` 64×128 | `leihuo-flame-v1` | 改灰度，颜色由代码给 | 0.708 → 0 |
+| `sancai-triad-ink-v1.png` 1024² | `sancai-triad-v2` | 天（165–260°）水蓝 205°、饱和度 0.18–0.42；地（320–40°）赭金 38°、0.22–0.42；人（60–164°）石绿 145°、0.18–0.40；低 alpha 辉光 ×0.5–1；垫淡墨描边（膨胀 4px、模糊 5px、×0.5）和三角内淡墨晕染 | 0.261 → 0.311 |
+| `sixiang-spirit-seals-ink-v1.png` 1024² | `sixiang-spirit-seals-v1` | 青龙→石绿 145°、玄武→花青 205°，饱和度 ×0.55（≤ 0.42）；朱雀色相向朱砂拉一半、饱和度 ×0.8（≤ 0.7）；白虎不变 | 0.467 → 0.287 |
+| `sixiang-swords-ink-{warm,cool}-v1.png` 1088×128 | `sixiang-swords-{warm,cool}-v1` | 同上 | 0.369 → 0.302、0.575 → 0.315 |
+`.meta` 同前几批做法（uuid 由新文件名派生）。原图和历次版本全部保留。生成 0、上传 0、费用 0 CU。
+### 代码改色
+| 位置 | 旧 | 新 |
+|---|---|---|
+| `QinglianVortexArt.ts` 素材 | `leihuo-plate-v2`、`leihuo-fire-v2`、`leihuo-bolt-v2`、`leihuo-flame-v1` | 对应 ink-v1 |
+| `QinglianFormationArt.ts` `LEIHUO_PALETTE` | thunder `176,204,238`、violet `168,174,226`、core `244,247,252`、fire `236,138,84`、gold `240,206,140`、ember `190,84,52` | thunder 钢灰 `200,212,222`、violet 改中墨 `58,78,94`、core 纸白、fire 朱砂 `192,66,50`、gold 赭金 `206,168,98`、ember `140,44,36` |
+| `QinglianFormationArt.ts` 地火粒子 / 落点闪光 / 收束闪光 | 白黄→橙 / `236,242,250`+`168,188,232` / `248,238,214` | 朱砂、焰心浅 / 纸白+钢灰 `150,168,184` / `242,232,208`，透明度 ×0.75 |
+| `QinglianVortexArt.ts` 层着色 | 火环 `245,214,180`/`240,180,140`、雷纹 `214,226,248`（×0.85）、雷印光 `180,198,236`（×0.7）、阵眼 `206,204,240`、地火底光 `236,146,92`、落剑 `214,226,246`/`246,228,190` | `255,236,228`/`236,206,196`、`236,240,244`（×0.55）、`214,222,230`（×0.45）、赭金 `222,198,150`、朱砂 `196,72,54`、`226,232,238`/`238,226,200` |
+| `QinglianVortexArt.ts` 冲击圈、火花 | 浅色填充、白圈、10 道同色放射线；白色火花 | 墨晕圆盘、宽墨环加纸白圈；放射线墨色与钢灰/赭金交替；火花墨白交替 |
+| `QinglianVortexArt.ts` 程序阵印（贴图缺失时） | 底 `20,16,40`、雷印 `40,30,90` | 浓墨 `22,33,41` |
+| `TowerSancaiMotion.js` `SANCAI_COLORS` | water `132,190,212`、fire `226,140,112`、wood `150,200,138` | 天水蓝 `124,164,192`、地赭金 `206,168,98`、人石绿 `118,168,136`（键名不变） |
+| `SancaiFormationArt.ts` | `sancai-triad-v2`；流光/剑气彩色外晕；`240,255,250` 等白 | `sancai-triad-ink-v1`；外晕改浓墨衬底；纸白；备用剑和三角改钢蓝/水蓝 |
+| `SixiangFormationArt.ts` 素材 | `sixiang-spirit-seals-v1`、`sixiang-swords-{warm,cool}-v1` | 对应 ink 副本 |
+| `SixiangPainter.ts` | `COLORS` `255,91,39`/`235,243,255`/`64,166,255`/`62,229,155`，`WHITE 233,255,254`，`GOLD 255,213,125`，剑身发光阴影用本色（青、蓝） | `198,86,66`/纸白/`120,166,200`/`110,172,134`，纸白，赭金 `214,178,110`，剑身阴影一律浓墨 `22,33,41`×0.6 |
+`HIT_TINT` 中 `sj_qinglian [214,226,248]`、`sj_sancai [204,234,212]`、`evo_sixiang [232,216,176]` 饱和度 0.14–0.24，已在剑阵可带本阵辅色的范围内，不改。
+### 验证
+见 `docs/xianxia/reports/skill-vfx-batch2/README.md`。

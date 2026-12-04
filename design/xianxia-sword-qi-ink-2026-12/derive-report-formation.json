@@ -1,0 +1,114 @@
+{
+  "leihuo-plate-ink-v1": {
+    "source": "leihuo-plate-v2",
+    "thunder": "hue 190-300 -> mid ink..paper by smooth(value,.5,1)^1.4",
+    "fire": "hue 335-32 -> hue 4, sat<=.66, val x.9, mixed toward mid ink below value .25..7",
+    "gold": "hue 33-70 -> hue 38, sat x.8<=.5, val x.92",
+    "inkBase": {
+      "disc": "fireEdge*.82..*.97 feather",
+      "wash": ".30+.32*cloud(seed 1301)",
+      "rings": [
+        [
+          359.2,
+          14,
+          1302
+        ],
+        [
+          375.1,
+          10,
+          1303
+        ],
+        [
+          122.1,
+          9,
+          1304
+        ]
+      ],
+      "maxAlpha": 0.82,
+      "rgb": [
+        22,
+        33,
+        41
+      ]
+    },
+    "satBefore": 0.441,
+    "satAfter": 0.311,
+    "greyBefore": 0.182,
+    "greyAfter": 0.473
+  },
+  "leihuo-fire-ink-v1": {
+    "source": "leihuo-fire-v2",
+    "grade": "same as leihuo-plate-ink-v1 (no ink base)",
+    "satBefore": 0.492,
+    "satAfter": 0.485,
+    "greyBefore": 0.032,
+    "greyAfter": 0.059
+  },
+  "leihuo-bolt-ink-v1": {
+    "source": "leihuo-bolt-v2",
+    "grade": "same as leihuo-plate-ink-v1 (no ink base)",
+    "satBefore": 0.375,
+    "satAfter": 0.051,
+    "greyBefore": 0.212,
+    "greyAfter": 0.998
+  },
+  "leihuo-flame-ink-v1": {
+    "source": "leihuo-flame-v1",
+    "grade": "greyscale (luma), tinted in code",
+    "satBefore": 0.708,
+    "satAfter": 0.0
+  },
+  "sancai-triad-ink-v1": {
+    "source": "sancai-triad-v2",
+    "sky(top)": "hue 165-260 -> 205, sat x1.1 in [.18,.42], val x.9",
+    "earth(bottom-right)": "hue 320-40 -> 38, sat x1.3 in [.22,.42], val x.9",
+    "man(bottom-left)": "hue 60-164 -> 145, sat in [.18,.4], val x.88",
+    "glow": "alpha x(.5..1) by alpha .35..75",
+    "inkBase": {
+      "outline": "dilate 4, blur 5, x.5",
+      "wash": "triangle r332 blur 10, .16+.22*cloud(seed 1311)",
+      "rgb": [
+        22,
+        33,
+        41
+      ]
+    },
+    "satBefore": 0.261,
+    "satAfter": 0.311,
+    "greyBefore": 0.609,
+    "greyAfter": 0.457
+  },
+  "sixiang-spirit-seals-ink-v1": {
+    "source": "sixiang-spirit-seals-v1",
+    "green": "hue 95-175 -> 145, sat x.55<=.42, val x.94",
+    "blue": "hue 176-250 -> 205, sat x.55<=.42, val x.92",
+    "red": "hue 340-45 halfway to 4, sat x.8<=.7, val x.94",
+    "white": "unchanged",
+    "satBefore": 0.467,
+    "satAfter": 0.287,
+    "greyBefore": 0.375,
+    "greyAfter": 0.53
+  },
+  "sixiang-swords-ink-warm-v1": {
+    "source": "sixiang-swords-warm-v1",
+    "green": "hue 95-175 -> 145, sat x.55<=.42, val x.94",
+    "blue": "hue 176-250 -> 205, sat x.55<=.42, val x.92",
+    "red": "hue 340-45 halfway to 4, sat x.8<=.7, val x.94",
+    "white": "unchanged",
+    "satBefore": 0.369,
+    "satAfter": 0.302,
+    "greyBefore": 0.5,
+    "greyAfter": 0.5
+  },
+  "sixiang-swords-ink-cool-v1": {
+    "source": "sixiang-swords-cool-v1",
+    "green": "hue 95-175 -> 145, sat x.55<=.42, val x.94",
+    "blue": "hue 176-250 -> 205, sat x.55<=.42, val x.92",
+    "red": "hue 340-45 halfway to 4, sat x.8<=.7, val x.94",
+    "white": "unchanged",
+    "satBefore": 0.575,
+    "satAfter": 0.315,
+    "greyBefore": 0.0,
+    "greyAfter": 0.0
+  }
+}
