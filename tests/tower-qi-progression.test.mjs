@@ -135,7 +135,7 @@ test('cross detail requirements show the next realm at ranks zero, three, six an
   assert.equal(max.nextPreview, null)
 })
 
-test('crescent keeps three close-range slashes and cross keeps one stationary frontal hit at every rank', () => {
+test('crescent keeps three close-range slashes and cross keeps two stationary frontal swings at every rank', () => {
   const { store } = fixture()
   const view = (id, rank) => skillPresentation({ ...store.state, skills: { [id]: rank } }, id)
   for (let rank = 1; rank <= 10; rank++) {
@@ -143,7 +143,7 @@ test('crescent keeps three close-range slashes and cross keeps one stationary fr
     assert.equal(arc.currentForm.hits, 3)
     assert.equal(arc.currentForm.shape, 'sector')
     assert.match(arc.description, /三道月弧/)
-    assert.equal(cross.currentForm.hits, 1)
+    assert.equal(cross.currentForm.hits, 2)
     assert.equal(cross.currentForm.shape, 'cross-burst')
     assert.equal(cross.currentForm.angle, 180)
     assert.equal(cross.currentForm.radius, rank < 4 ? 180 : rank < 7 ? 220 : 270)

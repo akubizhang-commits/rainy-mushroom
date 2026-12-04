@@ -59,9 +59,10 @@ type HeldArt={image:ImageAsset;texture:Texture2D;full:SpriteFrame;blade:SpriteFr
 const CAST_STYLE:Record<string,{priority:number;style:string}>={
  basic_attack:{priority:3,style:'sweep'},
  // 2026-12-03 用户确认：逐月斩/流云斩用三连斩（流云斩原地压缩三刀）；一剑开天不跳，原地掐剑诀后释放。
+ // 2026-12-05 用户确认：双月斩原地连挥两剑，用三连斩第一刀（斜斩）和第二刀（横斩）。
  sj_yujian:{priority:1,style:'command'},sj_arc:{priority:3,style:'triple'},
  sj_moon:{priority:3,style:'sweep'},sj_moon_triple:{priority:3,style:'triple'},
- sj_cross:{priority:4,style:'sweep'},
+ sj_cross:{priority:4,style:'triple'},
  sj_line:{priority:4,style:'thrust'},sj_shadow:{priority:2,style:'seal'},
  sj_sancai:{priority:5,style:'seal'},sj_formation:{priority:5,style:'seal'},evo_sixiang:{priority:5,style:'seal'},
  sj_wanjian:{priority:5,style:'seal'},sj_qinglian:{priority:5,style:'seal'},evo_wuwo:{priority:5,style:'seal'},
@@ -126,7 +127,7 @@ export class TowerCharacterArt {
   if (this.dead || this.defeated || !preset || ![event.startedAt,event.releaseAt,event.dirX,event.dirY].every(Number.isFinite)) return;
   // One sword-qi gesture emits the whole volley. Replaying the hit pose on
   // continuation impacts would snap the recovering hand and blade backwards.
-  if((['sj_line','sj_arc','sj_moon_triple'].includes(form))&&(event.pulseIndex??1)>1)return;
+  if((['sj_line','sj_arc','sj_moon_triple','sj_cross'].includes(form))&&(event.pulseIndex??1)>1)return;
   // One body cannot perform several simultaneous poses. Let the strongest
   // committed action finish its release before a lower-priority action replaces it.
   if(this.attack&&this.attack.priority>preset.priority&&event.startedAt<this.attack.release-1e-8)return;

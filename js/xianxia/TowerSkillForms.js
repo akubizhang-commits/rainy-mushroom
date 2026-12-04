@@ -66,7 +66,7 @@ export function skillForm(id, level = 1, parentLevel = 1, trainedLevel = level) 
           width: at(skill, 'width', lv, form.radius * 1.2), speed: at(skill, 'speed', lv, 960) })
         break
       case 'sj_cross':
-        Object.assign(form, { shape: 'cross-burst', hits: 1, angle: 180,
+        Object.assign(form, { shape: 'cross-burst', hits: 2, interval: .16, angle: 180,
           bladeKind: 'cross', bladeWidth: at(skill, 'bladeWidth', lv), speed: at(skill, 'speed', lv) })
         break
       case 'sj_line':

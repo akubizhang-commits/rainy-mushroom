@@ -48,11 +48,12 @@ test('independent moon skills keep their shapes and pulse totals at every rank',
   assert.equal(skillForm('sj_shadow',3).hits,2)
 })
 
-test('cross grows once at rank 7 and keeps one strike per cast', () => {
+// 2026-12-05：双月斩原地连挥两剑，每剑结算一半伤害。
+test('cross grows once at rank 7 and keeps two in-place swings per cast', () => {
   assert.equal(skillForm('sj_cross', 3).shape, 'cross-burst')
   assert.equal(skillForm('sj_cross', 4).shape, 'cross-burst')
   close(skillForm('sj_cross', 7).width / skillForm('sj_cross', 6).width, 1.5)
-  assert.equal(skillForm('sj_cross', 10).hits, 1)
+  assert.equal(skillForm('sj_cross', 10).hits, 2)
 })
 
 test('cross collision follows the approved forward-facing crescent curves at each size', () => {
@@ -96,7 +97,7 @@ test('cross release keeps its intersection 90 units ahead at every rank and dire
   }
 })
 
-test('near crossed crescents settle their shared intersection only once',()=>{
+test('near crossed crescents settle their shared intersection once per swing',()=>{
   const run=make('sj_cross',1),p=run.state.player,target=run.state.enemies[0]
   const form=skillForm('sj_cross',1)
   const intersection=swordQiReleaseOffset(form)+swordQiSegments('cross',form.width)[5].b.x
@@ -105,7 +106,7 @@ test('near crossed crescents settle their shared intersection only once',()=>{
   assert.ok(validateTowerSnapshot(run.snapshot()))
   start(run,'sj_cross')
   const hits=damageEvents(run,.4).filter(e=>e.x===target.x&&e.y===target.y)
-  assert.equal(hits.length,1)
+  assert.equal(hits.length,2)
   close(hp-target.hp,p.attack*GROWTH_SKILLS.find(s=>s.id==='sj_cross').damage[0]*500/(500+target.physicalDefense))
   assert.ok(validateTowerSnapshot(run.snapshot()))
 })
@@ -176,11 +177,11 @@ for (const id of ['sj_moon_triple']) {
 }
 
 
-for(const turn of [0,Math.PI/2,Math.PI,-Math.PI/2])test(`cross burst hits only its forward half, once, heading ${turn}`,()=>{
+for(const turn of [0,Math.PI/2,Math.PI,-Math.PI/2])test(`cross burst hits only its forward half, once per swing, heading ${turn}`,()=>{
  const run=make('sj_cross',7),p=run.state.player,template=run.state.enemies[0];run.state.pending=[];run.state.reserved=[];
  const points=[[60,0],[100,70],[100,-70],[-100,0],[-90,60],[-90,-60],[320,0],...Array.from({length:7},(_,i)=>[140+i*5,0])];
  run.state.enemies=points.map(([x,y],i)=>{const e=structuredClone(template);Object.assign(e,{id:'pair-'+i,x:p.x+x*Math.cos(turn)-y*Math.sin(turn),y:p.y+x*Math.sin(turn)+y*Math.cos(turn),radius:5,hp:1e6,maxHp:1e6,moveSpeed:0});e.ai.graceUntil=99999;return e});
- start(run,'sj_cross');const hits=damageEvents(run,.8).filter(e=>e.source==='sj_cross');assert.equal(hits.length,8);assert.equal(new Set(hits.map(h=>h.targetId)).size,8);
+ start(run,'sj_cross');const hits=damageEvents(run,.8).filter(e=>e.source==='sj_cross');assert.equal(hits.length,16);assert.equal(new Set(hits.map(h=>h.targetId)).size,8);
  for(const i of [3,4,5,6])assert.equal(run.state.enemies[i].hp,1e6);
  assert.equal(run.state.projectiles.filter(e=>e.source==='sj_cross').length,0);
  const fx=run.state.effects.find(e=>e.shape==='cross-burst');assert.ok(fx);assert.equal(fx.angle,180);close(fx.dirX,Math.cos(turn));close(fx.dirY,Math.sin(turn));

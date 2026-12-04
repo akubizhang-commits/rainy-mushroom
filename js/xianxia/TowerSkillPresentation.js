@@ -131,7 +131,7 @@ function presentRank(state, id) {
   if (id === 'sj_arc') description = '挥剑如流云，向身前连续斩出三道月弧，逐斩增强，对近身敌人造成伤害。每斩前进一小步，推着身前的普通敌人一起前进；Boss与Boss召出的物件推不动。'
   if (id === 'sj_moon') description = '挥出一道宽阔的玄月剑气，在原地横扫周围大范围敌人。每次施放对同一敌人造成一次伤害，最多命中6个目标。'
   if (id === 'sj_moon_triple') description = '依次释放斜斩、横斩、下劈三道月牙剑气，沿固定方向贯穿敌人；各道均分整招伤害，各级均为三发。'
-  if (id === 'sj_cross') description = '向角色前方原地斩出两道白紫交叉剑气，蓝黑剑气衬于底层，剑气不向外飞行。攻击前方180°范围内的可见敌人，最多命中8个目标，每个目标仅受一次伤害。4级和7级扩大范围。'
+  if (id === 'sj_cross') description = '原地快速连挥两剑，每剑在角色前方斩出一道剑气（先斜斩、后横斩），两道白紫剑气交叉，蓝黑剑气衬于底层，剑气不向外飞行。攻击前方180°范围内的可见敌人，最多命中8个目标；两剑各造成一半伤害，同一目标每剑最多受一次伤害。4级和7级扩大范围。'
   if (['sj_line','evo_tiandi','sj_cross','sj_shadow'].includes(id)) description += id==='sj_shadow'?'收尾一击属于重击，可触发已就绪的剑罡爆裂。':'属于重击功法，可触发已就绪的剑罡爆裂。'
   if (flyingBlade) description += `${id === 'sj_cross' ? '整发' : '每道'}对同一敌人最多命中1次，遇阻挡或战场边界消散，尾光不造成伤害。`
   // Runtime geometry counts emitted swords; the panel counts hits per enemy.
@@ -217,7 +217,7 @@ function presentRank(state, id) {
     add('actionDuration', '动作总时长', action.duration, '秒',
       MOVEMENT_LOCKED_SKILLS.includes(form.id) ? '施法期间不能移动' : '含连发与收招，可移动')
     description += '施法与普攻依次执行；已释放效果独立运行。施法速度不改变持续伤害频率。'
-    if (['sj_arc', 'sj_moon', 'sj_moon_triple', 'sj_line'].includes(form.id) && action.releases.length > 1) {
+    if (['sj_arc', 'sj_moon', 'sj_moon_triple', 'sj_line', 'sj_cross'].includes(form.id) && action.releases.length > 1) {
       const intervalRow = rows.find(row => row.key === 'hitInterval')
       if (intervalRow) {
         intervalRow.value = action.releases[1] - action.releases[0]
@@ -309,7 +309,7 @@ function describeForm(id, form) {
   const shape = {
     sj_yujian: `${form.swords}把追踪飞剑`, sj_arc: `${swordQiFormName(id, form)}，${form.hits}道月牙`,
     sj_moon: '原地宽幅月弧横扫', sj_moon_triple: '斜斩、横斩、下劈三发月牙',
-    sj_cross: `${swordQiFormName(id, form)}，原地爆发一次`,
+    sj_cross: `${swordQiFormName(id, form)}，原地连斩两剑`,
     sj_line: `${form.hits}次同路穿刺`, sj_shadow: `${form.hits}道交错剑痕`, sj_jinghong: `锁定单体，${form.hits}次穿刺`,
     sj_wanjian: `${form.swords}剑环身`, sj_qinglian: '八雷落剑，雷火合围', sj_formation: '双眼圆形剑阵', sj_sancai: '三剑三角阵',
     evo_wanjian: `${form.hits - 1}次向心穿刺＋1记合剑`, evo_tiandi: '一道巨剑重斩',
@@ -349,7 +349,7 @@ function describeForm(id, form) {
     sj_arc: '整招方向固定，三斩分别从人物当时的位置挥出。',
     sj_moon: '施放时在原地横扫一次，月弧不飞行；消散期间不追加伤害。',
     sj_moon_triple: '整招方向固定，三发分别从人物当时位置射出；离体后不跟随人物或追敌，尾光无伤害。',
-    sj_cross: form.shape === 'cross-burst' ? '白紫双刃在角色前方交叉斩出，蓝黑剑气为底层衬影；整招固定在施放位置与朝向，不飞行、不命中身后目标。每个目标只结算一次，底层衬影和消散余光不追加伤害。'
+    sj_cross: form.shape === 'cross-burst' ? '白紫双刃随两剑先后在角色前方交叉斩出，蓝黑剑气为底层衬影；整招固定在施放位置与朝向，不飞行、不命中身后目标。两剑各造成一半伤害，底层衬影和消散余光不追加伤害。'
       : form.shape === 'cross' ? '两道月牙在身前固定位置交叉斩击，锋面共同朝前、末端后掠，共用每敌一次命中。'
       : '两道月牙交叉飞行，锋面共同朝向前进方向、末端后掠；离体后保持形状与方向，共用每敌一次命中，尾光无伤害。',
     sj_line: '首刺锁定起点与方向，后续穿刺沿原剑路发出。',

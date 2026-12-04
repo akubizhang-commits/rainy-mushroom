@@ -63,3 +63,19 @@ test('left-facing slash preserves the reference handedness instead of flipping i
  const a=f.art.actors.get(e.id);assert.equal(a.node.angle,180);assert.equal(a.node.scaleY,-1);
  f.art.syncTower(f.parent,[{...e,dirX:1,dirY:0}],2.2,{x:0,y:0});assert.equal(a.node.scaleY,1);
 });
+// 2026-12-05：双月斩原地连挥两剑；第一剑只画底层斜斩，第二剑只画前层横斩，各从自己的出刀帧开始。
+test('pulse 1 draws only the rear diagonal blade and pulse 2 only the front horizontal blade',()=>{
+ const f=fixture();f.art.preload();f.load()
+ for(const [pulse,only] of [[1,0],[2,1]])for(const dirX of [1,-1]){
+  const fx={...e,id:'burst-'+pulse+dirX,pulseIndex:pulse,dirX,dirY:0}
+  f.art.syncTower(f.parent,[fx],2+1/60,{x:0,y:0})
+  const a=f.art.actors.get(fx.id)
+  assert.deepEqual([...a.arcs.map(p=>p.node.active)],[0,1].map(i=>i===only),`pulse ${pulse}`)
+  assert.equal(a.arcs[only].sprite.spriteFrame,f.art.frames[only])
+  assert.ok(a.arcs[only].sprite.color.a>0,'visible from its own release')
+  assert.equal(a.node.angle,dirX<0?180:0);assert.equal(a.node.scaleY,dirX<0?-1:1)
+  f.art.clearBindings()
+ }
+ f.art.syncTower(f.parent,[e],2.2,{x:0,y:0})
+ assert.ok(f.art.actors.get(e.id).arcs.every(p=>p.node.active),'effects without a pulse index keep both blades')
+})

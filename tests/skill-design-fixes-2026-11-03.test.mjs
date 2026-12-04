@@ -67,6 +67,10 @@ test('cross burst descriptions and radius upgrade previews match all trained ran
   assert.doesNotMatch(text,/飞行十字|贯穿|布置距离|射程|刃面横宽/)
   assert.match(text,/前方180°/)
   assert.match(text,/不向外飞行/)
+  // 2026-12-05：原地连挥两剑，两剑各结算一半伤害。
+  assert.match(text,/两剑各造成一半伤害/)
+  assert.doesNotMatch(text,/仅受一次伤害|同敌只结算一次|爆发一次/)
+  assert.equal(p.currentForm.hits,2)
   if([3,6].includes(rank))assert.ok(p.nextFormLines.some(t=>t.includes('范围半径')))
  }
 })

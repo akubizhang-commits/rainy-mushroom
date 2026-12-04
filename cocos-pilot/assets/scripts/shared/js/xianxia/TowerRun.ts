@@ -1848,9 +1848,9 @@ export class TowerRun {
       const targets=this._targets(p,form.radius).filter(e=>
         (e.x-p.x)*dir.x+(e.y-p.y)*dir.y>=0
         && inSector(e,p,dir,form.radius,form.angle,e.radius)).slice(0,form.targetCap)
-      for(const e of targets)outgoing.push({target:e.id,damage:base,direct:true,source:id,...context})
+      for(const e of targets)outgoing.push({target:e.id,damage:base*skillHitShare(id,c.level,c.pulseIndex),direct:true,source:id,...context})
       this._effect('cross',p.x,p.y,form.radius,{
-        ...formGeometry(form,1,s.time),expiresAt:s.time+.9,
+        ...formGeometry(form,c.pulseIndex,s.time),expiresAt:s.time+.9,
         dirX:dir.x,dirY:dir.y,faceX:dir.x,faceY:dir.y,targetIds:targets.map(e=>e.id),...context,
       })
     } else if (id === 'sj_arc') {

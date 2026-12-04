@@ -615,9 +615,10 @@ for (const rank of [2, 3, 6, 7, 10]) {
     enemy.x = run.state.player.x + 100
     start(run, 'sj_cross')
     const hits = sample(run, 1.5)
-    assert.equal(hits.length, 1, 'the two crossing blades share one receipt')
-    close(hits[0].damage, attackFor(run, 'sj_cross') * coefficient('sj_cross', rank))
-    assert.equal(skillForm('sj_cross', rank).hits, 1)
+    // 2026-12-05：两剑各结算一半，总伤害不变。
+    assert.equal(hits.length, 2, 'one receipt per swing')
+    for (const hit of hits) close(hit.damage, attackFor(run, 'sj_cross') * coefficient('sj_cross', rank) / 2)
+    assert.equal(skillForm('sj_cross', rank).hits, 2)
   })
 }
 

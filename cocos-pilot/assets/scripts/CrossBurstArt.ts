@@ -4,7 +4,9 @@ import {swordQiVisualLift} from './shared/js/xianxia/TowerSwordQi';
 
 type Arc={node:Node;ui:UITransform;sprite:Sprite};
 type Actor={node:Node;light:Graphics;arcs:Arc[]};
-/** Frozen self-centered burst; all timing follows simulation time, never wall time. */
+/** Frozen self-centered burst; all timing follows simulation time, never wall time.
+ * 2026-12-05: 双月斩 swings twice; pulse 1 draws only the rear (diagonal) blade, pulse 2 only the
+ * front (horizontal) blade, each from its own release. Effects without a pulse index draw both. */
 export class CrossBurstArt {
  private dead=false;private requested=false;
  private images:ImageAsset[]=[];private textures:Texture2D[]=[];private frames:(SpriteFrame|null)[]=[null,null];
@@ -53,10 +55,11 @@ export class CrossBurstArt {
    // Cast identity varies the choreography without wall-clock randomness or pause drift.
    let seed=0;for(let k=0;k<e.id.length;k++)seed=(seed*31+e.id.charCodeAt(k))|0;
    seed=(seed^Math.round(e.startedAt*1000))>>>0;
-   a.light.clear();if(!this.ready)this.lights(a.light,r,age,seed);
+   const only=e.pulseIndex===1?0:e.pulseIndex===2?1:null;
+   a.light.clear();if(!this.ready)this.lights(a.light,r,age,seed,only);
    a.arcs.forEach((arc,i)=>{
-    const pose=this.pose(i,r,age,seed),frame=this.frames[i];
-    arc.node.active=!!frame&&pose.active;if(!arc.node.active)return;
+    const pose=this.pose(i,r,age,seed,only),frame=this.frames[i];
+    arc.node.active=!!frame&&pose.active&&(only===null||i===only);if(!arc.node.active)return;
     arc.node.setPosition(pose.x,pose.y);arc.node.angle=pose.angle;
     arc.ui.setContentSize(pose.size*1.10,pose.size*(192/210)*1.10);arc.sprite.spriteFrame=frame;
     arc.sprite.color=new Color(255,255,255,Math.round(255*pose.alpha));
@@ -66,8 +69,8 @@ export class CrossBurstArt {
   for(const id of this.actors.keys())if(!live.has(id))this.remove(id);
   return this.drawn;
  }
- private pose(i:number,r:number,age:number,seed:number){
-  const delay=i*.045,life=.58;
+ private pose(i:number,r:number,age:number,seed:number,only:number|null=null){
+  const delay=only===null?i*.045:0,life=.58;
   const local=age-delay,t=Math.max(0,Math.min(1,local/life));
   // Both images share the traced reference canvas; their crossing angles live in the paintings.
   const angle=0,sector=0;
@@ -75,10 +78,11 @@ export class CrossBurstArt {
   const alpha=Math.min(1,Math.max(0,local/.045))*Math.pow(Math.max(0,1-t),.65);
   return {active:local>=0&&local<life,x,y,angle,size,alpha,t,sector};
  }
- private lights(g:Graphics,r:number,age:number,seed:number){
+ private lights(g:Graphics,r:number,age:number,seed:number,only:number|null=null){
   g.clear();
   for(let i=0;i<2;i++){
-   const p=this.pose(i,r,age,seed);if(!p.active)continue;
+   if(only!==null&&i!==only)continue;
+   const p=this.pose(i,r,age,seed,only);if(!p.active)continue;
    // Slanted light strokes share the blade plane and cross neighboring strokes.
    const x0=-p.size*.46,y0=p.size*.16,x1=p.size*.68,y1=p.size*.16;
    const open=Math.min(1,p.t*5),ex=x0+(x1-x0)*open,ey=y0+(y1-y0)*open;

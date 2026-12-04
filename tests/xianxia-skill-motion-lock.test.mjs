@@ -5,9 +5,12 @@ import { MOVEMENT_LOCKED_SKILLS, movementLocked } from '../js/xianxia/TowerAttac
 import { TowerRun, validateTowerSnapshot } from '../js/xianxia/TowerRun.js'
 import { createIronWeapon } from '../js/xianxia/TowerWeapons.js'
 import { clipPillars, clearPillars } from '../js/xianxia/TowerObstacles.js'
+import { skillHitShare } from '../js/xianxia/TowerSkillForms.js'
+import { GROWTH_SKILLS } from '../js/xianxia/TowerGrowth.js'
 
 // 2026-12-04 用户确认：流云斩每刀前进20并推怪（连推），Boss和目标物推不动；逐月斩0.58秒原地三连斩，不动不推；
 // 逐月斩、流云斩、一剑开天整个动作锁摇杆。
+// 2026-12-05 用户确认：双月斩原地连挥两剑（三连斩第一、二刀），0.18/0.34秒出刀，两剑各半伤害，不动不推，整招锁摇杆。
 const STEP = 1 / 60
 const XMAX = 978 // TowerRun BOUNDS.xmax for the rectangular (arenaVersion 0) arena
 // still=false keeps enemy stats untouched so snapshots validate.
@@ -56,14 +59,17 @@ test('(a) 逐月斩 is the fast 0.58 s combo; 流云斩 is 0.65 s; 一剑开天 
   const tiandi = castActionTiming('evo_tiandi', 1, 0)
   assert.deepEqual(tiandi.releases, [27 / 60])
   assert.equal(tiandi.duration, 33 / 60)
-  assert.deepEqual([...MOVEMENT_LOCKED_SKILLS], ['sj_moon_triple', 'sj_arc', 'evo_tiandi'])
+  const cross = castActionTiming('sj_cross', 2, 0)
+  assert.deepEqual(cross.releases, [11 / 60, 21 / 60])
+  assert.equal(cross.duration, 26 / 60)
+  assert.deepEqual([...MOVEMENT_LOCKED_SKILLS], ['sj_moon_triple', 'sj_arc', 'evo_tiandi', 'sj_cross'])
   assert.equal(movementLocked({ current: { skill: 'sj_line', endsAt: 2 } }, 1), false)
   assert.equal(movementLocked({ current: { skill: 'sj_arc', endsAt: 2 } }, 1), true)
   assert.equal(movementLocked({ current: { skill: 'sj_arc', endsAt: 2 } }, 2), false)
   assert.equal(movementLocked({ current: null }, 1), false)
 })
 
-for (const [id, evolution] of [['sj_moon_triple', null], ['sj_arc', null], ['sj_line', 'evo_tiandi']]) {
+for (const [id, evolution] of [['sj_moon_triple', null], ['sj_arc', null], ['sj_line', 'evo_tiandi'], ['sj_cross', null]]) {
   test(`(b) ${evolution ?? id} locks the joystick for the whole action, then movement resumes`, () => {
     const { run, enemy } = fixture({ [id]: 10 }, evolution)
     enemy.x = run.state.player.x + 90
@@ -80,7 +86,7 @@ for (const [id, evolution] of [['sj_moon_triple', null], ['sj_arc', null], ['sj_
   })
 }
 
-for (const id of ['sj_cross', 'sj_line']) {
+for (const id of ['sj_line']) {
   test(`(b) ${id} still moves during its action`, () => {
     const { run, enemy } = fixture({ [id]: 10 })
     enemy.x = run.state.player.x + 90
@@ -275,4 +281,58 @@ test('(m) riding (御剑飞行) 流云斩 still steps 14 per cut and pushes', ()
   until(run, action)
   near(p.x - x0, 42, .5, 'riding player step')
   near(enemy.x - e0, p.x - x0, 1e-6, 'monster pushed while riding')
+})
+
+test('(n) 双月斩 two in-place swings, each half damage on its own release', () => {
+  const { run, enemy } = fixture({ sj_cross: 10 })
+  const p = run.state.player
+  enemy.x = p.x + 90
+  const hits = []
+  run._damageEnemy = function (hit, ...rest) {
+    if (hit.source === 'sj_cross' && hit.target === enemy.id) hits.push({ damage: hit.damage, time: this.state.time })
+    return TowerRun.prototype._damageEnemy.call(this, hit, ...rest)
+  }
+  const before = { px: p.x, py: p.y, ex: enemy.x, ey: enemy.y }
+  const effects = run.state.effects.length
+  const action = cast(run, 'sj_cross')
+  run.setInput(1, 0)
+  for (run.advance(STEP); run.state.actions.current === action; run.advance(STEP)) {
+    near(p.x, before.px, 1e-9, 'player x'); near(p.y, before.py, 1e-9, 'player y')
+    near(enemy.x, before.ex, 1e-9, 'enemy x'); near(enemy.y, before.ey, 1e-9, 'enemy y')
+  }
+  near(run.state.time - action.startedAt, 26 / 60, 1e-9, 'action ends after 26 frames')
+  assert.equal(hits.length, 2)
+  near(hits[0].time - action.startedAt, 11 / 60, 1e-9, 'swing 1 release')
+  near(hits[1].time - action.startedAt, 21 / 60, 1e-9, 'swing 2 release')
+  assert.equal(skillHitShare('sj_cross', 10, 1), .5)
+  assert.equal(skillHitShare('sj_cross', 10, 2), .5)
+  near(hits[0].damage, hits[1].damage, 1e-9, 'equal halves')
+  const cross = run.state.effects.slice(effects).filter(e => e.kind === 'cross')
+  assert.deepEqual(cross.map(e => e.pulseIndex), [1, 2])
+  for (const e of cross) assert.deepEqual([e.x, e.y, e.dirX], [before.px, before.py, 1])
+  assert.equal(GROWTH_SKILLS.find(skill => skill.id === 'sj_cross').cooldown, 10)
+
+  // Untouched enemy stats so the snapshot validates between the two releases.
+  const live = fixture({ sj_cross: 10 }, null, false)
+  live.enemy.x = live.run.state.player.x + 90
+  const liveAction = cast(live.run, 'sj_cross')
+  while (live.run.state.time - liveAction.startedAt < 15 / 60 - 1e-9) live.run.advance(STEP)
+  assert.equal(live.run.state.actions.current, liveAction)
+  assert.equal(validateTowerSnapshot(live.run.snapshot()), true)
+})
+
+test('(o) 双月斩 sword burst triggers once per cast', () => {
+  const { run, enemy } = fixture({ sj_cross: 10 }, null, true, { passive: { sj_gate: 1 } })
+  enemy.x = run.state.player.x + 90
+  const charges = []
+  run._effect = function (kind, ...rest) {
+    if (kind === 'sword_burst_charge') charges.push(this.state.time)
+    return TowerRun.prototype._effect.call(this, kind, ...rest)
+  }
+  const action = cast(run, 'sj_cross')
+  until(run, action)
+  near(charges[0] - action.startedAt, 11 / 60, 1e-9, 'the first qi triggers the burst')
+  const casts = (run.state.swordBurstCasts || []).filter(c => c.id.startsWith('sj_cross:'))
+  assert.equal(casts.length, 1)
+  assert.equal(charges.length, 1)
 })

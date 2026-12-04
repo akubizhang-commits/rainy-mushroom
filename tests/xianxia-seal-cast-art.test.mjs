@@ -167,9 +167,11 @@ test('flight sword qi advances riding slash frames, follows riding direction and
  art.atlas.clips.flightSlash={...art.atlas.clips.slash,frames:[2,3,4]}
  for(const skill of ['sj_arc','sj_moon','sj_moon_triple','sj_cross','sj_line','evo_tiandi','basic_attack']){
   // 2026-12-03: 逐月斩 now shares 流云斩's three saved cuts (1.3 s timing).
-  const triple=['sj_arc','sj_moon_triple'].includes(skill),timing=triple?castActionTiming(skill,3):null;
+  // 2026-12-05: 双月斩 uses the first two cuts.
+  const triple=['sj_arc','sj_moon_triple','sj_cross'].includes(skill),hits=skill==='sj_cross'?2:triple?3:1
+  const timing=triple?castActionTiming(skill,hits):null;
   const releaseAt=10+(timing?.releases[0]??.3),endsAt=10+(timing?.duration??.5);
-  s.player.faceX=-1;s.actions={current:{skill,startedAt:10,releaseAt,endsAt,dirX:1,hits:triple?3:1,speed:0}}
+  s.player.faceX=-1;s.actions={current:{skill,startedAt:10,releaseAt,endsAt,dirX:1,hits,speed:0}}
   s.time=10.1;art.draw(parent,s,0,0,true)
   assert.equal(art.body.spriteFrame,art.frames[2],skill+' flight windup')
   s.time=releaseAt;art.draw(parent,s,0,0,true)
@@ -193,9 +195,9 @@ function answer(requests,path,json,error=null){
     req.done(null,a)
   }
 }
-function play(art,parent,s,skill,{dirX=1,flying=false}={}){
-  const timing=castActionTiming(skill,3,0),ticks=Math.round(timing.duration*60),seen=[]
-  s.actions={current:{skill,hits:3,speed:0,startedAt:10,releaseAt:10+timing.releases[0],endsAt:10+timing.duration,dirX,dirY:0}}
+function play(art,parent,s,skill,{dirX=1,flying=false,hits=3}={}){
+  const timing=castActionTiming(skill,hits,0),ticks=Math.round(timing.duration*60),seen=[]
+  s.actions={current:{skill,hits,speed:0,startedAt:10,releaseAt:10+timing.releases[0],endsAt:10+timing.duration,dirX,dirY:0}}
   for(let k=0;k<ticks;k++){
     s.time=10+k/60;art.draw(parent,s,0,0,flying)
     seen.push({tick:k,triple:art.tripleFrames.indexOf(art.body.spriteFrame),base:art.frames.indexOf(art.body.spriteFrame),scaleX:art.root.scale.x,angle:art.root.angle})
@@ -225,6 +227,24 @@ test('逐月斩 and 流云斩 play the authored three cuts with hit frames on th
   assert.ok(left.seen.every(x=>x.scaleX<0),'left facing mirrors the right-facing source')
   s.time=10+left.timing.duration+.01;art.draw(parent,s,0,0,false)
   assert.equal(art.tripleFrames.indexOf(art.body.spriteFrame),-1,'returns to the ground clips after the action')
+})
+// 2026-12-05 用户确认：双月斩原地连挥两剑，用三连斩第一刀（斜斩）和第二刀（横斩）。
+test('双月斩 plays cuts 1 and 2 with hit frames on its two release ticks, both facings',()=>{
+  const {art,parent,s,requests}=fixture(),atlas=tripleAtlas()
+  answer(requests,'tower-character/triple-slash',atlas)
+  const cuts=atlas.clips.tripleSlash.cuts
+  for(const dirX of [1,-1]){
+    const {seen,releaseTicks,timing}=play(art,parent,s,'sj_cross',{dirX,hits:2})
+    assert.deepEqual(releaseTicks,[11,21]);assert.equal(Math.round(timing.duration*60),26)
+    assert.ok(seen.every(x=>x.triple>=0&&x.triple<=cuts[1].end),'only cuts 1 and 2 of the triple atlas')
+    releaseTicks.forEach((tick,i)=>assert.equal(seen[tick].triple,cuts[i].hit,`cut ${i+1} hit frame at its release`))
+    assert.ok(seen.every(x=>dirX<0?x.scaleX<0:x.scaleX>0))
+  }
+  const riding=fixture()
+  answer(riding.requests,'tower-character/triple-slash',atlas)
+  riding.art.atlas.clips.flightSlash={...riding.art.atlas.clips.slash,frames:[2,3,4]}
+  const flown=play(riding.art,riding.parent,riding.s,'sj_cross',{flying:true,hits:2})
+  for(const tick of flown.releaseTicks)assert.equal(flown.seen[tick].base,3,'riding slash hit frame per cut')
 })
 test('riding 逐月斩 and a missing triple atlas keep the slash clips split into three strokes',()=>{
   const flight=fixture()

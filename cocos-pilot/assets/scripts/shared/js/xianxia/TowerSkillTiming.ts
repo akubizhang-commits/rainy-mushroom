@@ -49,8 +49,9 @@ export function skillCastTime(seconds, loadout, scalable = false) {
 export const CAST_ACTIONS = Object.freeze({
   // 2026-12-04 用户确认：逐月斩恢复快速三连斩，整招0.58秒，0.18/0.34/0.50秒出刀。
   // 流云斩先试1.3秒，开局精英打不过；用户改为约0.6–0.8秒，取0.65秒、0.18/0.40/0.60秒出刀。两者伤害与冷却不变。
+  // 2026-12-05 用户确认：双月斩原地连挥两剑（三连斩第一、二刀），整招约0.42秒，0.18/0.34秒出刀，两道剑气各结算一半伤害。
   sj_yujian: [.20, .08], sj_arc: [.18, .05, [0, .22, .42]], sj_moon: [.18, .06],
-  sj_moon_triple: [.18, .08], sj_cross: [.30, .08],
+  sj_moon_triple: [.18, .08], sj_cross: [.18, .08, [0, .16]],
   sj_wanjian: [.18, .06], sj_qinglian: [.8, .4], sj_line: [.35, .08], sj_shadow: [.15, .05], sj_jinghong: [.30, .08],
   sj_sancai: [.25, .05], sj_formation: [.35, .08], evo_wanjian: [.35, .10],
   evo_wuwo: [.20, .05], evo_tiandi: [.45, .10], evo_sixiang: [.45, .10],
@@ -63,7 +64,7 @@ export function castActionTiming(id, hits = 1, speed = 0) {
     || !Number.isFinite(speed) || speed < 0) throw new RangeError('Invalid cast timing')
   const [windup, recovery, offsets] = CAST_ACTIONS[id]
   const offset = i => offsets?.[i] ?? i * .16
-  const count = ['sj_arc', 'sj_moon', 'sj_moon_triple', 'sj_line'].includes(id) ? hits : 1
+  const count = ['sj_arc', 'sj_moon', 'sj_moon_triple', 'sj_line', 'sj_cross'].includes(id) ? hits : 1
   const ticks = seconds => Math.max(1, Math.ceil(seconds / (1 + speed) * 60 - 1e-9))
   const releases = []
   for (let i = 0; i < count; i++)
