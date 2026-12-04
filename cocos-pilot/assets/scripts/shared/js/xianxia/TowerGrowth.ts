@@ -316,7 +316,7 @@ const evolutionEffects = {
   evo_tiandi: {
     // 2026-11-09 用户确认（方案A）：冷却10→12秒，保留单击=冷却比例公式，单击伤害随之×1.2，每秒伤害不变。
     cooldown: 12, windup: .45, release_cooldown: 11.55,
-    rule: '进阶替换剑破虚空；继承实际基础等级，12秒为起手到下次起手，单击=基础damage×(12/基础cooldown)×budgetMultiplier；不再叠基础斩。',
+    rule: '与剑破虚空各自独立施放、各自冷却（2026-12 用户确认移除替换）；继承实际基础等级，12秒为起手到下次起手，单击=基础damage×(12/基础cooldown)×budgetMultiplier。',
   },
   evo_sixiang: {
     slow_fraction: FORMATION_SLOWS.evo_sixiang,

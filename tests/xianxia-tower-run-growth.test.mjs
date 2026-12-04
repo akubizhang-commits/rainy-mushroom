@@ -282,8 +282,9 @@ function emittedBudget(parent, parentLevel, evolution, evolutionRank = 1) {
   run._startBasic = () => {}
   const original = run._damageEnemy.bind(run)
   run._damageEnemy = hit => { if (hit.target === enemy.id) output.push(hit); original(hit) }
-  run.state.cooldowns[parent] = 0
-  if (evolution === 'evo_wanjian') run.state.cooldowns.evo_wanjian = 0
+  // 一剑开天独立施放：测它时只让进化招就绪。
+  run.state.cooldowns[parent] = evolution === 'evo_tiandi' ? 99999 : 0
+  if (evolution === 'evo_wanjian' || evolution === 'evo_tiandi') run.state.cooldowns[evolution] = 0
   for (let frame = 0; frame < 600; frame++) {
     run.advance(STEP)
     if (frame === 0) {
@@ -325,7 +326,7 @@ test('each evolution inherits its actual parent rank and current per-window budg
   }
 })
 
-test('all active skills share the action slot and evolutions replace parent releases', () => {
+test('all active skills share the action slot; evolutions replace parent releases except 一剑开天', () => {
   const run = make({ xp: 10920, loadout: growth(maxSkills('active'), maxSkills('passive'), maxEvolutions, 3) })
   const enemy = target(run, 100), events = []
   for (const id of Object.keys(run.state.cooldowns)) run.state.cooldowns[id] = 0
@@ -337,18 +338,40 @@ test('all active skills share the action slot and evolutions replace parent rele
     assert.ok(run.state.casts.length<=1, 'only one character cast may be pending')
   }
   const ids=new Set(events.map(e=>e.skill))
-  for(const id of ['sj_arc','sj_cross','sj_shadow','evo_sixiang','evo_tiandi','evo_wuwo','evo_wanjian'])
+  for(const id of ['sj_arc','sj_cross','sj_shadow','sj_line','evo_sixiang','evo_tiandi','evo_wuwo','evo_wanjian'])
     assert.ok(ids.has(id), `scheduled ${id}`)
-  for(const id of ['sj_line','sj_formation','sj_wanjian'])assert.ok(!ids.has(id), `replaced ${id}`)
+  for(const id of ['sj_formation','sj_wanjian'])assert.ok(!ids.has(id), `replaced ${id}`)
   const starts=events.filter(e=>e.pulseIndex===1).filter((e,i,all)=>!i||e.startedAt!==all[i-1].startedAt)
   for(let i=1;i<starts.length;i++)assert.ok(starts[i].startedAt>=starts[i-1].endsAt-1e-8)
-  const heavy=starts.filter(e=>['sj_cross','sj_sancai','evo_tiandi','evo_sixiang','evo_wanjian'].includes(e.skill))
+  const heavy=starts.filter(e=>['sj_line','sj_cross','sj_sancai','evo_tiandi','evo_sixiang','evo_wanjian'].includes(e.skill))
   assert.ok(heavy.length>=5)
   const gap=2/(1+equipmentCastSpeed(run.state.loadout,run.state.player.xp))
   assert.ok(gap>1&&gap<2,'fixture has cast speed, which shortens the heavy gap')
   for(let i=1;i<heavy.length;i++)assert.ok(heavy[i].startedAt-heavy[i-1].startedAt>=gap-1e-8,`heavy gap ${heavy[i].skill}`)
 })
 
+// 2026-12 用户试玩：只装剑破虚空与一剑开天时剑破虚空不施放。用户确认移除替换规则，两者各自施放、各自冷却。
+test('剑破虚空 and 一剑开天 both cast with independent cooldowns when equipped together', () => {
+  for (const rank of [1, 2]) {
+    const run = make({ xp: TOWER_XP_CAP, loadout: { ...growth({}, {}, { evo_tiandi: rank }), active: { sj_line: 10 } } })
+    const enemy = target(run, 120), events = [], sources = new Set()
+    run.state.cooldowns.sj_line = run.state.cooldowns.evo_tiandi = 0
+    const original = run._damageEnemy.bind(run)
+    run._damageEnemy = hit => { if (hit.target === enemy.id && hit.damage > 0) sources.add(hit.source); return original(hit) }
+    for (let i = 0; i < 60 * 30; i++) {
+      enemy.hp = 1e9; enemy.x = run.state.player.x + 120; enemy.y = run.state.player.y
+      run.advance(STEP, e => events.push(e))
+    }
+    const casts = id => events.filter(e => e.skill === id && e.pulseIndex === 1)
+      .filter((e, i, all) => !i || e.startedAt !== all[i - 1].startedAt)
+    assert.ok(casts('sj_line').length >= 1, `rank ${rank}: 剑破虚空 casts`)
+    assert.ok(casts('evo_tiandi').length >= 2, `rank ${rank}: 一剑开天 casts`)
+    assert.ok(sources.has('sj_line') && sources.has('evo_tiandi'), `rank ${rank}: both deal damage`)
+    assert.ok(Number.isFinite(run.state.cooldowns.sj_line) && Number.isFinite(run.state.cooldowns.evo_tiandi))
+    const starts = casts('evo_tiandi').map(e => e.startedAt)
+    for (let i = 1; i < starts.length; i++) assert.ok(starts[i] - starts[i - 1] >= 12 - 1e-6, '一剑开天 keeps its own 12s cooldown')
+  }
+})
 test('active releases preserve per-sword, per-window and whole-field damage units', () => {
   for (const rank of [1, 10]) for (const id of ['sj_yujian','sj_arc','sj_wanjian','sj_line','sj_shadow','sj_formation']) {
     const {run, output} = emittedBudget(id, rank)

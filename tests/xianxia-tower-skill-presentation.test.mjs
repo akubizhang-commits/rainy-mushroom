@@ -90,7 +90,9 @@ test('evolution replacement and conditional budgets retain distinct units',()=>{
  const res=id=>resonanceDamageFactor(combatLoadout(s),id)
  close(value(y,'rainTickDamage')*19,115*1.25*(1.8*1.13**3)*.9*convergenceRainMultiplier(1)*res('sj_yujian')) // 御剑6级×0.9（2026-11-09）
  close(value(f,'tickDamage')*16,105*1.25*COMBAT_SKILLS.find(d=>d.id==='sj_formation').damage[5]*6*2*(15/12)*res('sj_formation'))
- assert.match(skillPresentation(s,'sj_line').description,/进阶/)
+ // 2026-12 用户确认：一剑开天不再替换剑破虚空。
+ assert.match(skillPresentation(s,'sj_line').description,/各自施放/)
+ assert.doesNotMatch(skillPresentation(s,'evo_tiandi').description,/替代|替换/)
  assert.equal(skillPresentation(s,'evo_wuwo').cooldown,null)
  assert.ok(skillPresentation(s,'sj_gate').stats.find(x=>x.key==='procCap').condition)
  assert.equal(skillPresentation(s,'sj_gate').cooldown,null)
@@ -178,6 +180,7 @@ test('all learnable evolution numbers match sampled casts and independent main-h
   const run=new TowerRun({attemptId:1,floor:1,seed:12,hp:100,xp:s.xp,loadout})
   const enemy={id:'panel',hp:1e7,x:120,y:0,radius:5,woundBudget:0,orbitNextAt:0}
   run.state.player.x=0;run.state.player.y=0;run.state.enemies=[enemy];run._random=()=>.5
+  if(evo==='evo_tiandi')run.state.cooldowns.sj_line=1e9 // 独立施放，只取一剑开天
   const outgoing=[];run._skills(outgoing)
   assert.ok(run.state.casts.length,evo)
   run.state.time=run.state.casts[0].releaseAt;run.state.ticks=Math.round(run.state.time*60)
@@ -355,9 +358,10 @@ test('real cooldown ring applies its damage and awareness too, preserves hit uni
  run.state.enemies=[{id:77,hp:100000,x:80,y:0,radius:5,woundBudget:0,orbitNextAt:0}]
  run._skills([])
  // Skills now share the body channel. Measure cooldown from the actual start.
- for(let i=0;i<180&&!run.state.casts.some(c=>c.skill==='sj_line');i++){run.state.ticks++;run.state.time=run.state.ticks/60;run._skills([])}
- const line=run.state.casts.find(c=>c.skill==='sj_line');assert.ok(line)
- close(run.state.cooldowns.sj_line-line.startedAt,12*.85)
+ // 一剑开天独立施放，冷却记在 evo_tiandi 上。
+ for(let i=0;i<600&&!run.state.casts.some(c=>c.formId==='evo_tiandi');i++){run.state.ticks++;run.state.time=run.state.ticks/60;run._skills([])}
+ const line=run.state.casts.find(c=>c.formId==='evo_tiandi');assert.ok(line)
+ close(run.state.cooldowns.evo_tiandi-line.startedAt,12*.85)
  close(line.releaseAt-line.startedAt,castActionTiming('evo_tiandi',1,equipmentCastSpeed(combatLoadout(s),s.xp)).windup)
  let rainStart=null
  for(let i=0;i<180&&!run.state.zones.some(z=>z.kind==='sword_rain');i++){

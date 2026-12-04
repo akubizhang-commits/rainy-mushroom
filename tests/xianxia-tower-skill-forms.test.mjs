@@ -333,7 +333,7 @@ test('tiandi keeps one damage receipt while both ranks have genuinely wider and 
   let first
   for (const rank of [1, 2]) {
     const { run, enemy } = make('sj_line', 10, 'evo_tiandi', rank)
-    start(run, 'sj_line')
+    start(run, 'evo_tiandi')
     const hits = sample(run, .55)
     assert.equal(hits.length, 1)
     const e = run.state.effects.find(e => e.kind === 'tiandi')
@@ -377,7 +377,7 @@ function liveCast(id, level, evolution, rank, elapsed) {
   for (const enemy of run.state.enemies) {
     enemy.x = run.state.player.x + 100; enemy.y = run.state.player.y; enemy.ai.graceUntil = 99999
   }
-  start(run, id)
+  start(run, evolution === 'evo_tiandi' ? evolution : id)
   if (evolution === 'evo_wanjian') {
     // Finish any explicitly started ordinary volley before requesting special.
     run.advance(.4)
@@ -514,7 +514,7 @@ test('tiandi locks facing and position for the whole cast after pause and restor
 
 test('tiandi updates the actor to its final locked direction without restarting the action timeline', () => {
   const { run, enemy } = make('sj_line', 10, 'evo_tiandi', 2), notices = []
-  run.state.cooldowns.sj_line = 0
+  run.state.cooldowns.evo_tiandi = 0
   run.advance(.2, e => notices.push(e))
   enemy.x = run.state.player.x - 100
   run.advance(.3, e => notices.push(e))

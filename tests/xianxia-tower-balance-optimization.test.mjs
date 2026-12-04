@@ -20,6 +20,8 @@ function fixture(id,rank,distance=80) {
  s.skills=evo?{[evo.parent]:10}:{[id]:rank};s.evolutionRanks=evo?{[id]:rank}:{};s.evolutions=evo?[id]:[]
  const run=new TowerRun({attemptId:1,floor:1,seed:1,xp:s.xp,hp:100,loadout:combatLoadout(s),training:true})
  Object.assign(run.state.player,{x:0,y:0})
+ // 一剑开天与剑破虚空各自施放；测一剑开天时让剑破虚空停在冷却中。
+ if(id==='evo_tiandi')run.state.cooldowns.sj_line=1e9
  const enemy={id:'probe',hp:1e9,x:distance,y:0,radius:22,woundBudget:0,woundUntil:0,orbitNextAt:0}
  run.state.enemies=[enemy]
  // Mean-roll laboratory; no native crit in this fixture.

@@ -20,7 +20,7 @@ function fixture(active, evolution = null, still = true, { arenaVersion = 0, pas
     loadout: { growthVersion: 1, skillsInitialized: true, active, passive, evolutions: evolution ? [evolution] : [],
       evolutionLevels: evolution ? { [evolution]: 2 } : {}, tutorialWaves: 0, weapon, weaponId: weapon.id,
       weaponQuality: weapon.quality, weaponRefine: 0, weaponFocusCount: 0 } })
-  for (const id of Object.keys(active)) run.state.cooldowns[id] = 100
+  for (const id of [...Object.keys(active), ...(evolution ? [evolution] : [])]) run.state.cooldowns[id] = 100
   for (let i = 0; i < 600 && !run.state.enemies.length; i++) run.advance(STEP)
   for (const e of run.state.enemies) {
     if (still) Object.assign(e, { hp: 1e6, maxHp: 1e6, moveSpeed: 0 })
@@ -31,7 +31,8 @@ function fixture(active, evolution = null, still = true, { arenaVersion = 0, pas
   return { run, enemy }
 }
 function cast(run, id, evolution = null) {
-  run.state.cooldowns[id] = 0
+  // 一剑开天是独立施放，只让进化招就绪；其余进化仍沿基础招施放。
+  if (evolution !== 'evo_tiandi') run.state.cooldowns[id] = 0
   if (evolution) run.state.cooldowns[evolution] = 0
   run.advance(STEP)
   run.state.cooldowns[id] = 100

@@ -147,7 +147,9 @@ test('speed sweep preserves positive ordered phases and monotonically shortens a
 
 test('cancelling an action removes pending strikes and windup art but retains an active orbit', () => {
   const { run } = fixture({ sj_line: 10 }, 'evo_tiandi')
-  run.state.cooldowns.sj_line = 0
+  // 一剑开天与剑破虚空各自施放；只让一剑开天就绪以取得蓄势画面。
+  run.state.cooldowns.sj_line = 99999
+  run.state.cooldowns.evo_tiandi = 0
   run.advance(1 / 60)
   assert.equal(run.state.casts.length, 1)
   const windup = run.state.casts[0].windupEffectId

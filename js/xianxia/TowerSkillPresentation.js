@@ -239,10 +239,14 @@ function presentRank(state, id) {
     for (const [key, formKey, label, unit] of geometryFields) {
       if (form[formKey] > 0) add(key, label, form[formKey], unit)
     }
-    if (evo) description += `进阶后替代${base.name}施放，继承其修炼等级；基础等级与进阶等级共同决定伤害。`
+    // 2026-12 用户确认：一剑开天与剑破虚空各自独立施放，不再替换。
+    if (evo) description += id === 'evo_tiandi'
+      ? `与${base.name}各自独立施放、各自冷却，继承其修炼等级；基础等级与进阶等级共同决定伤害。`
+      : `进阶后替代${base.name}施放，继承其修炼等级；基础等级与进阶等级共同决定伤害。`
     else {
       const replacing = GROWTH_EVOLUTIONS.find(e => e.parent === id && effective.evolutionRanks[e.id])
-      if (replacing) description += `已进阶为${replacing.name}；继续修炼本功法可提升进阶伤害，退点会同步降低伤害。当前攻击伤害请查看该进阶功法。`
+      if (replacing?.id === 'evo_tiandi') description += `已领悟${replacing.name}，两者各自施放；继续修炼本功法可同时提升${replacing.name}伤害，退点会同步降低。`
+      else if (replacing) description += `已进阶为${replacing.name}；继续修炼本功法可提升进阶伤害，退点会同步降低伤害。当前攻击伤害请查看该进阶功法。`
     }
     description += '伤害已计入当前装备与被动，未计暴击与附加伤害。'
   } else {
