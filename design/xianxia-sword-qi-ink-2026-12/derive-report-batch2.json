@@ -1,0 +1,71 @@
+{
+  "line-sunlight-sword-ink-v1": {
+    "source": "line-sunlight-sword-blue-v3",
+    "grade": [
+      208,
+      0.4,
+      1.0
+    ],
+    "satBefore": 0.69,
+    "satAfter": 0.276
+  },
+  "line-rift-ink-v1": {
+    "source": "line-rift-reference-v1",
+    "core": {
+      "rgb": [
+        22,
+        33,
+        41
+      ],
+      "darkThreshold": [
+        30,
+        90
+      ]
+    },
+    "edge": {
+      "grade": [
+        208,
+        0.3,
+        1.0
+      ],
+      "alpha": 0.75,
+      "featherBlur": 3
+    },
+    "satBefore": 0.801,
+    "satAfter": 0.294
+  },
+  "sword-tiandi-ink-v1": {
+    "source": "sword-tiandi-v1",
+    "grade": [
+      208,
+      0.35,
+      1.0
+    ],
+    "satBefore": 0.412,
+    "satAfter": 0.144
+  },
+  "tiandi-ink-aura-v1": {
+    "source": "convergence-ice-aura-v1",
+    "grade": [
+      208,
+      0.3,
+      0.97
+    ],
+    "inkShadow": {
+      "dilate": 4,
+      "blur": 6,
+      "offset": [
+        0,
+        10
+      ],
+      "rgb": [
+        22,
+        33,
+        41
+      ],
+      "alpha": 0.3
+    },
+    "satBefore": 0.806,
+    "satAfter": 0.298
+  }
+}

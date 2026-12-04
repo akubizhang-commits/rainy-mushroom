@@ -69,3 +69,34 @@
 - `npm test` 2432/2432 通过（基线 2430，新增玄月斩残影色、剑气流命中色区间 2 条）。
 - `npm run cocos:sync` 后无差异；`npm run cocos:build`（web-mobile）成功。
 - 实机截图（真实 web 构建，训练场，1280×720 与 844×390）：`docs/xianxia/reports/sword-qi-ink-vfx/`，见该目录 README。流云斩、双月斩、剑破虚空、一剑开天的修改后帧与修改前逐像素相同（排除顶部计时 HUD 与前两帧载入画面）。
+
+## 第二批：剑破虚空、一剑开天（2026-12）
+用户原话：“接着优化剑气流的其他技能”。方向沿用 `.agents/tasks/sword-qi-ink-vfx/survey.md` 第 4 节：剑破虚空剑体光晕改钢蓝，裂隙黑芯保留为墨痕、电蓝边改灰白/钢蓝并羽化；一剑开天巨剑本体不改，剑光序列与余光改纸白加钢蓝，余光底部加淡墨，程序扫光改钢蓝；两者命中色进参考区间。只改表现，伤害、判定、时序、冷却不变。0 CU，没有新静态图需求（裂隙本地调色后已不像闪电，未启用“水墨裂痕”出图备选）。
+### 共用检查
+| 原图 | 使用者 | 处理 |
+|---|---|---|
+| `tiandi-solid-sword-v2.png` | 一剑开天巨剑、万剑归宗 `ConvergenceArt.ts` | 不改图（已是灰白）；一剑开天只把精灵着色 `225,249,255` 改为纸白 |
+| `convergence-ice-aura-v1.png` | 仅一剑开天（万剑归宗用 `convergence-ice-aura-sharp-v2`） | 仍按规则另存新版本 `tiandi-ink-aura-v1.png`，原图不动 |
+| `sword-tiandi-v1.png`、`line-sunlight-sword-blue-v3.png`、`line-rift-reference-v1.png` | 仅本技能 | 另存新版本 |
+### 新运行图
+全部由 `derive_batch2.py` 生成（`python3 -B design/xianxia-sword-qi-ink-2026-12/derive_batch2.py`，复用 `derive.py` 的 `grade()`，结果确定；数值见 `derive-report-batch2.json`，预览 `preview-batch2.png` 左旧右新）。尺寸与原图相同，代码里的尺寸校验、切格与锚点不变。
+| 新图 | 来源 | 处理 | 平均饱和度（alpha>8） |
+|---|---|---|---|
+| `line-sunlight-sword-ink-v1.png` 1376×320 | `line-sunlight-sword-blue-v3.png` | grade(208, ×0.40) | 0.690 → 0.276 |
+| `line-rift-ink-v1.png` 816×344 | `line-rift-reference-v1.png` | 暗部（明度 30–90 渐变）改墨影 `22,33,41`、柔化 1.2px；其余 grade(208, ×0.30)、外晕 alpha×0.75、预乘高斯模糊 3px 羽化，垫在墨芯下 | 0.801 → 0.294 |
+| `sword-tiandi-ink-v1.png` 4096×768（4×4） | `sword-tiandi-v1.png` | grade(208, ×0.35) | 0.412 → 0.144 |
+| `tiandi-ink-aura-v1.png` 1024×384 | `convergence-ice-aura-v1.png` | grade(208, ×0.30, 明度×0.97)；底部淡墨：alpha 膨胀 4px、模糊 6px、下移 10px，墨影色，alpha×0.30 | 0.806 → 0.298 |
+`.meta` 同第一批做法（复制源 `.meta`，uuid5 由文件名派生）。原图和历次版本全部保留。生成 0、上传 0、费用 0 CU。
+### 代码改色
+| 位置 | 旧 | 新 |
+|---|---|---|
+| `SwordLineArt.ts` 素材路径 | `line-sunlight-sword-blue-v3`、`line-rift-reference-v1` | `line-sunlight-sword-ink-v1`、`line-rift-ink-v1` |
+| `SwordLineArt.ts` 命中碎芒 | `236,255,255` / `150,230,255` | 纸白 / 钢蓝晕 |
+| `SwordTiandiArt.ts` 素材路径 | `sword-tiandi-v1`、`convergence-ice-aura-v1` | `sword-tiandi-ink-v1`、`tiandi-ink-aura-v1` |
+| `SwordTiandiArt.ts` 巨剑着色 | `225,249,255` | 纸白 |
+| `SwordTiandiArt.ts` 下劈扫光 | `64,174,255` | 钢蓝晕 `145,192,232` |
+| `SwordTiandiArt.ts` 落地冲击 | `235,255,255` / `132,219,248` | 纸白 / 钢蓝晕 |
+| `TowerSkillEffects.ts` `tiandi_windup` 蓄力线 / 剑印 | `188,230,245` / `211,236,241` | 钢蓝晕 / 纸白 |
+| `HIT_TINT` | `sj_line [140,202,246]`、`evo_tiandi [170,220,252]` | `[178,210,236]`、`[188,218,240]` |
+### 验证
+见 `docs/xianxia/reports/sword-qi-ink-vfx-batch2/README.md`。

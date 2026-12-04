@@ -45,7 +45,7 @@ const effect={id:'line-1',kind:'line',source:'sj_line',shape:'line',x:10,y:20,to
 
 test('loads the existing sword and reference-derived rift; retired ground qi is never requested',()=>{
  const f=fixture();f.art.preload();f.load()
- assert.deepEqual(f.requested,['tower-skill-fx/line-sunlight-sword-blue-v3','tower-skill-fx/line-rift-reference-v1'])
+ assert.deepEqual(f.requested,['tower-skill-fx/line-sunlight-sword-ink-v1','tower-skill-fx/line-rift-ink-v1'])
  f.art.syncTower(f.parent,[effect],.1,camera)
  const a=f.art.actors.get(effect.id)
  assert.equal(a.sprite,undefined);assert.ok(a.sword.node.active)

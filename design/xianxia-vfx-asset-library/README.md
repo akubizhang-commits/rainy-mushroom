@@ -1184,3 +1184,5 @@ Web构建及15项相关回归测试通过；844×390、1280×720、960×360真�
 
 ## 剑气流水墨统一（2026-12）
 以用户认可的流云斩、双月斩（纸白、钢蓝、淡墨）为参考，统一玄月斩、逐月斩、剑罡爆裂、分光连斩及其命中色。新运行图均为本地派生：`sword-qi-moon-sweep-v4.png`（v3 降饱和加淡墨影）、`sword-qi-crescent-ink-{diagonal,sweep,down}-v1.png`（双月斩`cross-layered-rear-v12`白刃墨影按旧冰纹月牙仿射拟合，画布与刀锋前沿不变，IoU 0.59–0.62）、`sword-shadow-ink-v1.png`（分光连斩图集调色）；剑罡爆裂与其余程序线条仅代码改色。生成0、上传0、费用0 CU，原图与历史版本全部保留。`npm test` 2432/2432通过，Web构建及1280×720、844×390双视口前后对比截图完成，参考技能画面不变。[派生与改色记录](../xianxia-sword-qi-ink-2026-12/README.md)。
+## 剑气流水墨统一第二批：剑破虚空、一剑开天（2026-12）
+沿用第一批色板（纸白、钢蓝、淡墨），本地派生 `line-sunlight-sword-ink-v1.png`（剑体光晕降为钢蓝）、`line-rift-ink-v1.png`（裂隙黑芯改墨色，电蓝边改灰白钢蓝并羽化）、`sword-tiandi-ink-v1.png`（一剑开天剑光序列调色，4×4 布局不变）、`tiandi-ink-aura-v1.png`（由 `convergence-ice-aura-v1` 调色并在底部垫淡墨；原图只有一剑开天在用，万剑归宗用的 `convergence-ice-aura-sharp-v2` 和共用巨剑 `tiandi-solid-sword-v2` 未改）。程序描边、扫光与命中色仅代码改色。生成0、上传0、费用0 CU，原图与历史版本全部保留。[派生与改色记录](../xianxia-sword-qi-ink-2026-12/README.md#第二批剑破虚空一剑开天2026-12)，[实机前后对比](../../docs/xianxia/reports/sword-qi-ink-vfx-batch2/README.md)。

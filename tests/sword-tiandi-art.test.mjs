@@ -48,7 +48,7 @@ const effect={id:'tiandi-1',kind:'tiandi',source:'evo_tiandi',shape:'line',x:10,
 
 test('ice cleave follows the swing, freezes on pause, fades and releases its own resources',()=>{
  const f=fixture(),a=f.art;a.preload();f.load();f.load(null,{...f.image,width:1280,height:224})
- assert.ok(f.requested.includes('tower-skill-fx/convergence-ice-aura-v1'))
+ assert.ok(f.requested.includes('tower-skill-fx/tiandi-ink-aura-v1'))
  const image={...f.image,width:1024,height:384,refs:0};f.load(null,image)
  const wind={...effect,id:'wind',kind:'tiandi_windup',startedAt:0,expiresAt:.45,locked:true}
  a.syncTower(f.parent,[wind],.40,camera,72)
@@ -91,7 +91,7 @@ test('downward trail stays in the swept angles after landing instead of collapsi
 
 test('heavy strike keeps the first two frames fast and finishes its tail after damage has expired',()=>{
  const f=fixture(),{art,parent}=f;art.preload();f.load()
- assert.ok(f.requested.includes('tower-skill-fx/sword-tiandi-v1'))
+ assert.ok(f.requested.includes('tower-skill-fx/sword-tiandi-ink-v1'))
  for(const [time,frame] of [[0,0],[.03125,1],[.0625,2],[.25,5],[.5,10],[.7,14],[.749,15]]){
   assert.ok(art.syncTower(parent,time<.25?[effect]:[],time,camera).has(effect.id),`visible at ${time}`)
   assert.equal(art.actors.get(effect.id).sprite.spriteFrame,art.frames[frame])

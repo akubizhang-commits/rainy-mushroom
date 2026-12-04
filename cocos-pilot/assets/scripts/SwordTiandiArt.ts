@@ -32,7 +32,7 @@ export class SwordTiandiArt {
  get ready(){return this.frames.length===FRAMES}
  preload(){
   if(this.requested||this.dead)return;this.requested=true;
-  resources.load('tower-skill-fx/sword-tiandi-v1',ImageAsset,(error,image)=>{
+  resources.load('tower-skill-fx/sword-tiandi-ink-v1',ImageAsset,(error,image)=>{
    if(this.dead)return;
    if(error||!image||image.width!==4096||image.height!==768){
     console.warn('Sword tiandi atlas unavailable; retaining vector fallback.');return;
@@ -53,8 +53,9 @@ export class SwordTiandiArt {
    texture.setFilters(Texture2D.Filter.LINEAR,Texture2D.Filter.LINEAR);
    const frame=this.bladeFrame=new SpriteFrame();frame.texture=texture;
   });
-  // The unsharpened reference has a soft crest suitable for a downward cleave.
-  resources.load('tower-skill-fx/convergence-ice-aura-v1',ImageAsset,(error,image)=>{
+  // The unsharpened reference has a soft crest suitable for a downward cleave;
+  // the ink grade keeps its alpha and adds a faint ink base.
+  resources.load('tower-skill-fx/tiandi-ink-aura-v1',ImageAsset,(error,image)=>{
    if(this.dead||error||!image)return;
    image.addRef();this.auraImage=image;
    const texture=this.auraTexture=new Texture2D();texture.image=image;
@@ -156,7 +157,7 @@ export class SwordTiandiArt {
   b.node!.angle=Math.atan2(vy,vx)*180/Math.PI;
   // Uniform scale preserves the narrow grip and long blade throughout the swing.
   b.ui!.setContentSize(1280*span/1256,224*span/1256);
-  b.sprite!.color=new Color(225,249,255,Math.round(255*alpha));
+  b.sprite!.color=new Color(239,245,250,Math.round(255*alpha));
   const vector=(phase:number)=>{
    const p=(1-phase*phase)*Math.PI/2;
    return {x:dx*reach*Math.cos(p),y:(dy*reach-b.lift)*Math.cos(p)+Math.min(280,length*.48)*Math.sin(p)};
@@ -189,7 +190,7 @@ export class SwordTiandiArt {
    for(let k=0;k<bandCount;k++){
     const inner=.20+.80*k/bandCount,outer=.20+.80*(k+1)/bandCount;
     const strength=Math.pow(Math.sin(Math.PI*(k+.5)/bandCount),1.2);
-    sweep.fillColor=new Color(64,174,255,Math.round(58*fade*strength));
+    sweep.fillColor=new Color(145,192,232,Math.round(58*fade*strength));
     sweep.moveTo(a.x*inner,a.y*inner);sweep.lineTo(a.x*outer,a.y*outer);
     sweep.lineTo(c.x*outer,c.y*outer);sweep.lineTo(c.x*inner,c.y*inner);sweep.close();sweep.fill();
    }
@@ -201,9 +202,9 @@ export class SwordTiandiArt {
   const ray=(a:number,c:number,side:number)=>{
    g.moveTo(dx*a-dy*side,dy*a+dx*side);g.lineTo(dx*c-dy*side,dy*c+dx*side);g.stroke();
   };
-  g.strokeColor=new Color(235,255,255,Math.round(235*fade));g.lineWidth=4+5*fade;
+  g.strokeColor=new Color(239,245,250,Math.round(235*fade));g.lineWidth=4+5*fade;
   ray(arm,length,0);
-  g.strokeColor=new Color(132,219,248,Math.round(190*fade));g.lineWidth=2;
+  g.strokeColor=new Color(145,192,232,Math.round(190*fade));g.lineWidth=2;
   for(const side of [-1,1])ray(arm,length,side*b.width*(.25+age*1.1));
   if(b.hit){
    for(let i=1;i<=5;i++){

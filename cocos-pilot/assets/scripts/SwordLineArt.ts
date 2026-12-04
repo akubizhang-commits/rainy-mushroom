@@ -28,7 +28,7 @@ export class SwordLineArt {
  get ready(){return !!this.swordFrame}
  preload(){
   if(this.requested||this.dead)return;this.requested=true;
-  resources.load('tower-skill-fx/line-sunlight-sword-blue-v3',ImageAsset,(error,image)=>{
+  resources.load('tower-skill-fx/line-sunlight-sword-ink-v1',ImageAsset,(error,image)=>{
    if(this.dead)return;
    if(error||!image||image.width!==SWORD_WIDTH||image.height!==SWORD_HEIGHT){
     console.warn('Giant sword unavailable; retaining the spatial rift.');return;
@@ -38,7 +38,7 @@ export class SwordLineArt {
    texture.setFilters(Texture2D.Filter.LINEAR,Texture2D.Filter.LINEAR);
    const frame=this.swordFrame=new SpriteFrame();frame.texture=texture;
   });
-  resources.load('tower-skill-fx/line-rift-reference-v1',ImageAsset,(error,image)=>{
+  resources.load('tower-skill-fx/line-rift-ink-v1',ImageAsset,(error,image)=>{
    if(this.dead)return;
    if(error||!image||image.width!==816||image.height!==344){
     console.warn('Reference rift unavailable; retaining the flying sword.');return;
@@ -150,10 +150,10 @@ export class SwordLineArt {
    const elapsed=age-arrival;
    if(elapsed<0||elapsed>=IMPACT_DURATION)continue;
    const fade=1-elapsed/IMPACT_DURATION,x=hit.along+liftX,y=hit.across+liftY;
-   g.strokeColor=new Color(236,255,255,Math.round(255*fade));
+   g.strokeColor=new Color(239,245,250,Math.round(255*fade));
    g.lineWidth=2+3*fade;
    g.moveTo(x-18*fade,y);g.lineTo(x+27*fade,y);g.stroke();
-   g.strokeColor=new Color(150,230,255,Math.round(225*fade));g.lineWidth=1.6;
+   g.strokeColor=new Color(145,192,232,Math.round(225*fade));g.lineWidth=1.6;
    for(let i=0;i<6;i++){
     const a=i*Math.PI/3+.3,r=5+elapsed*135;
     g.moveTo(x+Math.cos(a)*r,y+Math.sin(a)*r*.7);
@@ -163,7 +163,7 @@ export class SwordLineArt {
  }
  /** Open the full supplied contour behind the sword, preserving its pointed end.
   * A cropped reveal would leave an opaque vertical wall at the moving front.
-  * The black void is opaque; only the surrounding blue glow is transparent. */
+  * The ink void is opaque; only the surrounding steel-blue feather is transparent. */
  private drawRift(rift:Rift,track:Track,length:number,age:number){
   if(!this.riftFrame)return;
   const phase=Math.max(0,Math.min(1,(age-.045-ANTICIPATION)/(FLIGHT_DURATION-ANTICIPATION)));

@@ -430,10 +430,10 @@ export class TowerSkillEffects {
   }
   if(e.kind==='tiandi_windup'){
    const tx=(e.toX??e.x)-this.cx,ty=(e.toY??e.y)-this.cy;
-   this.lineColor(g,188,230,245,60+90*progress,1+progress*2);
+   this.lineColor(g,145,192,232,60+90*progress,1+progress*2);
    g.moveTo(x,y);g.lineTo(tx,ty);g.stroke();
    // Keep the locked starting sword seal visible while the player moves.
-   this.lineColor(g,211,236,241,150,2);
+   this.lineColor(g,239,245,250,150,2);
    g.moveTo(x-6,y-9);g.lineTo(x,y+9);g.lineTo(x+6,y-9);g.stroke();return;
   }
   if(e.kind==='sword_rain'){

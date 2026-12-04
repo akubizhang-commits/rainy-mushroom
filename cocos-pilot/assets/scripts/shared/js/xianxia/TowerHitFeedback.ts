@@ -66,9 +66,9 @@ export const HIT_TIERS = Object.freeze({
 export const HIT_TINT = Object.freeze({
   basic_attack: [214, 232, 244], sj_yujian: [160, 214, 236], sj_arc: [196, 226, 242], sj_moon: [184, 214, 238],
   sj_moon_triple: [176, 206, 234], sj_cross: [168, 200, 230], sj_wanjian: [160, 222, 226], sj_qinglian: [214, 226, 248],
-  sj_line: [140, 202, 246], sj_shadow: [182, 212, 236], sj_jinghong: [176, 234, 240], sj_sancai: [204, 234, 212],
+  sj_line: [178, 210, 236], sj_shadow: [182, 212, 236], sj_jinghong: [176, 234, 240], sj_sancai: [204, 234, 212],
   sj_formation: [236, 236, 232], sj_mark: [140, 226, 200], sj_gate: [190, 220, 240], evo_wanjian: [156, 210, 246],
-  evo_tiandi: [170, 220, 252], evo_wuwo: [160, 220, 230], evo_sixiang: [232, 216, 176],
+  evo_tiandi: [188, 218, 240], evo_wuwo: [160, 220, 230], evo_sixiang: [232, 216, 176],
 })
 export const hitTint = skill => HIT_TINT[skill] ?? [214, 232, 244]
 /** Presentation-only response for one settled positive hit, or null. */
