@@ -33,7 +33,7 @@ function fixture(id,distance=100){
 }
 test('melee makes three increasing real hits and never creates projectiles',()=>{
  const {r,e}=fixture('sj_arc');const seen=new Set(),hits=[]
- for(let i=0;i<85;i++){r.advance(1/60);for(const h of r.state.effects)if(h.kind==='hit'&&h.source==='sj_arc'&&!seen.has(h.id)){seen.add(h.id);hits.push(h.damage)}assert.equal(r.state.projectiles.some(p=>p.source==='sj_arc'),false)}
+ for(let i=0;i<70;i++){r.advance(1/60);for(const h of r.state.effects)if(h.kind==='hit'&&h.source==='sj_arc'&&!seen.has(h.id)){seen.add(h.id);hits.push(h.damage)}assert.equal(r.state.projectiles.some(p=>p.source==='sj_arc'),false)}
  assert.equal(hits.length,3);assert.ok(hits[0]<hits[1]&&hits[1]<hits[2]);assert.ok(e.hp<1e6)
 })
 for(const [id,count] of [['sj_moon_triple',3]])test(`${id} creates ${count} independent ranged waves, stops at medium range, restores`,()=>{

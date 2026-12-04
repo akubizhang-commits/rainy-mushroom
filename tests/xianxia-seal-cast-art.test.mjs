@@ -217,9 +217,9 @@ test('逐月斩 and 流云斩 play the authored three cuts with hit frames on th
       assert.ok(inCut.length>0)
     }
     assert.ok(seen.every(x=>x.scaleX>0&&x.angle===0),'right facing, upright')
-    // 2026-12-04：逐月斩恢复0.58秒快速三连斩，流云斩改为约1.3秒。
+    // 2026-12-04：逐月斩0.58秒、流云斩0.65秒快速三连斩。
     if(skill==='sj_moon_triple')assert.ok(timing.duration<.6,'逐月斩 is the fast combo')
-    if(skill==='sj_arc')assert.ok(timing.duration>1.25,'流云斩 takes the 1.3 s rhythm')
+    if(skill==='sj_arc')assert.ok(timing.duration>.6&&timing.duration<.7,'流云斩 is the 0.65 s combo')
   }
   const left=play(art,parent,s,'sj_moon_triple',{dirX:-1})
   assert.ok(left.seen.every(x=>x.scaleX<0),'left facing mirrors the right-facing source')

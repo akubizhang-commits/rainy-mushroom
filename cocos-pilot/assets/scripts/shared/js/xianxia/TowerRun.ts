@@ -76,8 +76,9 @@ const weaponSkill = source => WEAPON_SOURCES[source] ?? source
 const continuousSource = source => ['sancai', 'sj_sancai', 'formation', 'sj_formation', 'evo_sixiang',
   'qinglian', 'sword_rain', 'rain', 'evo_wanjian'].includes(source)
 const BOUNDS = { xmin: -912, xmax: 978, ymin: -1140, ymax: 1020 }
-// 2026-12-04 用户确认：流云斩每刀前进20（合计60）并推怪；逐月斩改为原地三连斩，不前进不推怪。
-const CUT_STEPS = Object.freeze({ sj_arc: 20 })
+// 2026-12-04 用户确认：流云斩每刀前进一小步并推怪（先定20，整招压到0.65秒后用户同意减到12–15，取14，合计42，体验后可调）；
+// 逐月斩改为原地三连斩，不前进不推怪。
+const CUT_STEPS = Object.freeze({ sj_arc: 14 })
 const CUT_STEP_WINDOW = .2
 // Boss召唤的目标物不能被推，与 TowerMonsterMechanics.js 的 objectives 保持一致。
 const UNPUSHABLE_KINDS = Object.freeze(['core', 'crystal', 'pillar', 'egg', 'lock'])

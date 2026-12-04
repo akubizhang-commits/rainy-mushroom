@@ -31,8 +31,8 @@ COLUMNS = 8
 REMOVE_WIDTH = 16                      # blade ≈6 px wide in the 480 px source, plus its dark edge
 FPS = 24
 # Mirrors CAST_ACTIONS in js/xianxia/TowerSkillTiming.js (60 Hz ticks, speed 0).
-# 2026-12-04: 逐月斩 0.58 s fast combo, 流云斩 the 1.3 s rhythm.
-PREVIEWS = {'preview.gif': ((11, 21, 30), 35), 'preview-liuyun.gif': ((21, 53, 75), 78)}
+# 2026-12-04: 逐月斩 0.58 s, 流云斩 0.65 s fast combos.
+PREVIEWS = {'preview.gif': ((11, 21, 30), 35), 'preview-liuyun.gif': ((11, 24, 36), 39)}
 BLADE_CELL = 72 / (108 / BODY_HEIGHT)  # default 72-unit display blade in cell px
 
 

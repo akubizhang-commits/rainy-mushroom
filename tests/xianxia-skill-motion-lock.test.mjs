@@ -45,14 +45,14 @@ function clone(run, template, id, x, y) {
 const until = (run, action) => { while (run.state.actions.current === action) run.advance(STEP) }
 const near = (a, b, tolerance, label) => assert.ok(Math.abs(a - b) <= tolerance, `${label}: ${a} != ${b}`)
 
-test('(a) 逐月斩 is the fast 0.58 s combo; 流云斩 takes the 1.3 s rhythm; 一剑开天 keeps its timing', () => {
+test('(a) 逐月斩 is the fast 0.58 s combo; 流云斩 is 0.65 s; 一剑开天 keeps its timing', () => {
   const triple = castActionTiming('sj_moon_triple', 3, 0)
   assert.deepEqual(triple.releases, [11 / 60, 21 / 60, 30 / 60])
   assert.equal(triple.windup, 11 / 60)
   assert.equal(triple.duration, 35 / 60)
   const arc = castActionTiming('sj_arc', 3, 0)
-  assert.deepEqual(arc.releases, [21 / 60, 53 / 60, 75 / 60])
-  assert.equal(arc.duration, 78 / 60)
+  assert.deepEqual(arc.releases, [11 / 60, 24 / 60, 36 / 60])
+  assert.equal(arc.duration, 39 / 60)
   const tiandi = castActionTiming('evo_tiandi', 1, 0)
   assert.deepEqual(tiandi.releases, [27 / 60])
   assert.equal(tiandi.duration, 33 / 60)
@@ -93,7 +93,7 @@ for (const id of ['sj_cross', 'sj_line']) {
   })
 }
 
-test('(c) 流云斩 steps 20 per cut inside each cut window; 逐月斩 stays in place and pushes nothing', () => {
+test('(c) 流云斩 steps 14 per cut inside each cut window; 逐月斩 stays in place and pushes nothing', () => {
   const { run, enemy } = fixture({ sj_arc: 10 })
   enemy.x = run.state.player.x + 200
   const action = cast(run, 'sj_arc')
@@ -108,9 +108,9 @@ test('(c) 流云斩 steps 20 per cut inside each cut window; 逐月斩 stays in 
       && elapsed <= r + 1e-9)
     if (!inside) assert.equal(moved, 0, `no step outside the cut windows at ${elapsed}`)
     for (const [k, r] of releases.entries())
-      if (Math.abs(elapsed - r) < 1e-9) near(p.x - x0, 20 * (k + 1), 1e-6, `cut ${k + 1}`)
+      if (Math.abs(elapsed - r) < 1e-9) near(p.x - x0, 14 * (k + 1), 1e-6, `cut ${k + 1}`)
   }
-  near(p.x - x0, 60, .5, 'total step')
+  near(p.x - x0, 42, .5, 'total step')
   assert.equal(p.y, y0)
 
   const moon = fixture({ sj_moon_triple: 10 })
@@ -136,7 +136,7 @@ test('(d) a monster in contact is pushed the same distance and drags the one beh
   const x0 = p.x, e0 = enemy.x, b0 = behind.x
   const action = cast(run, 'sj_arc')
   until(run, action)
-  near(p.x - x0, 60, .5, 'player step')
+  near(p.x - x0, 42, .5, 'player step')
   near(enemy.x - e0, p.x - x0, 1e-6, 'front monster pushed with the player')
   near(behind.x - b0, p.x - x0, 1e-6, 'monster behind pushed along')
   near(Math.hypot(enemy.x - p.x, enemy.y - p.y), contact, 1e-6, 'stays at contact')
@@ -164,7 +164,7 @@ test('(f) boss-summoned objectives cannot be pushed', () => {
     enemy.x = p.x + contact
     enemy.temporary = { kind, ownerId: 'boss' }
     const before = { px: p.x, ex: enemy.x }
-    run._pushStep({ x: 1, y: 0 }, 20)
+    run._pushStep({ x: 1, y: 0 }, 14)
     assert.deepEqual({ px: p.x, ex: enemy.x }, before, kind)
   }
 })
@@ -218,7 +218,7 @@ test('(j) a monster hit does not cancel the action and the step continues', () =
   const { run, enemy } = fixture({ sj_arc: 10 })
   enemy.x = run.state.player.x + 130
   const action = cast(run, 'sj_arc'), p = run.state.player
-  while (run.state.time - action.startedAt < .6) run.advance(STEP) // between cut 1 (.35) and cut 2's window
+  while (run.state.time - action.startedAt < .19) run.advance(STEP) // between cut 1 (11/60) and cut 2's window (.2)
   const hp = p.hp, x = p.x
   run._enemyActions = function (incoming, old) {
     TowerRun.prototype._enemyActions.call(this, incoming, old)
@@ -229,14 +229,14 @@ test('(j) a monster hit does not cancel the action and the step continues', () =
   assert.ok(p.hp < hp, 'the hit landed')
   assert.equal(run.state.actions.current, action)
   until(run, action)
-  near(p.x - x, 40, .5, 'cuts 2 and 3 still step')
+  near(p.x - x, 28, .5, 'cuts 2 and 3 still step')
 })
 test('(k) a rooted 流云斩 only swings; cuts after the root ends step and push again', () => {
   const { run, enemy } = fixture({ sj_arc: 10 })
   const p = run.state.player, contact = p.radius + enemy.radius
   enemy.x = p.x + contact
-  // Root covers the whole first cut window (release at 21/60 s).
-  run.state.monsterControl.rootUntil = run.state.time + .45
+  // Root covers the whole first cut window (release at 11/60 s) and ends before cut 2's window (.2 s).
+  run.state.monsterControl.rootUntil = run.state.time + .21
   const x0 = p.x, y0 = p.y, e0 = enemy.x
   const action = cast(run, 'sj_arc')
   while (run.state.time < run.state.monsterControl.rootUntil) {
@@ -245,7 +245,7 @@ test('(k) a rooted 流云斩 only swings; cuts after the root ends step and push
   }
   assert.equal(run.state.actions.current, action, 'the swing continues while rooted')
   until(run, action)
-  near(p.x - x0, 40, .5, 'cuts 2 and 3 step after the root')
+  near(p.x - x0, 28, .5, 'cuts 2 and 3 step after the root')
   near(enemy.x - e0, p.x - x0, 1e-6, 'and push the monster')
 })
 test('(l) a pillar stops the pushed monster and the player stays at contact', () => {
@@ -266,13 +266,13 @@ test('(l) a pillar stops the pushed monster and the player stays at contact', ()
   assert.equal(p.y, 320)
 })
 
-test('(m) riding (御剑飞行) 流云斩 still steps 20 per cut and pushes', () => {
+test('(m) riding (御剑飞行) 流云斩 still steps 14 per cut and pushes', () => {
   const { run, enemy } = fixture({ sj_arc: 10 }, null, true, { passive: { sj_flight: 1 } })
   const p = run.state.player, contact = p.radius + enemy.radius
   enemy.x = p.x + contact
   const x0 = p.x, e0 = enemy.x
   const action = cast(run, 'sj_arc')
   until(run, action)
-  near(p.x - x0, 60, .5, 'riding player step')
+  near(p.x - x0, 42, .5, 'riding player step')
   near(enemy.x - e0, p.x - x0, 1e-6, 'monster pushed while riding')
 })

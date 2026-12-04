@@ -29,5 +29,5 @@
   - 第83、90帧的剑身用加宽的 `removeSegments` 去掉；
   - 第89、90帧的劈砍残影在核对过的清除框里清掉，框内没有头、手和衣服。
   - 核对图见 `production/track-overlay.jpg`。
-- 预览：`production/preview.gif` 按逐月斩0.58秒播放，`production/preview-liuyun.gif` 按流云斩1.3秒播放。
-- 游戏表现：逐月斩0.58秒原地三刀；流云斩1.3秒三刀，每刀前进20。御剑或图集没加载好时，仍退回原挥剑，按三刀各放一遍。
+- 预览：`production/preview.gif` 按逐月斩0.58秒播放，`production/preview-liuyun.gif` 按流云斩0.65秒播放。
+- 游戏表现：逐月斩0.58秒原地三刀；流云斩0.65秒三刀，每刀前进14。御剑或图集没加载好时，仍退回原挥剑，按三刀各放一遍。

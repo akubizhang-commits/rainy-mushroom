@@ -117,10 +117,8 @@ function report(snapshot, { phase = 'playing', kills = 0, hp = 42 } = {}) {
     && (phase === 'won' || run.state.killLedger.length < kills); frame++) {
     run.resume() // Reward fixture deliberately continues without breakthrough.
     run.state.player.hp = run.state.player.maxHp
-    // 2026-12-04：流云斩一刀可同时砍中叠在一起的多只怪；每帧只让最前面一只残血，按只计数。
-    const next = run.state.enemies.find(enemy => enemy.hp > 0)
     for (const enemy of run.state.enemies) {
-      enemy.hp = phase === 'won' || enemy === next ? 1 : enemy.maxHp
+      enemy.hp = 1
       enemy.x = run.state.player.x + 60
       enemy.y = run.state.player.y
       enemy.ai.graceUntil = run.state.time + 10

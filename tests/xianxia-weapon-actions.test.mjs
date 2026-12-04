@@ -86,7 +86,7 @@ test('ready basic survives frequent skill readiness and skill windups never over
   // 2026-11-09：剑破虚空×1.5后单击可打满本层普通怪血量；加厚目标血量，只检验出手排程。
   enemy.maxHp = 1e6
   // Keep a durable actual authored target; stop before killing it by inspecting starts.
-  for (let i = 0; i < 420; i++) { // 2026-12-04：流云斩整招1.3秒，多留时间
+  for (let i = 0; i < 240; i++) { // 2026-12-04：流云斩整招变长，多留时间
     enemy.hp = enemy.maxHp
     run.state.cooldowns.sj_arc = 0
     run.state.cooldowns.sj_line = 0

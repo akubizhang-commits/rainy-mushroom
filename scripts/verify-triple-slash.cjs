@@ -1,5 +1,5 @@
 'use strict';
-// 2026-12-04 用户确认：逐月斩0.58秒原地三连斩（不动不推）；流云斩约1.3秒三刀，每刀前进20并连推普通怪，
+// 2026-12-04 用户确认：逐月斩0.58秒原地三连斩（不动不推）；流云斩0.65秒三刀，每刀前进14并连推普通怪，
 // Boss与目标物推不动、定身优先、御剑照常前进；一剑开天原地掐剑诀；三者整招锁摇杆。每刀出刀帧都要有对应剑气。
 // Real Cocos web build in the training arena at 1280×720 and 844×390.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
@@ -159,10 +159,10 @@ async function runViewport(browser,port,viewport,report){
   return {player:last.px-x0,playerY:last.py-y0,enemy:last.ex-e0,behind:last.bx-b0,gap:Math.hypot(last.ex-last.px,last.ey-last.py)-contact,
    duration:action.endsAt-action.startedAt,tripleTicks:frames.filter(f=>f>=0).length,ticks:frames.length,resumedAfterEnd:Math.hypot(p.x-last.px,p.y-last.py)};
  });
- near(result.live.push.player,60,.5,'流云斩 steps 60');
+ near(result.live.push.player,42,.5,'流云斩 steps 42');
  near(result.live.push.enemy,result.live.push.player,1e-6,'enemy pushed the same distance');
  near(result.live.push.behind,result.live.push.player,1e-6,'enemy behind pushed along');
- near(result.live.push.duration,78/60,1e-9,'流云斩 lasts 1.3 s');
+ near(result.live.push.duration,39/60,1e-9,'流云斩 lasts 0.65 s');
  assert.equal(result.live.push.playerY,0,'joystick had no effect');
  assert.equal(result.live.push.tripleTicks,result.live.push.ticks,'combo rendered from the triple atlas');
  assert.ok(result.live.push.resumedAfterEnd>0,'joystick works again after the action');
@@ -217,7 +217,7 @@ async function runViewport(browser,port,viewport,report){
   h.run.pause();h.draw();
   return {player:p.x-x0,enemy:e.x-e0};
  });
- near(result.live.riding.player,60,.5,'riding steps 60');near(result.live.riding.enemy,result.live.riding.player,1e-6,'riding pushes');
+ near(result.live.riding.player,42,.5,'riding steps 42');near(result.live.riding.enemy,result.live.riding.player,1e-6,'riding pushes');
  await shoot('live-riding-end');
 
  // Live 5: pause mid-combo freezes the clock and the sprite for 200 ms of wall time.
@@ -226,7 +226,7 @@ async function runViewport(browser,port,viewport,report){
    const h=window.__towerTest.host,T=window.__triple;
    const {s}=T.arena({active:{[skill]:1}});
    const action=T.cast(skill);
-   for(let i=0;i<(skill==='sj_arc'?40:16)&&s.actions.current===action;i++)T.tick();
+   for(let i=0;i<16&&s.actions.current===action;i++)T.tick();
    h.run.pause();h.draw();
    return {time:s.time,frame:T.frame()};
   },skill);
@@ -244,7 +244,7 @@ async function runViewport(browser,port,viewport,report){
   const h=window.__towerTest.host,T=window.__triple;
   const {s,p,e}=T.arena({active:{sj_arc:1},gap:90}),run=h.run;
   const action=T.cast('sj_arc');
-  while(s.time-action.startedAt<.6)T.tick();
+  while(s.time-action.startedAt<.19)T.tick();
   const hp=p.hp,x=p.x,frameBefore=T.frame().triple,proto=Object.getPrototypeOf(run);
   run._enemyActions=function(incoming,old){proto._enemyActions.call(this,incoming,old);incoming.push({id:'triple-review-hit',damage:5,damageType:'physical'})};
   T.tick();delete run._enemyActions;
@@ -256,7 +256,7 @@ async function runViewport(browser,port,viewport,report){
  assert.ok(result.live.hit.hpLost>0,'the hit landed '+JSON.stringify(result.live.hit));
  assert.ok(result.live.hit.kept,'action continues after a hit');
  assert.ok(result.live.hit.frameAfter>result.live.hit.frameBefore&&result.live.hit.advanced>5,'frames keep advancing');
- near(result.live.hit.step,40,.5,'cuts 2 and 3 still step');
+ near(result.live.hit.step,28,.5,'cuts 2 and 3 still step');
  await shoot('live-hit-end');
 
  // Live 7: death mid-combo hides the character.
