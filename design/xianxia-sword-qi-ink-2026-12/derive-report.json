@@ -1,0 +1,95 @@
+{
+  "sword-qi-moon-sweep-v4": {
+    "source": "sword-qi-moon-sweep-v3",
+    "grade": [
+      208,
+      0.45,
+      1.0
+    ],
+    "inkShadow": {
+      "dilate": 6,
+      "blur": 4,
+      "offset": [
+        -10,
+        -8
+      ],
+      "rgb": [
+        22,
+        33,
+        41
+      ],
+      "alpha": 0.4
+    },
+    "satBefore": 0.394,
+    "satAfter": 0.265
+  },
+  "sword-qi-crescent-ink-diagonal-v1": {
+    "source": "cross-layered-rear-v12",
+    "fitTarget": "sword-qi-crescent-ice-diagonal-v2",
+    "rot": -11,
+    "sx": 0.44,
+    "sy": 0.32,
+    "dx": -5,
+    "dy": -5,
+    "iou": 0.618,
+    "frontOld": 502,
+    "frontNew": 508,
+    "frontDiff": 6,
+    "satBefore": 0.412,
+    "satAfter": 0.377
+  },
+  "sword-qi-crescent-ink-sweep-v1": {
+    "source": "cross-layered-rear-v12",
+    "fitTarget": "sword-qi-crescent-ice-sweep-v2",
+    "rot": -2,
+    "sx": 0.44,
+    "sy": 0.21,
+    "dx": 6,
+    "dy": 12,
+    "iou": 0.593,
+    "frontOld": 485,
+    "frontNew": 490,
+    "frontDiff": 5,
+    "satBefore": 0.411,
+    "satAfter": 0.378
+  },
+  "sword-qi-crescent-ink-down-v1": {
+    "source": "cross-layered-rear-v12",
+    "fitTarget": "sword-qi-crescent-ice-down-v2",
+    "rot": -12,
+    "sx": 0.45,
+    "sy": 0.45,
+    "dx": -1,
+    "dy": 12,
+    "iou": 0.602,
+    "frontOld": 485,
+    "frontNew": 489,
+    "frontDiff": 4,
+    "satBefore": 0.411,
+    "satAfter": 0.377
+  },
+  "sword-shadow-ink-v1": {
+    "source": "sword-shadow-luminous-v1",
+    "rows": {
+      "main": [
+        208,
+        0.45
+      ],
+      "ghost": [
+        208,
+        0.5,
+        "mix steel 119,158,192 x0.55"
+      ],
+      "glow": [
+        208,
+        0.45
+      ]
+    },
+    "satBefore": 0.213,
+    "satAfterRows": [
+      0.087,
+      0.232,
+      0.121
+    ]
+  }
+}

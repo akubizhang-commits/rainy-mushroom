@@ -151,6 +151,7 @@ export class TowerSkillEffects {
 
  resetAftershocks(){this.markStarts.clear();this.markOrigins.clear();this.markState=null;this.markTime=-1;this.gateTracks.clear();this.gateState=null;this.gateTime=-1}
  /** A kill burst lasts 450ms, but never extends its instantaneous damage. */
+ // 2026-12 剑气流水墨统一：剑罡爆裂、分光连斩、玄月斩改用纸白/钢蓝/淡墨（design/xianxia-sword-qi-ink-2026-12/）。
  private drawGateAftershocks(g:Graphics,s:any){
   if(this.gateState!==s||s.time<this.gateTime){this.gateTracks.clear();this.gateState=s}
   this.gateTime=s.time;
@@ -165,28 +166,28 @@ export class TowerSkillEffects {
    const age=s.time-e.at,t=age/.45,fade=(1-t)**1.5,x=e.x-this.cx,y=e.y-this.cy;
    // The outer ripple stops at the real radius. Fine arcs break up the disk.
    const front=e.r*(.16+.84*(1-(1-Math.min(1,age/.20))**3));
-   this.lineColor(g,112,221,240,115*fade,8*fade+1);
+   this.lineColor(g,119,158,192,115*fade,8*fade+1);
    g.circle(x,y,front);g.stroke();
-   this.lineColor(g,233,255,250,240*fade,2.1);
+   this.lineColor(g,239,245,250,240*fade,2.1);
    g.circle(x,y,front);g.stroke();
-   this.lineColor(g,178,224,244,170*fade,1.3);
+   this.lineColor(g,145,192,232,170*fade,1.3);
    const inner=e.r*(.08+.72*Math.min(1,age/.28));
    for(let i=0;i<6;i++){const a=i*Math.PI/3+t*.24;g.arc(x,y,inner,a,a+.34,false);g.stroke()}
    // A brief sword-shaped scar at the source, followed by inward fading cracks.
    if(age<.16){
     const k=1-age/.16,top=36+18*(1-k);
-    this.lineColor(g,134,233,255,90*k,12*k+1);g.moveTo(x,y+5);g.lineTo(x,y+top);g.stroke();
-    this.paint(g,242,255,250,245*k);g.moveTo(x,y+top+12);g.lineTo(x+4*k,y+15);
+    this.lineColor(g,119,158,192,90*k,12*k+1);g.moveTo(x,y+5);g.lineTo(x,y+top);g.stroke();
+    this.paint(g,244,245,253,245*k);g.moveTo(x,y+top+12);g.lineTo(x+4*k,y+15);
     g.lineTo(x,y+5);g.lineTo(x-4*k,y+15);g.close();g.fill();
-    this.lineColor(g,255,231,176,220*k,2);g.moveTo(x-8,y+13);g.lineTo(x+8,y+13);g.stroke();
+    this.lineColor(g,58,78,94,220*k,2);g.moveTo(x-8,y+13);g.lineTo(x+8,y+13);g.stroke();
    }
    for(let i=0;i<10;i++){
     const a=i*Math.PI/5+.17,dx=Math.cos(a),dy=Math.sin(a),reach=e.r*(.38+.18*(i%3));
-    this.lineColor(g,171,231,237,130*fade,1.1);
+    this.lineColor(g,58,78,94,130*fade,1.1);
     g.moveTo(x+dx*8,y+dy*8);g.lineTo(x+dx*reach*.5-dy*4,y+dy*reach*.5+dx*4);
     g.lineTo(x+dx*reach,y+dy*reach);g.stroke();
     const r=Math.min(e.r-5,10+age*e.r*3.5),length=5+7*fade;
-    this.lineColor(g,235,252,246,220*fade,1.6);
+    this.lineColor(g,239,245,250,220*fade,1.6);
     g.moveTo(x+dx*r,y+dy*r);g.lineTo(x+dx*Math.max(0,r-length),y+dy*Math.max(0,r-length));g.stroke();
    }
   }
@@ -203,13 +204,13 @@ export class TowerSkillEffects {
     const start=point(a,b),end=point(c,d);g.moveTo(start.x,start.y);g.lineTo(end.x,end.y);g.stroke();
    };
    // A brief solid core, then separated directional shards. No persistent disk.
-   this.lineColor(g,199,222,255,175*fade,10*strength);
+   this.lineColor(g,145,192,232,175*fade,10*strength);
    ray(-16*strength,0,23*strength,0);
-   this.lineColor(g,247,255,255,255*fade,3);
+   this.lineColor(g,239,245,250,255*fade,3);
    ray(-20*strength,0,29*strength,0);
    if(age<.07){
     const core=(1-age/.07)*strength,tip=point(17*core,0);
-    g.fillColor=new Color(246,255,255,Math.round(245*(1-age/.07)));
+    g.fillColor=new Color(244,245,253,Math.round(245*(1-age/.07)));
     g.moveTo(tip.x,tip.y);
     for(const [along,across] of [[0,4],[-11,0],[0,-4]]){
      const p=point(along*core,across*core);g.lineTo(p.x,p.y);
@@ -220,7 +221,7 @@ export class TowerSkillEffects {
    for(let i=0;i<count;i++){
     const angle=i*Math.PI*2/count+.3,travel=(7+age*105)*strength;
     const cos=Math.cos(angle),sin=Math.sin(angle);
-    this.lineColor(g,i%2?217:243,i%2?209:255,255,235*fade,1.7);
+    this.lineColor(g,i%2?145:239,i%2?192:245,i%2?232:250,235*fade,1.7);
     ray(cos*travel,sin*travel*.65,cos*(travel+7*fade),sin*(travel+7*fade)*.65);
    }
   }
@@ -231,7 +232,7 @@ export class TowerSkillEffects {
   if(zone){
    if(!Number.isInteger(e.pulseCount)||e.pulseCount<1||e.pulseCount>4)return;
    const phase=Math.max(0,Math.min(1,(time-started)/Math.max(.001,e.nextAt-started)));
-   this.lineColor(g,207,201,255,70+phase*80,1.8);
+   this.lineColor(g,119,158,192,70+phase*80,1.8);
    const x=e.x-this.cx,y=e.y-this.cy;
    g.moveTo(x-8,y-3);g.lineTo(x+11,y+4);g.moveTo(x-6,y+1);g.lineTo(x-3,y-6);g.stroke();
    if(e.pulseIndex!==0||time>=e.nextAt)return;
@@ -266,7 +267,7 @@ export class TowerSkillEffects {
   // Inner moonlight wash: flashes while the edge travels, gone ~.12s later.
   const flash=age<MOON_SWEEP?1:Math.max(0,1-(age-MOON_SWEEP)/.07);
   if(flash>0){
-   this.paint(g,150,212,240,28*flash);
+   this.paint(g,145,192,232,28*flash);
    const steps=28;
    for(let i=0;i<=steps;i++){const p=at(-half+(head+half)*i/steps,.97);if(i===0)g.moveTo(p[0],p[1]);else g.lineTo(p[0],p[1])}
    for(let i=steps;i>=0;i--){const p=at(-half+(head+half)*i/steps,.8);g.lineTo(p[0],p[1])}
@@ -276,7 +277,7 @@ export class TowerSkillEffects {
   const edge=age<MOON_SWEEP?1:Math.max(0,1-(age-MOON_SWEEP)/.025);
   if(edge>0){
    const tail=.55,n=8;
-   for(const [w,r,gg,b,a] of [[14,150,212,240,70],[4.5,238,250,255,240]]){
+   for(const [w,r,gg,b,a] of [[14,119,158,192,70],[4.5,239,245,250,240]]){
     for(let i=1;i<=n;i++){
      const a0=head-tail*(1-(i-1)/n),a1=head-tail*(1-i/n);if(a1<-half)continue;
      const p0=at(Math.max(-half,a0)),p1=at(a1),t=i/n;
@@ -292,7 +293,7 @@ export class TowerSkillEffects {
     const tx=-R*Math.sin(a),ty=R*.5*Math.cos(a),tl=Math.hypot(tx,ty)||1;
     const wx=(tx*ux-ty*uy)/tl,wy=(tx*uy+ty*ux)/tl,len=(9-4*u)*(1+(i%2)*.4),wid=2.2*(1-u)+.7;
     const x=p[0]+wx*u*24,y=p[1]+wy*u*24;
-    this.paint(g,i%2?226:200,i%2?244:230,255,225*(1-u));
+    this.paint(g,i%2?239:145,i%2?245:192,i%2?250:232,225*(1-u));
     g.moveTo(x+wx*len,y+wy*len);g.lineTo(x-wy*wid,y+wx*wid);g.lineTo(x-wx*len,y-wy*len);g.lineTo(x+wy*wid,y-wx*wid);g.close();g.fill();
    }
   }
@@ -303,7 +304,7 @@ export class TowerSkillEffects {
   const lift=Math.max(20,Math.min(88,(e.targetRadius||18)*1.25));
   const r=34+Math.min(12,(e.targetRadius||18)*.4),cx=e.x-camera.x-ux*r*.85,cy=e.y-camera.y+lift-uy*r*.85;
   const base=Math.atan2(uy,ux),open=Math.min(1,age/.05),fade=age<.1?1:Math.max(0,1-(age-.1)/.2),span=.6*open;
-  for(const [w,c0,c1,c2,a] of [[7,150,212,240,90],[2.2,238,250,255,240]]){
+  for(const [w,c0,c1,c2,a] of [[7,119,158,192,90],[2.2,239,245,250,240]]){
    this.lineColor(g,c0,c1,c2,a*fade,w*(.6+.4*fade));g.arc(cx,cy,r,base-span,base+span,true);g.stroke();
   }
  }
@@ -409,7 +410,7 @@ export class TowerSkillEffects {
    const r=e.radius||30;
    // A fixed sword-print predicts the selected crossing point, not a full
    // damaging disk. The true strike lines arrive through per-pulse effects.
-   this.lineColor(g,164,187,240,70,1);
+   this.lineColor(g,119,158,192,70,1);
    g.moveTo(x-r*.35,y);g.lineTo(x+r*.35,y);g.moveTo(x,y-r*.35);g.lineTo(x,y+r*.35);g.stroke();
    return;
   }
@@ -451,8 +452,8 @@ export class TowerSkillEffects {
   }
   if(e.kind==='gate'){
    const r=e.radius||30;
-   this.paint(g,166,194,242,22*alpha);g.circle(x,y,r);g.fill();
-   this.lineColor(g,184,202,247,140*alpha,2);g.circle(x,y,r*(.45+.55*progress));g.stroke();
+   this.paint(g,145,192,232,22*alpha);g.circle(x,y,r);g.fill();
+   this.lineColor(g,119,158,192,140*alpha,2);g.circle(x,y,r*(.45+.55*progress));g.stroke();
   }
  }
  private crescent(g:Graphics,x:number,y:number,radius:number,dir:number,angle:number,alpha:number,pulse:number,progress:number){

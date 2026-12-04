@@ -6,11 +6,13 @@ type Part={node:Node;sprite:Sprite;ui:UITransform;color:Color};
 type Actor={node:Node;parts:Part[];seen:boolean};
 type Asset={image:ImageAsset|null;texture:Texture2D|null;frame:SpriteFrame|null;requested:boolean};
 const CAP=24;
+// 2026-12 剑气流水墨统一：玄月斩月弧调成纸白钢蓝加淡墨影（v4）；逐月斩三姿态改用双月斩白刃墨影
+// 派生图（ink-*-v1，画布和刀锋前沿与旧图一致）。见 design/xianxia-sword-qi-ink-2026-12/。
 const SPECS={
- crescent:{path:'tower-skill-fx/sword-qi-crescent-ice-diagonal-v2',width:512,height:512,anchor:.9319826338639653,anchorY:.5014471780028944,span:512*.7091172214182344},
- moonWhite:{path:'tower-skill-fx/sword-qi-moon-sweep-v3',width:1024,height:1024,anchor:.5,anchorY:.5,span:880},
- sweep:{path:'tower-skill-fx/sword-qi-crescent-ice-sweep-v2',width:512,height:512,anchor:.9319826338639653,anchorY:.5014471780028944,span:512*.7091172214182344},
- down:{path:'tower-skill-fx/sword-qi-crescent-ice-down-v2',width:512,height:512,anchor:.9319826338639653,anchorY:.5014471780028944,span:512*.7091172214182344},
+ crescent:{path:'tower-skill-fx/sword-qi-crescent-ink-diagonal-v1',width:512,height:512,anchor:.9319826338639653,anchorY:.5014471780028944,span:512*.7091172214182344},
+ moonWhite:{path:'tower-skill-fx/sword-qi-moon-sweep-v4',width:1024,height:1024,anchor:.5,anchorY:.5,span:880},
+ sweep:{path:'tower-skill-fx/sword-qi-crescent-ink-sweep-v1',width:512,height:512,anchor:.9319826338639653,anchorY:.5014471780028944,span:512*.7091172214182344},
+ down:{path:'tower-skill-fx/sword-qi-crescent-ink-down-v1',width:512,height:512,anchor:.9319826338639653,anchorY:.5014471780028944,span:512*.7091172214182344},
  cross:{path:'tower-skill-fx/sword-qi-cross-v3',width:512,height:512,anchor:.7555981975459283,anchorY:.5,span:472.60467427781646},
 };
 
@@ -113,6 +115,9 @@ export class SwordQiArt {
    part.ui.setAnchorPoint(spec.anchor,spec.anchorY);
    part.ui.setContentSize(width*spec.width/spec.span*grow,width*spec.height/spec.span*grow);
    part.sprite.spriteFrame=asset.frame;
+   // 2026-12 水墨统一：玄月斩残影染钢蓝，主锋保持原色；部件来自对象池，每帧显式写 rgb。
+   const steel=moon&&trail;
+   part.color.r=steel?119:255;part.color.g=steel?158:255;part.color.b=steel?192:255;
    part.color.a=Math.round(255*(moon&&trail?Math.min(1,age/.03)*ghost*.42/i:opacity*(trail?.09/(i*i):1)));
    part.sprite.color=part.color;
   }

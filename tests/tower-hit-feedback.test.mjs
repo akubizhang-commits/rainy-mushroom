@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {skillHitFeedback,collectHitFeedback,HIT_PROFILES} from '../js/xianxia/TowerHitFeedback.js'
+import {skillHitFeedback,collectHitFeedback,HIT_PROFILES,HIT_TINT} from '../js/xianxia/TowerHitFeedback.js'
 import {TowerRun} from '../js/xianxia/TowerRun.js'
 const hit=(skill='sj_yujian',extra={})=>({id:'a',kind:'hit',source:skill,targetId:'enemy',targetRadius:18,x:100,y:20,damage:5,startedAt:1,expiresAt:1.25,impact:{skill,dirX:1,dirY:0,pulseIndex:1,pulseCount:1,castId:'cast'},...extra})
 for(const skill of Object.keys(HIT_PROFILES))test(`${skill}: bounded feedback, positive settlement only, deterministic expiry`,()=>{
@@ -59,4 +59,11 @@ test('leihuo hit roles: thunder is medium with a light kick, the finale is heavy
   assert.equal(fire.tier, 'light'); assert.equal(fire.sound, null); assert.equal(fire.kick, 0); assert.equal(fire.terminal, false)
   const p = r => poseOf(hit(r), .02).strength
   assert.ok(p('finale') > p('thunder') && p('thunder') > p('fire'))
+})
+test('2026-12 ink-wash: sword-qi hit tints sit between the 流云斩 and 双月斩 references',()=>{
+ assert.deepEqual(HIT_TINT.sj_arc,[196,226,242]);assert.deepEqual(HIT_TINT.sj_cross,[168,200,230])
+ for(const skill of ['sj_moon','sj_moon_triple','sj_shadow','sj_gate']){
+  const [r,g,b]=HIT_TINT[skill]
+  assert.ok(r>=168&&r<=196&&g>=200&&g<=226&&b>=230&&b<=242,`${skill} ${HIT_TINT[skill]}`)
+ }
 })

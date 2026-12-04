@@ -16,11 +16,11 @@ export class SwordShadowArt {
  private actors=new Map<string,Actor>();private tracks=new Map<string,Track>();
  private marks=new Map<string,any>();
  private drawn=new Set<string>();private lastTime=-1;
- private color=new Color(220,244,255,255);
+ private color=new Color(239,245,250,255);
  get ready(){return this.frames.length===3}
  preload(){
   if(this.requested||this.dead)return;this.requested=true;
-  resources.load('tower-skill-fx/sword-shadow-luminous-v1',ImageAsset,(error,image)=>{
+  resources.load('tower-skill-fx/sword-shadow-ink-v1',ImageAsset,(error,image)=>{
    if(this.dead)return;
    if(error||!image||image.width!==544||image.height!==320){
     this.failed=true;console.warn('Sword shadow atlas unavailable; retaining vector fallback.');return;
@@ -120,8 +120,10 @@ export class SwordShadowArt {
   b.sprite.spriteFrame=this.frames[ghost?1:0];
   b.sprite.color=new Color(255,255,255,Math.round(255*Math.min(1,opacity)));
  }
- private line(g:Graphics,x:number,y:number,tx:number,ty:number,opacity:number,width:number,purple=false){
-  this.color.r=purple?207:243;this.color.g=purple?201:255;this.color.b=255;
+ private line(g:Graphics,x:number,y:number,tx:number,ty:number,opacity:number,width:number,tone:'paper'|'steel'|'ink'='paper'){
+  // 2026-12 水墨统一：纸白亮线、钢蓝柔线、淡墨细丝（原为淡紫/冰白）。
+  const steel=tone==='steel',ink=tone==='ink';
+  this.color.r=steel?119:ink?58:239;this.color.g=steel?158:ink?78:245;this.color.b=steel?192:ink?94:250;
   this.color.a=Math.round(255*Math.max(0,Math.min(1,opacity)));
   g.strokeColor=this.color;g.lineWidth=width;g.moveTo(x,y);g.lineTo(tx,ty);g.stroke();
  }
@@ -136,8 +138,8 @@ export class SwordShadowArt {
   });
   // One small sword-shaped ground print marks the fixed target, without a disk.
   const markAlpha=(.26+.34*phase)*Math.min(1,Math.max(0,(z.expiresAt-time)/.5));
-  this.line(a.ink,-8,-SHADOW_LIFT-3,11,-SHADOW_LIFT+4,markAlpha,1.4,true);
-  this.line(a.ink,-6,-SHADOW_LIFT+1,-3,-SHADOW_LIFT-6,markAlpha,1.2,true);
+  this.line(a.ink,-8,-SHADOW_LIFT-3,11,-SHADOW_LIFT+4,markAlpha,1.4,'steel');
+  this.line(a.ink,-6,-SHADOW_LIFT+1,-3,-SHADOW_LIFT-6,markAlpha,1.2,'steel');
  }
  private stroke(a:Actor,t:Track,time:number,camera:{x:number;y:number}){
   const age=time-t.started,length=Math.hypot(t.toX-t.x,t.toY-t.y);
@@ -148,7 +150,7 @@ export class SwordShadowArt {
   const peak=Math.pow(Math.max(0,1-age/.09),2),weight=t.finisher?1.4:1;
   a.glow.ui.setContentSize(length*544/496,88+24*peak*weight);a.glow.sprite.spriteFrame=this.frames[2];
   a.glow.sprite.color=new Color(255,255,255,Math.round(255*fade));
-  this.line(a.ink,0,0,length,0,.24*fade,8+7*peak*weight,true);
+  this.line(a.ink,0,0,length,0,.24*fade,8+7*peak*weight,'steel');
   this.line(a.ink,0,0,length,0,.82*fade+peak*.18,1.8+3.2*peak*weight);
   const swordLength=Math.min(72,length);
   for(let i=0;i<3;i++){
@@ -159,7 +161,7 @@ export class SwordShadowArt {
   }
   for(let i=0;i<8;i++){
    const x=length*(.12+i*.105),drift=Math.sin(i*2.3)*(3+age*25);
-   this.line(a.ink,x,drift,x+3+age*9,drift+(i%2?1:-1)*2,.68*fade,1.2,true);
+   this.line(a.ink,x,drift,x+3+age*9,drift+(i%2?1:-1)*2,.68*fade,1.2,'ink');
   }
  }
  clearBindings(){for(const id of this.actors.keys())this.remove(id)}

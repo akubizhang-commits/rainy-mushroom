@@ -1,7 +1,8 @@
 import {presentationPreferences} from './TowerPreferences';
 import {towerResources as resources} from './TowerResources';
 import {Color,Graphics,isValid,Node,AudioSource,AudioClip} from 'cc';
-/** Approved v4: a body fracture followed by staggered white, pointed jian silhouettes. */
+/** Approved v4: a body fracture followed by staggered white, pointed jian silhouettes.
+ * 2026-12 剑气流水墨统一：青色裂纹与光晕改钢蓝，碎裂底改墨影，剑格改淡墨，亮部改纸白（形状、时序不变）。 */
 export class SwordBurstArt {
  private clip:AudioClip|null=null;private sound:AudioSource|null=null;private requested=false;private dead=false;
  private bursts=new Map<string,any>();private sounded=new Set<string>();private state:any=null;private time=-1;private lastSound=-1;
@@ -29,17 +30,17 @@ export class SwordBurstArt {
    if(alpha<=0||this.actors.size>=128)return;this.actors.set(id,{x,y});
    const w=small?2.1:3.2,tail=-len*.48,tip=len*.52,guard=tail+len*.17,c=Math.cos(a),d=Math.sin(a);
    const shape=(pts:number[][],col:Color)=>poly(pts.map(([u,v])=>[x-camera.x+c*u-d*v,y-camera.y+d*u+c*v]),col);
-   shape([[guard,-w*.55],[tail-len*.65,0],[guard,w*.55]],new Color(232,246,255,Math.round(alpha*.18)));
-   shape([[tip,0],[guard+len*.17,-w],[guard,-w*.7],[guard,w*.7],[guard+len*.17,w]],new Color(255,255,255,Math.round(alpha)));
-   shape([[tip,0],[guard+len*.17,w],[guard,w*.7],[guard,0]],new Color(217,230,237,Math.round(alpha*.85)));
-   shape([[guard+1.5,-w*1.8],[guard-1.5,-w*1.8],[guard-2,w*1.8],[guard+1.5,w*1.8]],new Color(255,255,255,Math.round(alpha)));
-   shape([[guard,-w*.5],[tail,-w*.35],[tail-2,0],[tail,w*.35],[guard,w*.5]],new Color(245,250,255,Math.round(alpha)));
+   shape([[guard,-w*.55],[tail-len*.65,0],[guard,w*.55]],new Color(145,192,232,Math.round(alpha*.18)));
+   shape([[tip,0],[guard+len*.17,-w],[guard,-w*.7],[guard,w*.7],[guard+len*.17,w]],new Color(244,245,253,Math.round(alpha)));
+   shape([[tip,0],[guard+len*.17,w],[guard,w*.7],[guard,0]],new Color(145,192,232,Math.round(alpha*.85)));
+   shape([[guard+1.5,-w*1.8],[guard-1.5,-w*1.8],[guard-2,w*1.8],[guard+1.5,w*1.8]],new Color(58,78,94,Math.round(alpha)));
+   shape([[guard,-w*.5],[tail,-w*.35],[tail-2,0],[tail,w*.35],[guard,w*.5]],new Color(239,245,250,Math.round(alpha)));
   };
   for(const e of s.swordBursts||[]){
    const p=clamp((s.time-e.startedAt)/.2),cx=e.x-camera.x,cy=e.y+lift(e.targetRadius||24)-camera.y;
    for(let i=0;i<7;i++){const a=i*2.399+.26,r=(18+rand(i)*24)*ease(p);
     const pts=[[cx,cy],[cx+Math.cos(a+.18)*r*.33,cy+Math.sin(a+.18)*r*.33],[cx+Math.cos(a-.12)*r*.62,cy+Math.sin(a-.12)*r*.62],[cx+Math.cos(a)*r,cy+Math.sin(a)*r]];
-    line(pts,3,new Color(98,221,255,Math.round(150*p*p)));line(pts,1,new Color(255,255,255,Math.round(255*p*p)));
+    line(pts,3,new Color(119,158,192,Math.round(150*p*p)));line(pts,1,new Color(239,245,250,Math.round(255*p*p)));
    }
   }
   for(const e of s.effects||[])if(e.kind==='sword_burst'&&!this.bursts.has(e.id))this.bursts.set(e.id,{...e});
@@ -49,16 +50,16 @@ export class SwordBurstArt {
    if(s.phase==='playing'&&!this.sounded.has(id)){this.sounded.add(id);if(this.clip&&this.sound&&s.time-this.lastSound>.09){this.sound.stop();this.sound.clip=this.clip;this.sound.play();this.lastSound=s.time}}
    const fade=(1-clamp(age/.52))**1.6,open=ease(age/.16),pts:number[][]=[];
    for(let i=0;i<40;i++){const a=i*Math.PI/20,r=(i%2?11+rand(i)*16:38+rand(i)*36)*(.4+.6*open);pts.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r*.8])}
-   poly(pts,new Color(23,61,80,Math.round(120*fade)));poly(pts.map(([u,v])=>[cx+(u-cx)*.87,cy+(v-cy)*.87]),new Color(186,242,255,Math.round(85*fade)));
-   if(age<.085){const star:number[][]=[];for(let i=0;i<24;i++){const a=i*Math.PI/12,r=(i%2?8+rand(i)*7:23+rand(i)*35)*(.7+.3*open);star.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r*.77])}poly(star,new Color(255,255,250,Math.round(255*(1-age/.085))))}
-   if(age<.28){const f=1-age/.28,r=17+72*ease(age/.2);for(let k=0;k<3;k++){const arc:number[][]=[];for(let j=0;j<15;j++){const a=k*2.17+.3+j*.055,rr=r*(.95+.055*Math.sin(j*2+k));arc.push([cx+Math.cos(a)*rr,cy+Math.sin(a)*rr*.73])}line(arc,1.4*f,new Color(225,250,255,Math.round(170*f)))}}
+   poly(pts,new Color(22,33,41,Math.round(120*fade)));poly(pts.map(([u,v])=>[cx+(u-cx)*.87,cy+(v-cy)*.87]),new Color(145,192,232,Math.round(85*fade)));
+   if(age<.085){const star:number[][]=[];for(let i=0;i<24;i++){const a=i*Math.PI/12,r=(i%2?8+rand(i)*7:23+rand(i)*35)*(.7+.3*open);star.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r*.77])}poly(star,new Color(244,245,253,Math.round(255*(1-age/.085))))}
+   if(age<.28){const f=1-age/.28,r=17+72*ease(age/.2);for(let k=0;k<3;k++){const arc:number[][]=[];for(let j=0;j<15;j++){const a=k*2.17+.3+j*.055,rr=r*(.95+.055*Math.sin(j*2+k));arc.push([cx+Math.cos(a)*rr,cy+Math.sin(a)*rr*.73])}line(arc,1.4*f,new Color(239,245,250,Math.round(170*f)))}}
    // Twelve visual short swords: staggered starts and distances, no gameplay hits.
    for(let i=0;i<12;i++){const a=i*2.399+.19,launch=.026+rand(i+90)*.064,duration=.16+rand(i+53)*.07,local=age-launch;
     if(local<0||local>=duration)continue;const p=clamp(local/duration),dist=(88+rand(i+40)*68)*(1-(1-p)**1.12);
     sword(`${id}:short:${i}`,x+Math.cos(a)*dist,y+Math.sin(a)*dist,a,(31+rand(i+6)*16)*(.65+.35*ease(local/.025)),255*clamp(local/.008)*clamp((duration-local)/.045),true);
    }
    for(let i=0;i<24;i++){const a=i*2.399,r=(24+rand(i)*72)*ease(age/(.17+rand(i+3)*.2)),u=cx+Math.cos(a)*r,v=cy+Math.sin(a)*r*.8-age*age*43,l=(2+rand(i+9)*5)*fade;
-    poly([[u+Math.cos(a)*l,v+Math.sin(a)*l],[u-Math.sin(a),v+Math.cos(a)],[u-Math.cos(a)*l*.55,v-Math.sin(a)*l*.55]],new Color(225,246,255,Math.round(180*fade)));
+    poly([[u+Math.cos(a)*l,v+Math.sin(a)*l],[u-Math.sin(a),v+Math.cos(a)],[u-Math.cos(a)*l*.55,v-Math.sin(a)*l*.55]],new Color(239,245,250,Math.round(180*fade)));
    }
   }
   for(const b of s.swordBurstShots||[]){
@@ -69,7 +70,7 @@ export class SwordBurstArt {
   }
   for(const e of s.effects||[])if(e.kind==='sword_burst_hit'){
    const age=s.time-e.startedAt;if(age<0||age>.25)continue;this.covered.add(e.id);const f=1-age/.25,a=e.angle+.85,len=28*ease(age/.035),x=e.x-camera.x,y=e.y+lift(e.targetRadius||24)-camera.y;
-   line([[x-Math.cos(a)*len,y-Math.sin(a)*len],[x+Math.cos(a)*len,y+Math.sin(a)*len]],3*f,new Color(240,252,255,Math.round(255*f)));
+   line([[x-Math.cos(a)*len,y-Math.sin(a)*len],[x+Math.cos(a)*len,y+Math.sin(a)*len]],3*f,new Color(239,245,250,Math.round(255*f)));
   }
  }
  clearBindings(){this.actors.clear();this.sound?.stop();this.sound?.destroy();this.sound=null}

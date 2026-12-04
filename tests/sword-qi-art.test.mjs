@@ -32,7 +32,7 @@ function fixture() {
  const art=new context.Art(),parent=new Node('qi'),images=[]
  return {art,parent,Node,pending,requested,warnings,images,load(kind,error=null,size){
   const i=pending.findIndex(item=>item.path.includes(kind)),{callback,path}=pending.splice(i,1)[0]
-  const image={path,width:size?.[0]??(path.includes('moon-sweep')?1024:kind==='crescent'&&!path.includes('ice')?384:512),height:size?.[1]??(path.includes('moon-sweep')?1024:512),refs:0,addRef(){this.refs++},decRef(){this.refs--}}
+  const image={path,width:size?.[0]??(path.includes('moon-sweep')?1024:kind==='crescent'&&!/crescent-(ice|ink)/.test(path)?384:512),height:size?.[1]??(path.includes('moon-sweep')?1024:512),refs:0,addRef(){this.refs++},decRef(){this.refs--}}
   images.push(image);callback(error,error?null:image);return image
  }}
 }
@@ -196,6 +196,12 @@ test('stationary moon renders wide centered arc and retires at expiry',()=>{
  const {art,parent}=ready();const fx={id:'sweep',kind:'cross',source:'sj_moon',shape:'sector',x:100,y:200,dirX:1,dirY:0,width:skillForm('sj_moon',1).width,startedAt:0,expiresAt:.42};
  for(const t of [.04,.15,.3]){art.syncTower(parent,[],[fx],t,camera);const a=art.actors.get('sweep');assert.ok(a);assert.equal(a.node.x,100);assert.equal(a.node.y,264);assert.equal(a.parts[0].ui.anchorX,.5);const w=460*1024/880;if(t<=.2)assert.ok(Math.abs(a.parts[0].ui.width-w)<1e-6);else assert.ok(a.parts[0].ui.width>=w&&a.parts[0].ui.width<=w*1.06+1e-6,'closing arc expands at most 6%');assert.equal(a.parts[0].sprite.spriteFrame,art.assets.moonWhite.frame)}
  art.syncTower(parent,[],[fx],.43,camera);assert.equal(art.actors.size,0);
+});
+test('2026-12 ink-wash: 玄月斩 trailing arcs are steel blue while the leading arc keeps its painted colour',()=>{
+ const {art,parent}=ready();const fx={id:'sweep',kind:'cross',source:'sj_moon',shape:'sector',x:100,y:200,dirX:1,dirY:0,width:skillForm('sj_moon',1).width,startedAt:0,expiresAt:.42};
+ art.syncTower(parent,[],[fx],.05,camera);const a=art.actors.get('sweep');
+ const rgb=c=>[c.r,c.g,c.b];
+ assert.ok(a.parts[1].node.active);assert.deepEqual(rgb(a.parts[1].sprite.color),[119,158,192]);assert.deepEqual(rgb(a.parts[0].sprite.color),[255,255,255]);
 });
 test('2026-12-04 left-facing crescents mirror the right-facing swing instead of turning it upside down',()=>{
  const {art,parent}=ready()
