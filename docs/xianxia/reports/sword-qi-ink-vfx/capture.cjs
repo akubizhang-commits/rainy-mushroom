@@ -7,7 +7,7 @@ const BASE=process.env.BASE||'http://127.0.0.1:8791';
 const OUT=path.join(__dirname,process.env.OUT||'before','frames');fs.mkdirSync(OUT,{recursive:true});
 // [tag, active skill, evolution, passives]
 const ALL=[['sj_arc','sj_arc',null,{}],['sj_cross','sj_cross',null,{}],['sj_moon','sj_moon',null,{}],['sj_moon_triple','sj_moon_triple',null,{}],
- ['sj_line','sj_line',null,{}],['evo_tiandi','sj_line','evo_tiandi',{}],['sj_gate','sj_cross',null,{sj_gate:2}]];
+ ['sj_line','sj_line',null,{}],['evo_tiandi','sj_line','evo_tiandi',{}],['sj_gate','sj_cross',null,{sj_gate:2}],['sj_shadow','sj_shadow',null,{}],['sj_shadow_gate','sj_shadow',null,{sj_gate:2}]];
 const TIMES=(process.env.TIMES?JSON.parse(process.env.TIMES):[.03,.06,.1,.15,.2,.25,.3,.4,.5,.6,.7,.85,1,1.2,1.4,1.6,1.8,2.1]);
 (async()=>{
 const browser=await chromium.launch({headless:true,executablePath:'/Users/zhangnu/Library/Caches/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-mac-arm64/chrome-headless-shell'});const errors=[],report={};
