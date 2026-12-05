@@ -1258,7 +1258,7 @@ export class TowerRun {
     const overlap = Math.min(s.time, to) - Math.max(s.time - STEP, from)
     return overlap > EPS ? { action: a, overlap, last: s.time + EPS >= to, rate: MOON_DASH.length / (to - from) } : null
   }
-  // 突进段伤害：本帧实际走过的线段碰到的怪各受一次 MOON_DASH.share，与斩击共用每段6个目标上限。
+  // 突进段伤害：本帧实际走过的线段碰到的怪（含停下时贴身的那只）各受一次 MOON_DASH.share；每段最多6个目标。
   _moonDashHits(dash, from, outgoing) {
     const s = this.state, p = s.player
     const c = s.casts.find(c => c.formId === 'sj_moon' && c.startedAt === dash.action.startedAt)
@@ -1267,7 +1267,7 @@ export class TowerRun {
     const room = form.targetCap - c.dashHitIds.length
     if (room <= 0) return
     const targets = s.enemies.filter(e => e.hp > 0 && !c.dashHitIds.includes(e.id)
-      && segmentDistance(e, from, p) <= p.radius + e.radius)
+      && segmentDistance(e, from, p) <= Math.max(p.radius + e.radius, standingDistance(p, e)) + 1)  // 1 = contact slack for stored float positions
       .sort((a, b) => a.id.localeCompare(b.id)).slice(0, room)
     if (!targets.length) return
     const base = castAttack(c.castContext) * levelValue(c.skill, 'damage', c.level, loadout)
@@ -1280,20 +1280,27 @@ export class TowerRun {
       c.dashHitIds.push(e.id)
     }
   }
+  // 2026-12 用户试玩后确认（方案1）：突进碰到路线上的第一只怪（含Boss与Boss召唤物）就停在它面前再出刀，
+  // 不再穿过；路上没有怪时走满90。墙、石柱、地图边缘仍停在碰撞点。
   _dashStep(dash) {
     const s = this.state, p = s.player, a = dash.action
     const length = dash.rate * dash.overlap
-    const advance = t => {
-      const travel = clippedRay(p, a.dirX, a.dirY, t, p.radius, s.arenaVersion)
-      p.x += a.dirX * travel; p.y += a.dirY * travel
-      boundActor(p, s.arenaVersion)
-      return travel
+    // Bodies ahead block at contact; one already overlapping may not be closed in on further.
+    const ahead = s.enemies.filter(e => e.hp > 0 && (e.x - p.x) * a.dirX + (e.y - p.y) * a.dirY > EPS)
+    const allowed = t => clippedRay(p, a.dirX, a.dirY, t, p.radius, s.arenaVersion) >= t - EPS
+      && ahead.every(e => distance({ x: p.x + a.dirX * t, y: p.y + a.dirY * t }, e)
+        >= Math.min(standingDistance(p, e), distance(p, e)) - EPS)
+    let travel = length
+    if (!allowed(length)) {
+      let lo = 0, hi = length
+      for (let i = 0; i < 16; i++) {
+        const mid = (lo + hi) / 2
+        if (allowed(mid)) lo = mid; else hi = mid
+      }
+      travel = lo
     }
-    advance(length)
-    if (!dash.last) return
-    // Never finish inside a body: carry on a little past it, or stop where the wall allows.
-    const inside = () => s.enemies.some(e => e.hp > 0 && distance(p, e) < standingDistance(p, e) - EPS)
-    for (let extra = 0; extra < 80 && inside(); extra += 4) if (advance(4) < EPS) break
+    p.x += a.dirX * travel; p.y += a.dirY * travel
+    boundActor(p, s.arenaVersion)
   }
   // 2026-12-03 用户确认：被推的怪受墙、石柱、地图边缘或其他怪挡住时停下，玩家也停在贴身处；
   // Boss与Boss召唤的目标物推不动并同样挡住玩家；前面的怪身后的怪会被一起推着走（刚性推链）。
@@ -1390,7 +1397,7 @@ export class TowerRun {
       // A live charge traverses its warned corridor until contact; separating
       // its enlarged art before the swept hurtbox hits would cancel the hit.
       if (e.ai.mode === 'active' && e.ai.attack?.kind === 'charge' && !e.ai.attack.hit) continue
-      // The dash passes through bodies instead of shoving them aside.
+      // The dash stops at contact and never shoves bodies aside.
       if (dash) continue
       if (e.ai.attack?.kind === 'charge') this._separateBody(p, e)
       this._separateBody(e, p)

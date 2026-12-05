@@ -358,8 +358,9 @@ test('(o) 双月斩 sword burst triggers once per cast', () => {
   assert.equal(casts.length, 1)
   assert.equal(charges.length, 1)
 })
-// 2026-12 用户确认：玄月斩蓄力0.2秒后向前突进约90（0.1秒走完），穿过所有怪（含Boss）不推开，墙、石柱、地图边缘停在碰撞点；
+// 2026-12 用户确认：玄月斩蓄力0.2秒后向前突进约90（0.1秒走完），不推怪；墙、石柱、地图边缘停在碰撞点；
 // 途中照常受击、受击不打断；定身时原地出刀不突进。伤害分两段、总伤害不变：突进碰到的怪30%，到位斩击70%，每段对同一只怪最多一次。
+// 2026-12 用户试玩后选方案1：突进碰到路线上的第一只怪（含Boss与Boss召唤物）就停在它面前再出刀；路上没有怪时走满90。
 const moonTiming = action => castActionTiming('sj_moon', action.hits, action.speed)
 const dashAt = action => action.startedAt + moonTiming(action).charge
 function spyMoon(run) {
@@ -371,19 +372,18 @@ function spyMoon(run) {
   }
   return hits
 }
-test('(p) 玄月斩 charges in place, dashes 90 through a monster and a boss, then splits damage 30/70', () => {
+// Lets the aim lock at the dash start, then moves the given bodies off the path.
+function clearAfterLock(run, action, ...bodies) {
+  while (run.state.time + 1e-9 < dashAt(action)) run.advance(STEP)
+  for (const e of bodies) e.y += 300
+}
+test('(p) 玄月斩 charges in place, dashes the full 90 with nothing on its path, then slashes for 70% at 18/60', () => {
   const { run, enemy } = fixture({ sj_moon: 1 })
   const p = run.state.player
-  // Small bodies on the dash path, clear of the start and the landing point. The nearest body (the boss)
-  // is aimed at, so it sits on the +x axis; the normal monster grazes the path beside it.
-  const boss = clone(run, enemy, 'dash-boss', p.x + 45, p.y)
-  const normal = clone(run, enemy, 'dash-normal', p.x + 60, p.y - 28)
-  Object.assign(normal, { radius: 12 }); Object.assign(boss, { radius: 10, role: 'boss' })
-  const far = clone(run, enemy, 'dash-far', p.x + 90 + 260, p.y)
-  for (const other of run.state.enemies) if (![enemy, normal, boss, far].includes(other)) other.x = p.x - 600
+  for (const other of run.state.enemies) if (other !== enemy) other.x = p.x - 600
   run.state.pending = []; run.state.reserved = []
   const hits = spyMoon(run)
-  const x0 = p.x, y0 = p.y, before = [normal, boss].map(e => [e.x, e.y])
+  const x0 = p.x, y0 = p.y
   const action = cast(run, 'sj_moon')
   near(dashAt(action) - action.startedAt, .2, 1e-9, 'charge')
   while (run.state.time + 1e-9 < dashAt(action)) {
@@ -397,27 +397,62 @@ test('(p) 玄月斩 charges in place, dashes 90 through a monster and a boss, th
   assert.equal(p.y, y0)
   until(run, action)
   delete run._damageEnemy
-  assert.deepEqual([normal, boss].map(e => [e.x, e.y]), before, 'passed through, boss included, not pushed')
-  const of = (target, segment) => hits.filter(h => h.target === target && h.segment === segment)
-  for (const e of [normal, boss]) {
-    assert.equal(of(e.id, 'dash').length, 1, `${e.id} dash hit once`)
-    assert.ok(of(e.id, 'dash')[0].time > dashAt(action) && of(e.id, 'dash')[0].time <= release + 1e-9)
-  }
-  // The normal monster is still inside the 300° sweep after the dash; the boss, passed straight
-  // through, ends up in the 60° gap right behind the player and only takes the dash segment.
-  assert.equal(of(normal.id, 'slash').length, 1, 'normal slash hit once')
-  assert.equal(of(boss.id, 'slash').length, 0, 'boss behind the arrival point is outside the sweep')
-  near(of(normal.id, 'dash')[0].damage * .7, of(normal.id, 'slash')[0].damage * .3, 1e-9, '30/70 split')
-  near(of(normal.id, 'dash')[0].damage, of(boss.id, 'dash')[0].damage, 1e-9, 'every dash hit is 30%')
-  // The target ahead was never on the path: slash only, released at 18/60 from the arrival point.
-  assert.equal(of(enemy.id, 'dash').length, 0)
-  assert.equal(of(enemy.id, 'slash').length, 1)
-  near(of(enemy.id, 'slash')[0].time - action.startedAt, 18 / 60, 1e-9, 'slash release')
-  near(of(enemy.id, 'slash')[0].damage, of(normal.id, 'slash')[0].damage, 1e-9, 'slash is 70% for every target')
-  assert.equal(hits.filter(h => h.target === far.id).length, 0, 'outside the path and the sweep')
+  assert.equal(hits.filter(h => h.segment === 'dash').length, 0)
+  const slash = hits.filter(h => h.target === enemy.id && h.segment === 'slash')
+  assert.equal(slash.length, 1)
+  near(slash[0].time - action.startedAt, 18 / 60, 1e-9, 'slash release')
   assert.equal(MOON_DASH.share, .3)
   const sweep = run.state.effects.filter(e => e.kind === 'cross' && e.source === 'sj_moon')
   for (const e of sweep) near(e.x, x0 + MOON_DASH.length, 1e-6, 'the sweep starts at the arrival point')
+})
+for (const role of ['normal', 'boss']) test(`(p) a close single ${role} stops the dash at its edge and takes the full 30%+70%`, () => {
+  const { run, enemy } = fixture({ sj_moon: 1 })
+  const p = run.state.player
+  for (const other of run.state.enemies) if (other !== enemy) other.x = p.x - 600
+  run.state.pending = []; run.state.reserved = []
+  // Clear of the boss boar's larger standing footprint, so nothing is separated during the charge.
+  Object.assign(enemy, { x: p.x + (role === 'boss' ? 100 : 60), y: p.y, role })
+  const hits = spyMoon(run)
+  const x0 = p.x, before = [enemy.x, enemy.y]
+  const action = cast(run, 'sj_moon'); until(run, action)
+  delete run._damageEnemy
+  assert.deepEqual([enemy.x, enemy.y], before, 'not pushed')
+  assert.ok(p.x > x0 && p.x < enemy.x, 'stopped in front of it')
+  // The boss boar's standing footprint is larger than its hurtbox; the player stops at that footprint.
+  const gap = enemy.x - p.x
+  assert.ok(gap >= p.radius + enemy.radius - 1e-6 && gap <= (role === 'boss' ? 110 : p.radius + enemy.radius + 1), `contact gap ${gap}`)
+  const dash = hits.filter(h => h.target === enemy.id && h.segment === 'dash')
+  const slash = hits.filter(h => h.target === enemy.id && h.segment === 'slash')
+  assert.equal(dash.length, 1); assert.equal(slash.length, 1)
+  near(dash[0].damage * .7, slash[0].damage * .3, 1e-9, '30/70 split')
+  // Total equals a single full-damage cast: compare against an in-place (rooted) slash, which is 70%.
+  const rooted = fixture({ sj_moon: 1 }), rootedHits = spyMoon(rooted.run)
+  rooted.run.state.monsterControl.rootUntil = rooted.run.state.time + 2
+  until(rooted.run, cast(rooted.run, 'sj_moon'))
+  const full = rootedHits.find(h => h.target === rooted.enemy.id).damage / .7
+  near(dash[0].damage + slash[0].damage, full, 1e-6, 'total damage restored to 100%')
+})
+test('(p) in a pack the dash stops at the first monster; later ones take only the slash; the boss blocks the same way', () => {
+  const { run, enemy } = fixture({ sj_moon: 1 })
+  const p = run.state.player
+  for (const other of run.state.enemies) if (other !== enemy) other.x = p.x - 600
+  run.state.pending = []; run.state.reserved = []
+  Object.assign(enemy, { x: p.x + 50, y: p.y, radius: 10 })
+  const second = clone(run, enemy, 'pack-second', p.x + 85, p.y + 6)
+  const boss = clone(run, enemy, 'pack-boss', p.x + 120, p.y - 6)
+  boss.role = 'boss'
+  const hits = spyMoon(run)
+  const x0 = p.x, before = [enemy, second, boss].map(e => [e.x, e.y])
+  const action = cast(run, 'sj_moon'); until(run, action)
+  delete run._damageEnemy
+  assert.deepEqual([enemy, second, boss].map(e => [e.x, e.y]), before, 'nobody pushed')
+  near(enemy.x - p.x, p.radius + enemy.radius, 1, 'stopped at the first one\'s edge')
+  assert.ok(p.x - x0 < MOON_DASH.length)
+  const of = (target, segment) => hits.filter(h => h.target === target && h.segment === segment)
+  assert.equal(of(enemy.id, 'dash').length, 1, 'the first one takes the dash')
+  assert.equal(of(second.id, 'dash').length, 0, 'damage only up to the stop point')
+  assert.equal(of(boss.id, 'dash').length, 0)
+  for (const e of [enemy, second, boss]) assert.equal(of(e.id, 'slash').length, 1, `${e.id} slashed`)
 })
 test('(q) the 玄月斩 dash stops at the map edge and at a pillar', () => {
   {
@@ -426,7 +461,7 @@ test('(q) the 玄月斩 dash stops at the map edge and at a pillar', () => {
     for (const e of run.state.enemies) e.x = p.x - 600
     p.x = XMAX - 60; p.faceX = 1
     const target = run.state.enemies[0]; target.x = XMAX - 10; target.y = p.y
-    const action = cast(run, 'sj_moon'); until(run, action)
+    const action = cast(run, 'sj_moon'); clearAfterLock(run, action, target); until(run, action)
     assert.ok(p.x <= XMAX + 1e-6 && p.x > XMAX - 40, `stopped at the edge: ${p.x}`)
   }
   {
@@ -437,7 +472,7 @@ test('(q) the 玄月斩 dash stops at the map edge and at a pillar', () => {
     for (const other of run.state.enemies) if (other !== enemy) other.x = p.x - 400
     const room = clipPillars(p, 1, 0, 90, p.radius)
     assert.ok(room > 20 && room < 80, `setup leaves less than one dash before the pillar: ${room}`)
-    const x0 = p.x, action = cast(run, 'sj_moon'); until(run, action)
+    const x0 = p.x, action = cast(run, 'sj_moon'); clearAfterLock(run, action, enemy); until(run, action)
     assert.ok(p.x - x0 <= room + 1e-6, 'never enters the pillar')
     assert.ok(p.x - x0 > room - 1, 'reaches the pillar')
     assert.ok(clearPillars(p, p.radius - 1e-6))

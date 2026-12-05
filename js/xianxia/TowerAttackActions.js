@@ -28,8 +28,9 @@ export function startSkillAction(actions, time, duration, skill, basicReady, cas
 // 2026-12 用户确认：剑破虚空移除突进、改为原地蓄力0.5秒，整招含收招仍锁摇杆；玄月斩蓄力→突进→斩击，逐月斩蓄力0.5秒后三连斩，整招锁摇杆。
 export const MOVEMENT_LOCKED_SKILLS = Object.freeze(['sj_moon_triple', 'sj_arc', 'evo_tiandi', 'sj_cross', 'sj_line', 'sj_moon'])
 // 2026-12 用户确认：玄月斩蓄力后向前突进约90（突进距离中），蓄力结束到出刀之间匀速走完；沿用原剑破虚空突进规则：
-// 穿过所有怪（含Boss），碰到墙、石柱、地图边缘停在碰撞点；途中照常受击，受击不打断。伤害分两段、总伤害不变：
+// 碰到墙、石柱、地图边缘停在碰撞点；途中照常受击，受击不打断。伤害分两段、总伤害不变：
 // 突进途中碰到的怪受 share（30%），到位后的斩击受其余70%；每段对同一只怪最多一次。
+// 2026-12 用户试玩后选方案1：碰到路线上的第一只怪（含Boss与Boss召唤物）就停在它面前，不推不穿；路上没有怪时走满90。
 export const MOON_DASH = Object.freeze({ length: 90, share: .3 })
 export function movementLocked(actions, time) {
   const c = actions?.current

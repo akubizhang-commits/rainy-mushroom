@@ -1,5 +1,5 @@
 'use strict';
-// 2026-12 用户确认：玄月斩先短暂蓄力（0.2秒）→突进约90（穿过怪含Boss，途中碰到的怪受30%）→到位斩击（70%）；
+// 2026-12 用户确认：玄月斩先短暂蓄力（0.2秒）→突进最多90（试玩后改：碰到路线上第一只怪即停在它面前，被碰到的怪受30%，含Boss）→到位斩击（70%）；
 // 逐月斩蓄力0.5秒后原地三连斩；剑破虚空移除突进，原地蓄力0.5秒后穿刺。三招整招锁摇杆；受击不打断，死亡取消。
 // 蓄力沿用出刀前的起手帧（定在举剑帧）并在剑身聚起墨风剑气，不花额度。
 // Real Cocos web build in the training arena at 1280×720 and 844×390, both facings.
@@ -56,7 +56,7 @@ function install(){
    run._enemyActions=function(incoming,old){proto._enemyActions.call(this,incoming,old);if(once){once=false;incoming.push({id:'charge-review-hit',damage:5,damageType:'physical'})}}},
   state(){
    const s=h.run.state,a=h.characterArt,f=a.body?.spriteFrame,act=T.action,p=s.player;
-   return {t:act?s.time-act.startedAt:null,time:s.time,px:p.x,py:p.y,hp:p.hp,current:s.actions.current?.skill??null,
+   return {t:act?s.time-act.startedAt:null,time:s.time,px:p.x,py:p.y,pr:p.radius,hp:p.hp,current:s.actions.current?.skill??null,
     base:a.frames.indexOf(f),triple:a.tripleFrames.indexOf(f),scaleX:a.root?.scale.x,angle:a.root?.angle,active:a.root?.active,
     charge:a.attack?.charge===undefined?null:a.attack.charge-(act?.startedAt??0),
     qiPaths:a.chargeQi?.impl?.paths?.length??a.chargeQi?.impl?._paths?.length??null,
@@ -103,9 +103,9 @@ async function runViewport(browser,port,viewport,report){
  const result={viewport:tag,moon:{},triple:{},line:{},screenshots:shots};
  for(const face of [1,-1]){
   const side=face>0?'right':'left';
-  // 玄月斩: charge → dash 90 through a boss (aimed, nearest) and a normal monster → slash; hit mid-dash; pause both phases.
+  // 玄月斩: charge → dash stops at the first (aimed, nearest) monster → slash hits it and the boss behind; hit mid-dash; pause both phases.
   await ev(face=>{const T=window.__charge;
-   T.arena({active:{sj_moon:1},face,bodies:[{id:'boss',dx:50,dy:0,role:'boss',radius:10},{id:'normal',dx:70,dy:-26},{id:'far',dx:200,dy:0}]});
+   T.arena({active:{sj_moon:1},face,bodies:[{id:'first',dx:80,dy:0,radius:10},{id:'boss',dx:150,dy:0,role:'boss'}]});
    T.cast('sj_moon');window.__charge.hold=true;window.__towerTest.host.run.setInput(0,1);},face);
   const x0=await ev(()=>window.__charge.state());
   const charge=await ev(()=>window.__charge.until(.15));
@@ -135,18 +135,19 @@ async function runViewport(browser,port,viewport,report){
   const end=await ev(()=>window.__charge.finish());
   const hits=await ev(()=>window.__charge.hits);
   const dx=(end.px-x0.px)*face;
-  assert.ok(dx>=90-1e-6&&dx<=170,'dash ≈90 (+ carry-on past a body) '+dx);
+  const stop=80-end.pr-10;
+  near(dx,stop,1,'dash stops at the first monster\'s edge');
   near(end.lastIn.py,x0.py,1e-9,'locked all action');
   assert.equal(await ev(()=>window.__charge.moved.y),0,'玄月斩: no joystick movement on any tick of the action');
   for(const e of end.enemies){const b=x0.enemies.find(o=>o.id===e.id);near(e.x,b.x,1e-9,e.id+' not pushed');near(e.y,b.y,1e-9,e.id+' not pushed')}
   const of=(id,seg)=>hits.filter(h=>h.target===id&&h.segment===seg);
-  assert.equal(of('boss','dash').length,1,'boss takes the dash segment '+JSON.stringify(hits));
-  assert.equal(of('normal','dash').length,1,'normal takes the dash segment');
-  assert.equal(of('far','dash').length,0);
-  assert.equal(of('far','slash').length,1,'far target takes the slash');
+  assert.equal(of('first','dash').length,1,'the first monster takes the dash segment '+JSON.stringify(hits));
+  assert.equal(of('first','slash').length,1,'and the slash: full 30%+70%');
+  assert.equal(of('boss','dash').length,0,'no dash damage past the stop point');
+  assert.equal(of('boss','slash').length,1,'the boss behind takes the slash');
   const started=end.time-end.t;
   for(const h of hits.filter(h=>h.segment==='dash'))assert.ok(h.t-started>.2&&h.t-started<=18/60+1e-9,'dash hits inside the dash window');
-  near(of('normal','dash')[0].damage*.7,of('far','slash')[0].damage*.3,1e-6,'30/70 split');
+  near(of('first','dash')[0].damage*.7,of('first','slash')[0].damage*.3,1e-6,'30/70 split');
   const resumed=await ev(()=>{const T=window.__charge,h=window.__towerTest.host,s=h.run.state,y=s.player.y;T.go();T.tick();T.tick();T.done();h.run.pause();h.draw();return s.player.y-y});
   assert.ok(Math.abs(resumed)>0,'joystick works after the action');
   result.moon[side]={x0:x0.px,charge,dash,slash,recovery:rec,end,dx,hits};
