@@ -1,5 +1,6 @@
 'use strict';
 // 2026-12-05 用户确认：程序动作补强（不花额度）。真实 Cocos 网页构建，演武场，1280×720 与 844×390：
+// 第二档：剑破虚空突进穿刺（真实前冲180、穿怪、途中无敌、遇石柱停），剑指召剑。
 // 第二档：站立待机循环、普攻正反手交替（画面0.33秒，出刀帧在判定时刻）。
 // 待机呼吸、摇杆一推就跑且步频随速度变化、受击闪色后仰、御剑倾斜与转身（人和脚下飞剑同步）、惊鸿剑有身体动作、死亡倒地淡出后才结算。
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
@@ -32,7 +33,7 @@ function install(){
    const a=h.characterArt,c=a.body?.color,sword=h.flightLayer&&h.flightLayer.children[0]?.children[0];
    return {mode:a.mode,base:a.frames.indexOf(a.body?.spriteFrame),scaleX:a.root?.scale.x,scaleY:a.root?.scale.y,angle:a.root?.angle,
     x:a.root?.position.x,y:a.root?.position.y,active:a.root?.active,color:c?[c.r,c.g,c.b]:null,runClock:a.runClock,
-    swordAngle:sword?.angle,idleLoop:a.extra.idle?.frames.indexOf(a.body?.spriteFrame)??-1,back:a.extra.backhand?.frames.indexOf(a.body?.spriteFrame)??-1,opacity:a.fade?.opacity,defeat:a.defeatProgress,screen:h.screen};
+    swordAngle:sword?.angle,idleLoop:a.extra.idle?.frames.indexOf(a.body?.spriteFrame)??-1,lunge:a.extra.lunge?.frames.indexOf(a.body?.spriteFrame)??-1,command:a.extra.command?.frames.indexOf(a.body?.spriteFrame)??-1,back:a.extra.backhand?.frames.indexOf(a.body?.spriteFrame)??-1,opacity:a.fade?.opacity,defeat:a.defeatProgress,screen:h.screen};
   },
   box(){
    const a=h.characterArt,r=document.querySelector('canvas').getBoundingClientRect();
@@ -52,7 +53,7 @@ async function runViewport(browser,port,viewport,report){
  await page.goto(`http://127.0.0.1:${port}/cocos-pilot/build/web-mobile/index.html?ruleset=xianxia&tower=1&smoke=1&playtest=1`);
  await page.waitForFunction(()=>window.__towerTest?.host?.menu);
  await page.evaluate(()=>{const h=window.__towerTest.host;h.enterTraining();h.run.pause();h.run.state.loadout.passive={sj_flight:1};h.draw()});
- await page.waitForFunction(()=>{const h=window.__towerTest.host,a=h.characterArt;return a?.frames?.length>0&&h.flightSwordArt?.ready&&a.extra.idle?.frames.length&&a.extra.backhand?.frames.length});
+ await page.waitForFunction(()=>{const h=window.__towerTest.host,a=h.characterArt;return a?.frames?.length>0&&h.flightSwordArt?.ready&&a.extra.idle?.frames.length&&a.extra.backhand?.frames.length&&a.extra.lunge?.frames.length&&a.extra.command?.frames.length});
  await page.evaluate(install);
  const shoot=async(name,crop=true)=>{
   const file=`${tag}-${name}.jpg`,clip=crop?await page.evaluate(()=>window.__polish.box()):undefined;
@@ -91,6 +92,41 @@ async function runViewport(browser,port,viewport,report){
   h.run.pause();h.draw();
  });
  await shoot('basic-backhand-hit');
+ // 1c. 剑破虚空: live dash 180 through a monster, invulnerable, lunge frames; screenshot mid-dash.
+ r.dash=await page.evaluate(()=>{
+  const T=window.__polish,h=window.__towerTest.host,{s,p}=T.arena({enemy:true}),run=h.run,proto=Object.getPrototypeOf(run);
+  const e=s.enemies[0];e.x=p.x+90;e.y=p.y;s.loadout.active={sj_line:1};s.cooldowns={sj_line:0};s.actions.readyAt=1e9;
+  const assist=run._playtestAssist;run._playtestAssist=false;T.play();T.tick();s.cooldowns.sj_line=100;
+  const a=s.actions.current,x0=p.x,ex=e.x,out={skill:a?.skill,frames:[]};window.__dashX0=x0;
+  run._enemyActions=function(incoming,old){proto._enemyActions.call(this,incoming,old);if(s.time>a.releaseAt+1e-9)incoming.push({id:'v-hit',damage:5,damageType:'physical'})};
+  let hpDuring=null;
+  while(s.actions.current===a){T.tick();const t=s.time-a.startedAt;out.frames.push({t,dx:p.x-x0,lunge:T.pose().lunge});
+   if(t>.36&&t<.5&&hpDuring===null){hpDuring=p.hp;}
+   if(Math.abs(t-.43)<.009){run.pause();out.mid=T.pose();h.draw();break}}
+  return {...out,x0,ex,ePassed:e.x,hpStart:p.maxHp,hpDuring,assist};
+ });
+ await page.waitForTimeout(150);
+ await shoot('lunge-mid-dash');
+ r.dashEnd=await page.evaluate(()=>{
+  const T=window.__polish,h=window.__towerTest.host,s=h.run.state,p=s.player,a=s.actions.current;T.play();
+  while(s.actions.current===a)T.tick();delete h.run._enemyActions;h.run.pause();h.draw();
+  return {dx:p.x-window.__dashX0,hp:p.hp,x:p.x};
+ });
+ assert.equal(r.dash.skill,'sj_line');
+ assert.ok(r.dash.frames.every(f=>f.lunge>=0),'lunge atlas drawn through the action '+JSON.stringify(r.dash.frames.slice(0,3)));
+ assert.ok(r.dash.mid.lunge>=6,'mid-dash holds the extended lunge');
+ assert.ok(Math.abs(r.dash.frames.at(-1).dx-120)<25,'about two thirds of the 180 dash at 0.43 s '+r.dash.frames.at(-1).dx);
+ assert.equal(r.dash.ePassed,r.dash.ex,'monster passed through, not pushed');
+ assert.equal(r.dash.hpDuring,r.dash.hpStart,'no damage during the dash');
+ assert.ok(Math.abs(r.dashEnd.dx-180)<1e-6,'one 180 dash '+r.dashEnd.dx);
+ // 1d. 剑指召剑 on 御剑术 at the hold.
+ r.command=await page.evaluate(()=>{
+  const T=window.__polish,h=window.__towerTest.host,{s}=T.arena(),a=h.characterArt;
+  a.observeCast({skill:'sj_yujian',startedAt:s.time,releaseAt:s.time+.3,endsAt:s.time+.6,dirX:1,dirY:0});
+  s.time+=.3;h.draw();return T.pose();
+ });
+ assert.ok(r.command.command>=0,'sword-finger atlas drawn');
+ await shoot('command-point');
  // 2. A light push already runs; stride clock scales with actual speed.
  r.run=await page.evaluate(()=>{
   const T=window.__polish,h=window.__towerTest.host,{s}=T.arena(),out={};
@@ -133,9 +169,9 @@ async function runViewport(browser,port,viewport,report){
  r.jinghong=await page.evaluate(()=>{
   const T=window.__polish,h=window.__towerTest.host,{s}=T.arena(),a=h.characterArt;
   a.observeCast({skill:'sj_jinghong',startedAt:s.time,releaseAt:s.time+.3,dirX:1,dirY:0});
-  s.time+=.2;h.draw();return {style:a.attack?.style,seal:a.sealFrames.indexOf(a.body.spriteFrame)};
+  s.time+=.2;h.draw();return {style:a.attack?.style,command:a.extra.command.frames.indexOf(a.body.spriteFrame)};
  });
- assert.equal(r.jinghong.style,'command');assert.ok(r.jinghong.seal>=0,'drawn from the gesture atlas');
+ assert.equal(r.jinghong.style,'command');assert.ok(r.jinghong.command>=0,'drawn from the sword-finger atlas');
  await shoot('jinghong-gesture');
  // 6. Death: the host's own frame loop holds the fall, then shows the result.
  await page.evaluate(()=>{const T=window.__polish,{p}=T.arena();T.play();p.hp=0});

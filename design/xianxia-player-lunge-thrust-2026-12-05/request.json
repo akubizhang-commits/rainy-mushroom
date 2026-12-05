@@ -1,0 +1,38 @@
+{
+  "model": "model_pruna-p-video-2-pro",
+  "team": "team_Ur9UBLcjfvXmu2iaNKV7cFVh",
+  "project": "proj_k6xCHLGuh1JrUQ7Vzo8vsZYV",
+  "reference": {
+    "asset": "asset_KJ3LZ3AXDZ4hKZLKaKSJB5ks",
+    "file": "design/xianxia-player-triple-slash-2026-12-02/reference-padded.png"
+  },
+  "parameters": {
+    "duration": 5,
+    "resolution": "480p",
+    "mode": "cost",
+    "promptUpsampler": false
+  },
+  "date": "2026-12-05",
+  "purpose": "A2 lunge thrust for 剑破虚空 (tier 2 #3)",
+  "results": [
+    {
+      "seed": 202612053,
+      "job": "job_7vKCcsLJX1ZyP4DYAjR2AkCN",
+      "asset": "asset_7XZgVKQNRYEPiMKiqin8SRGx",
+      "video": "thrust-v1.mp4",
+      "cost": "10 CU",
+      "used": true,
+      "reviewNote": "43-50 right-facing draw-back with the blade level; 52-58 crouches and turns; 59-100 a clean lunge but thrusting LEFT; 100-112 recovers facing the camera. Used 43-50 as is and 58-104 horizontally mirrored."
+    },
+    {
+      "seed": 202612054,
+      "job": "job_rqvwshUiX4cftKDhUSS426mV",
+      "asset": "asset_j75PqQxZ7Mcy9j15Y4TpRZDA",
+      "video": "thrust-v2.mp4",
+      "cost": "10 CU",
+      "used": false,
+      "prompt": "Same reference; stricter right-facing rule ('the sword always points to the RIGHT ...'), fencer's lunge wording.",
+      "reviewNote": "Sword points right only while standing (10-49); the lunge itself (73-106) again thrusts LEFT with the body turned, plus a green smear at 76-82. Not used; kept for reuse."
+    }
+  ]
+}

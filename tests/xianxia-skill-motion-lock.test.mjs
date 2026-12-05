@@ -63,8 +63,8 @@ test('(a) 逐月斩 is the fast 0.58 s combo; 流云斩 is 0.65 s; 一剑开天 
   const cross = castActionTiming('sj_cross', 2, 0)
   assert.deepEqual(cross.releases, [11 / 60, 21 / 60])
   assert.equal(cross.duration, 26 / 60)
-  assert.deepEqual([...MOVEMENT_LOCKED_SKILLS], ['sj_moon_triple', 'sj_arc', 'evo_tiandi', 'sj_cross'])
-  assert.equal(movementLocked({ current: { skill: 'sj_line', endsAt: 2 } }, 1), false)
+  assert.deepEqual([...MOVEMENT_LOCKED_SKILLS], ['sj_moon_triple', 'sj_arc', 'evo_tiandi', 'sj_cross', 'sj_line'])
+  assert.equal(movementLocked({ current: { skill: 'sj_line', endsAt: 2 } }, 1), true)
   assert.equal(movementLocked({ current: { skill: 'sj_arc', endsAt: 2 } }, 1), true)
   assert.equal(movementLocked({ current: { skill: 'sj_arc', endsAt: 2 } }, 2), false)
   assert.equal(movementLocked({ current: null }, 1), false)
@@ -87,18 +87,18 @@ for (const [id, evolution] of [['sj_moon_triple', null], ['sj_arc', null], ['sj_
   })
 }
 
-for (const id of ['sj_line']) {
-  test(`(b) ${id} still moves during its action`, () => {
-    const { run, enemy } = fixture({ [id]: 10 })
-    enemy.x = run.state.player.x + 90
-    run.setInput(0, 1)
-    const action = cast(run, id)
-    const y = run.state.player.y
-    run.advance(STEP); run.advance(STEP)
-    assert.equal(run.state.actions.current, action)
-    assert.ok(run.state.player.y > y, `${id} keeps today's movement`)
-  })
-}
+// 2026-12-05 用户确认：剑破虚空也整招锁摇杆（含突进与收招），摇杆不能移动或转身。
+test('(b) sj_line locks the joystick through its dash and recovery', () => {
+  const { run, enemy } = fixture({ sj_line: 10 })
+  enemy.x = run.state.player.x + 90
+  const action = cast(run, 'sj_line')
+  run.setInput(0, 1)
+  for (run.advance(STEP); run.state.actions.current === action; run.advance(STEP))
+    assert.notEqual(run.state.player.faceY, 1, 'joystick cannot turn the player')
+  const y = run.state.player.y
+  run.advance(STEP); run.advance(STEP)
+  assert.ok(run.state.player.y > y, 'movement resumes after endsAt')
+})
 
 test('(c) 流云斩 steps 14 per cut inside each cut window; 逐月斩 stays in place and pushes nothing', () => {
   const { run, enemy } = fixture({ sj_arc: 10 })
@@ -336,4 +336,89 @@ test('(o) 双月斩 sword burst triggers once per cast', () => {
   const casts = (run.state.swordBurstCasts || []).filter(c => c.id.startsWith('sj_cross:'))
   assert.equal(casts.length, 1)
   assert.equal(charges.length, 1)
+})
+// 2026-12-05 用户确认：剑破虚空第一刺出刀后0.15秒向前突进180，穿过所有怪（含Boss），墙、石柱、地图边缘停在碰撞点；
+// 突进途中不受伤害，被定身时只原地出刀；剑气仍从起点打满原射程，后续穿刺沿第一刺剑路。
+const dashAt = (run, action) => action.startedAt + castActionTiming('sj_line', action.hits, action.speed).releases[0]
+test('(n) 剑破虚空 dashes 180 after its first thrust, through a normal monster and a boss without shoving them', () => {
+  const { run, enemy } = fixture({ sj_line: 1 })
+  const p = run.state.player
+  // The boar boss stands wider (≈85 with the player): clear of both the start and the 180 landing point.
+  const boss = clone(run, enemy, 'dash-boss', p.x + 88, p.y)
+  boss.role = 'boss'
+  enemy.x = p.x + 50
+  for (const other of run.state.enemies) if (other !== enemy && other !== boss) other.x = p.x - 600
+  run.state.pending = []; run.state.reserved = []
+  const x0 = p.x, ex = enemy.x, bx = boss.x
+  const hits = []
+  const proto = Object.getPrototypeOf(run)
+  run._damageEnemy = function (hit, ...rest) { if (hit.source === 'sj_line') hits.push(hit.target); return proto._damageEnemy.call(this, hit, ...rest) }
+  const action = cast(run, 'sj_line')
+  const from = dashAt(run, action)
+  while (run.state.time + 1e-9 < from) { run.advance(STEP); assert.equal(p.x, x0, 'no travel during the windup') }
+  until(run, action)
+  delete run._damageEnemy
+  near(p.x - x0, 180, 1e-6, 'one 180 dash')
+  // Landing inside a body carries on just past it instead.
+  assert.ok(run.state.enemies.every(e => Math.hypot(e.x - p.x, e.y - p.y) > p.radius + e.radius))
+  assert.deepEqual([enemy.x, boss.x], [ex, bx], 'monsters, boss included, are passed through, not pushed')
+  assert.ok(hits.includes(enemy.id) && hits.includes(boss.id), 'the qi from the start point hits everything passed')
+})
+test('(o) the dash stops at the map edge and at a pillar', () => {
+  {
+    const { run } = fixture({ sj_line: 1 })
+    const p = run.state.player
+    for (const e of run.state.enemies) e.x = p.x - 600
+    p.x = XMAX - 60; p.faceX = 1
+    const target = run.state.enemies[0]; target.x = XMAX - 10; target.y = p.y
+    const action = cast(run, 'sj_line'); until(run, action)
+    assert.ok(p.x <= XMAX + 1e-6 && p.x > XMAX - 40, `stopped at the edge: ${p.x}`)
+  }
+  {
+    const { run, enemy } = fixture({ sj_line: 1 }, null, true, { arenaVersion: 1 })
+    const p = run.state.player
+    Object.assign(p, { x: -37 - p.radius - 100, y: 320 })
+    Object.assign(enemy, { x: p.x + 70, y: 320 })
+    for (const other of run.state.enemies) if (other !== enemy) other.x = p.x - 400
+    const room = clipPillars(p, 1, 0, 180, p.radius)
+    assert.ok(room > 60 && room < 120, `setup leaves less than one dash before the pillar: ${room}`)
+    const x0 = p.x, action = cast(run, 'sj_line'); until(run, action)
+    assert.ok(p.x - x0 <= room + 1e-6, 'never enters the pillar')
+    assert.ok(clearPillars(p, p.radius - 1e-6))
+  }
+})
+test('(p) no damage lands during the dash; a hit right after it lands normally', () => {
+  const { run, enemy } = fixture({ sj_line: 1 })
+  const p = run.state.player
+  enemy.x = p.x + 400
+  run._playtestAssist = false
+  const action = cast(run, 'sj_line')
+  const from = dashAt(run, action), proto = Object.getPrototypeOf(run)
+  while (run.state.time + 1e-9 < from) run.advance(STEP)
+  // Every tick from the dash on carries a landed monster hit.
+  run._enemyActions = function (incoming, old) { proto._enemyActions.call(this, incoming, old); incoming.push({ id: 'dash-hit', damage: 20, damageType: 'physical' }) }
+  const hp = p.hp
+  while (run.state.time + 1e-9 < from + .15) { run.advance(STEP); assert.equal(p.hp, hp, `invulnerable at ${run.state.time}`) }
+  run.advance(STEP); run.advance(STEP)
+  delete run._enemyActions
+  assert.ok(p.hp < hp, 'invulnerability ends with the dash')
+})
+test('(q) a rooted 剑破虚空 thrusts in place and stays hittable; mid-dash snapshots validate and resume exactly', () => {
+  {
+    const { run, enemy } = fixture({ sj_line: 1 })
+    const p = run.state.player
+    enemy.x = p.x + 300
+    run.state.monsterControl.rootUntil = run.state.time + 2
+    const x0 = p.x, action = cast(run, 'sj_line'); until(run, action)
+    assert.equal(p.x, x0)
+  }
+  const { run, enemy } = fixture({ sj_line: 10 }, null, false)
+  enemy.x = run.state.player.x + 300
+  const action = cast(run, 'sj_line')
+  const from = dashAt(run, action)
+  while (run.state.time + 1e-9 < from + .07) run.advance(STEP)
+  assert.equal(validateTowerSnapshot(run.snapshot()), true)
+  const restored = TowerRun.restore(run.snapshot())
+  for (let i = 0; i < 40; i++) { run.advance(STEP); restored.advance(STEP) }
+  assert.deepEqual(restored.snapshot(), run.snapshot())
 })

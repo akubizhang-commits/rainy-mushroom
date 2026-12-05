@@ -328,3 +328,33 @@ test('live basic swings alternate forehand and backhand; a restored swing defaul
  s.time=40.1;art.draw(parent,s,0,0,true)
  assert.ok(art.frames.includes(art.body.spriteFrame),'riding backhand falls back to the base atlas')
 })
+// 2026-12-05 用户确认：剑破虚空用突进穿刺图集；御剑术、惊鸿剑、万剑归宗在地面用剑指召剑，御剑时仍掐剑诀。
+test('剑破虚空 draws the lunge atlas on foot and keeps the riding slash in flight',()=>{
+ const {art,parent,s,requests}=fixture()
+ answer(requests,'tower-character/lunge-thrust',extraAtlas('lungeThrust',6,{fps:12,loop:false,hitFrame:2}))
+ const lunge=art.extra.lunge
+ s.actions={current:{skill:'sj_line',startedAt:10,releaseAt:10.35,endsAt:10.58,dirX:1,dirY:0,hits:1,speed:0}}
+ s.time=10.35;art.draw(parent,s,0,0,false);assert.strictEqual(art.body.spriteFrame,lunge.frames[2],'hit frame on release')
+ assert.equal(art.root.angle,0,'the authored lunge drops the procedural lean')
+ s.time=10.57;art.draw(parent,s,0,0,false);assert.strictEqual(art.body.spriteFrame,lunge.frames[5])
+ s.loadout={passive:{sj_flight:1}};s.time=10.35;art.draw(parent,s,0,0,true)
+ assert.ok(art.frames.includes(art.body.spriteFrame),'riding keeps the base atlas')
+})
+test('command skills point the sword finger on foot through windup, hold and recovery',()=>{
+ const {art,parent,s,seal,requests}=fixture()
+ answer(requests,'tower-character/seal-actions',seal)
+ const atlas=extraAtlas('commandHold',9,{fps:12,loop:true})
+ atlas.clips={commandWindup:{frames:[0,1,2],fps:12,loop:false},commandHold:{frames:[3,4,5],fps:12,loop:true},commandRecovery:{frames:[6,7,8],fps:12,loop:false}}
+ answer(requests,'tower-character/sword-finger',atlas)
+ const cmd=art.extra.command
+ for(const skill of ['sj_yujian','sj_jinghong','evo_wanjian']){
+  art.attack=null
+  art.observeCast({skill,startedAt:20,releaseAt:20.3,endsAt:20.6,dirX:-1,dirY:0})
+  s.time=20.01;art.draw(parent,s,0,0,false);assert.strictEqual(art.body.spriteFrame,cmd.frames[0],skill+' windup')
+  assert.ok(art.root.scale.x<0,'left facing mirrors')
+  s.time=20.3;art.draw(parent,s,0,0,false);assert.ok([3,4,5].map(i=>cmd.frames[i]).includes(art.body.spriteFrame),skill+' hold at release')
+  s.time=20.59;art.draw(parent,s,0,0,false);assert.strictEqual(art.body.spriteFrame,cmd.frames[8],skill+' recovery')
+ }
+ s.loadout={passive:{sj_flight:1}};art.observeCast({skill:'sj_yujian',startedAt:30,releaseAt:30.3,endsAt:30.6,dirX:1,dirY:0})
+ s.time=30.3;art.draw(parent,s,0,0,true);assert.ok(art.sealFrames.includes(art.body.spriteFrame),'riding keeps the seal')
+})

@@ -3591,6 +3591,8 @@ for (const [rank, pulses] of [[1,1],[6,2],[10,3]]) {
     enemy.hp=enemy.maxHp=1e8; enemy.moveSpeed=0
     enemy.ai.readyAt=enemy.ai.graceUntil=enemy.ai.entryUntil=1e8
     s.enemies=[enemy]; s.pending=[]; s.reserved=[]; s.drops=[]; s.wavePlanned=1; s.waveKilled=0
+    // 2026-12-05：突进后贴近目标，关掉普攻以只观察剑破虚空本身。
+    s.actions.readyAt=1e9
     art.reset()
     const events=[], impacts=new Map(), poses=[]
     let savedAction=null

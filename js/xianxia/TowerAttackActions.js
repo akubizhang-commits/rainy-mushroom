@@ -25,7 +25,11 @@ export function startSkillAction(actions, time, duration, skill, basicReady, cas
 }
 // 2026-12-03 用户确认：只有带脚步或僵直的动作锁摇杆（逐月斩原地三连斩、流云斩踏步三连斩、一剑开天掐剑诀；2026-12-04 调整），
 // 整个动作含收招都不能移动；其余技能保持原样。2026-12-05 双月斩改为原地连挥两剑，同样锁摇杆。按招式 id 判断：进化后的一剑开天是 evo_tiandi，普通剑破虚空不锁。
-export const MOVEMENT_LOCKED_SKILLS = Object.freeze(['sj_moon_triple', 'sj_arc', 'evo_tiandi', 'sj_cross'])
+// 2026-12-05 用户确认：剑破虚空出刀时向前突进，整招含收招锁摇杆。
+export const MOVEMENT_LOCKED_SKILLS = Object.freeze(['sj_moon_triple', 'sj_arc', 'evo_tiandi', 'sj_cross', 'sj_line'])
+// 2026-12-05 用户确认：剑破虚空在第一刺出刀那一刻向前突进180，0.15秒走完（约1200/秒）；
+// 穿过所有怪（含Boss），碰到墙、石柱、地图边缘停在碰撞点；突进途中不受伤害。剑气仍从起点打满原射程。
+export const LINE_DASH = Object.freeze({ length: 180, time: .15 })
 export function movementLocked(actions, time) {
   const c = actions?.current
   return !!c && MOVEMENT_LOCKED_SKILLS.includes(c.skill) && time + 1e-9 < c.endsAt

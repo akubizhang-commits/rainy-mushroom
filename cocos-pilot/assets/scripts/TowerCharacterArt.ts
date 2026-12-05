@@ -24,7 +24,9 @@ const FLIGHT_LEAN = 6, FLIGHT_TURN = .12;
 // 2026-12-05 用户确认：普攻画面放宽到0.33秒（原0.2秒），出刀帧仍在判定那一刻，多出的时间给收招。
 const BASIC_PRESENTATION = 5 / 3;
 // Optional authored clips on the shared 256×384 ground cell and foot anchor.
-const EXTRA_CLIPS = {idle:{path:'tower-character/idle-loop',clip:'idle'},backhand:{path:'tower-character/backhand-slash',clip:'backhandSlash'}} as const;
+const EXTRA_CLIPS = {idle:{path:'tower-character/idle-loop',clip:'idle'},backhand:{path:'tower-character/backhand-slash',clip:'backhandSlash'},
+ lunge:{path:'tower-character/lunge-thrust',clip:'lungeThrust'},
+ command:{path:'tower-character/sword-finger',clip:'commandHold'}} as const;
 type ExtraKey = keyof typeof EXTRA_CLIPS;
 type ExtraArt = {requested:boolean;failed:boolean;atlas:any;image:ImageAsset|null;texture:Texture2D|null;frames:SpriteFrame[]};
 // Derived from the approved HD illustrations by scripts/art/prepare_held_weapons.py.
@@ -238,7 +240,7 @@ export class TowerCharacterArt {
   this.root!.active = true;
   // The saved action clock is authoritative, including after pause/restore.
   this.syncAction(s);
-  if(!this.drawSeal(s,x,groundY,flying)&&!this.drawTriple(s,x,groundY,flying))this.drawGround(s,x,groundY,flying);
+  if(!this.drawCommand(s,x,groundY,flying)&&!this.drawSeal(s,x,groundY,flying)&&!this.drawTriple(s,x,groundY,flying))this.drawGround(s,x,groundY,flying);
   this.lastFace=this.visibleFacing;
   this.applyHurt(s);
   return true;
@@ -253,8 +255,11 @@ export class TowerCharacterArt {
   const attack = this.attack;
   // Authored idle loop and backhand on foot only; riding keeps the planted-feet frames.
   const idleArt = !flying ? this.extraReady('idle') : null;
-  const backArt = !flying && attack?.variant === 'backhand' ? this.extraReady('backhand') : null;
-  const slash = backArt ? backArt.atlas.clips.backhandSlash : (flying ? this.atlas!.clips.flightSlash : null) || this.atlas!.clips.slash;
+  // 2026-12-05 用户确认：剑破虚空用突进穿刺（出刀后人物真实前冲，画面保持弓步）。
+  const backArt = flying ? null : attack?.variant === 'backhand' ? this.extraReady('backhand')
+   : attack?.style === 'thrust' ? this.extraReady('lunge') : null;
+  const slash = backArt ? backArt.atlas.clips[attack?.style === 'thrust' ? 'lungeThrust' : 'backhandSlash']
+   : (flying ? this.atlas!.clips.flightSlash : null) || this.atlas!.clips.slash;
   if (attack && s.time >= attack.start && (!flying || this.atlas!.clips.flightSlash)) {
    const hit = slash.hitFrame!;
    ordinal = s.time < attack.release
@@ -291,7 +296,7 @@ export class TowerCharacterArt {
   this.root!.setScale(face * turnWidth * (this.atlas!.facing === 'left' ? -1 : 1) * scale * (1 - .004 * breath), scale * (1 + .012 * breath), 1);
   // Existing slash frames support each release; these restrained timing/lean
   // accents are procedural staging, not newly authored animation clips.
-  this.root!.angle=name==='slash'&&!flying
+  this.root!.angle=name==='slash'&&!flying&&!art
    ?face*(attack!.style==='heavy'?-5:attack!.style==='thrust'?3:['sweep','triple'].includes(attack!.style)?-2:0)
    :flying&&name!=='slash'?-this.flightLean:0;
   // Belt center measured on the 256×384 ground-action cells. Apply the same
@@ -446,6 +451,30 @@ export class TowerCharacterArt {
   this.drawSword(frame,s.loadout?.weapon,s.loadout?.weaponId,atlas,s.time,false,`seal:${face}:${flying}`);
   return true;
  }
+ /** 2026-12-05 用户确认：御剑术、惊鸿剑、万剑归宗用剑指召剑（地面）；御剑或图集没加载好时仍用掐剑诀。 */
+ private drawCommand(s:any,x:number,groundY:number,flying:boolean):boolean{
+  const a=this.attack,art=flying?null:this.extraReady('command');
+  if(!a||!art||a.style!=='command'||s.time<a.start||s.time>=(a.end??a.release+.2))return false;
+  const end=a.end??a.release+.2,clips=art.atlas.clips;
+  // Same phase split as the seal: gesture completes at 65% of the windup and holds past the release.
+  const recoveryAt=a.release+(end-a.release)*.3,pointAt=a.start+(a.release-a.start)*.65;
+  let clip:any,progress:number;
+  if(s.time<pointAt){clip=clips.commandWindup;progress=(s.time-a.start)/Math.max(1e-8,pointAt-a.start)}
+  else if(s.time<recoveryAt){clip=clips.commandHold;progress=(s.time-pointAt)/Math.max(1e-8,recoveryAt-pointAt)}
+  else{clip=clips.commandRecovery;progress=(s.time-recoveryAt)/Math.max(1e-8,end-recoveryAt)}
+  if(!clip?.frames?.length)return false;
+  const index=clip.frames[Math.min(clip.frames.length-1,Math.max(0,Math.floor(progress*clip.frames.length)))];
+  const frame=art.atlas.frames[index];
+  this.body!.spriteFrame=art.frames[index];
+  const ui=this.body!.node.getComponent(UITransform)!;
+  ui.setContentSize(256,384);ui.setAnchorPoint(art.atlas.anchor[0]/256,1-art.atlas.anchor[1]/384);
+  const face=a.face,scale=RENDER_BODY_HEIGHT/art.atlas.bodyHeight;
+  this.root!.setPosition(x,groundY);this.root!.setScale(face*scale,scale,1);this.root!.angle=0;
+  this.visibleFacing=face;
+  this.waistPosition={x:x+(140-art.atlas.anchor[0])*scale*face,y:groundY+(art.atlas.anchor[1]-201)*scale};
+  this.drawSword(frame,s.loadout?.weapon,s.loadout?.weaponId,art.atlas,s.time,false,`command:${face}`);
+  return true;
+ }
  /** Authored three-cut combo on foot. Riding or a missing atlas keeps the slash fallback per cut. */
  private drawTriple(s:any,x:number,groundY:number,flying:boolean):boolean{
   const a=this.attack,atlas=this.tripleAtlas;
@@ -506,7 +535,7 @@ export class TowerCharacterArt {
   g.lineTo(gx + dy * 8 / scale, gy - dx * 8 / scale); g.stroke();
  }
  private load() {
-  if(this.options.sealActions!==false){this.loadSeal();this.loadTriple();this.loadExtra('idle');this.loadExtra('backhand')}
+  if(this.options.sealActions!==false){this.loadSeal();this.loadTriple();this.loadExtra('idle');this.loadExtra('backhand');this.loadExtra('lunge');this.loadExtra('command')}
   if (this.requested) return;
   this.requested = true;
   const fail = () => { this.failed = true; this.release(); };
@@ -615,10 +644,13 @@ export class TowerCharacterArt {
    ||!a.frames.every((f:any)=>f&&Number.isInteger(f.x)&&Number.isInteger(f.y)&&f.x>=0&&f.y>=0
      &&f.w===256&&f.h===384&&f.x+256<=a.width&&f.y+384<=a.height
      &&pair(f.grip)&&pair(f.guard)&&pair(f.direction)&&Math.hypot(...f.direction)>0))return false;
-  const c=a.clips?.[name];
-  if(!c||!Number.isFinite(c.fps)||c.fps<=0||typeof c.loop!=='boolean'||!Array.isArray(c.frames)||!c.frames.length
-   ||!c.frames.every((i:any)=>Number.isInteger(i)&&i>=0&&i<a.frames.length))return false;
-  return c.loop||Number.isInteger(c.hitFrame)&&c.hitFrame>0&&c.hitFrame<c.frames.length;
+  const names=name==='commandHold'?['commandWindup','commandHold','commandRecovery']:[name];
+  return names.every(n=>{
+   const c=a.clips?.[n];
+   if(!c||!Number.isFinite(c.fps)||c.fps<=0||typeof c.loop!=='boolean'||!Array.isArray(c.frames)||!c.frames.length
+    ||!c.frames.every((i:any)=>Number.isInteger(i)&&i>=0&&i<a.frames.length))return false;
+   return c.loop||names.length>1||Number.isInteger(c.hitFrame)&&c.hitFrame>0&&c.hitFrame<c.frames.length;
+  });
  }
  private releaseTriple(){
   for(const f of this.tripleFrames)f.destroy();

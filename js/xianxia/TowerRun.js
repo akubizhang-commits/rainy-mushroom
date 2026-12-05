@@ -37,7 +37,7 @@ const isNormalSkill = (e, attack) => e.role === 'normal' && !!attack && attack.k
 import { validateWeapon, weaponDamageModifiers, weaponFlatAttack, weaponAttackRange, rollWeaponAttack,
   weaponAttackProfile, weaponElementBonus, weaponFlatMagicAttack, weaponMagicAttackRange } from './TowerWeapons.js'
 import { skillElement } from './TowerWeaponElements.js'
-import { newAttackActions, canStartSkill, startSkillAction, validAttackActions, updateSkillCandidates, nextSkillCandidate, preferLightSkills, HEAVY_SKILLS, movementLocked } from './TowerAttackActions.js'
+import { newAttackActions, canStartSkill, startSkillAction, validAttackActions, updateSkillCandidates, nextSkillCandidate, preferLightSkills, HEAVY_SKILLS, movementLocked, LINE_DASH } from './TowerAttackActions.js'
 import { validateEquipment, ringDamageModifiers, armorModifiers, equipmentDamageMultiplier, equipmentDefenses } from './TowerEquipment.js'
 import { skillCooldown, castActionTiming, equipmentCastSpeed, equipmentAttackProfile } from './TowerSkillTiming.js'
 import { towerEnemyStats, towerEnemyRadius, ENEMY_INCOMING_DAMAGE_MULTIPLIER } from './TowerEnemyStats.js'
@@ -1245,6 +1245,31 @@ export class TowerRun {
     }
     if (length > EPS) this._pushStep({ x: a.dirX, y: a.dirY }, length)
   }
+  // 剑破虚空突进窗口：第一刺出刀起 LINE_DASH.time 秒，完全由已存的动作时钟推出，不新增存档字段。
+  _lineDash() {
+    const s = this.state, a = s.actions?.current
+    if (!a || a.skill !== 'sj_line') return null
+    const from = a.startedAt + castActionTiming(a.skill, a.hits, a.speed).releases[0]
+    const to = from + LINE_DASH.time
+    // This tick covers (time - STEP, time]; it dashes when that interval overlaps the window.
+    const overlap = Math.min(s.time, to) - Math.max(s.time - STEP, from)
+    return overlap > EPS ? { action: a, overlap, last: s.time + EPS >= to } : null
+  }
+  _dashStep(dash) {
+    const s = this.state, p = s.player, a = dash.action
+    const length = LINE_DASH.length / LINE_DASH.time * dash.overlap
+    const advance = t => {
+      const travel = clippedRay(p, a.dirX, a.dirY, t, p.radius, s.arenaVersion)
+      p.x += a.dirX * travel; p.y += a.dirY * travel
+      boundActor(p, s.arenaVersion)
+      return travel
+    }
+    advance(length)
+    if (!dash.last) return
+    // Never finish inside a body: carry on a little past it, or stop where the wall allows.
+    const inside = () => s.enemies.some(e => e.hp > 0 && distance(p, e) < standingDistance(p, e) - EPS)
+    for (let extra = 0; extra < 80 && inside(); extra += 4) if (advance(4) < EPS) break
+  }
   // 2026-12-03 用户确认：被推的怪受墙、石柱、地图边缘或其他怪挡住时停下，玩家也停在贴身处；
   // Boss与Boss召唤的目标物推不动并同样挡住玩家；前面的怪身后的怪会被一起推着走（刚性推链）。
   _pushStep(dir, length) {
@@ -1315,6 +1340,9 @@ export class TowerRun {
     // 2026-12-04 用户确认：定身优先，定身期间流云斩只挥剑，不前进也不推怪。
     if (locked && CUT_STEPS[s.actions.current.skill] && !(control && s.time < control.rootUntil))
       this._cutStep()
+    // Rooted: the thrust still fires in place, without the dash or its invulnerability.
+    const dash = control && s.time < control.rootUntil ? null : this._lineDash()
+    if (dash) this._dashStep(dash)
     const inputPosition = { x: p.x, y: p.y }
     if (s.view?.followPlayer === true) {
       const dx = p.x - oldPlayer.x, dy = p.y - oldPlayer.y
@@ -1335,6 +1363,8 @@ export class TowerRun {
       // A live charge traverses its warned corridor until contact; separating
       // its enlarged art before the swept hurtbox hits would cancel the hit.
       if (e.ai.mode === 'active' && e.ai.attack?.kind === 'charge' && !e.ai.attack.hit) continue
+      // The dash passes through bodies instead of shoving them aside.
+      if (dash) continue
       if (e.ai.attack?.kind === 'charge') this._separateBody(p, e)
       this._separateBody(e, p)
     }
@@ -1370,7 +1400,7 @@ export class TowerRun {
     for (const hit of outgoing) this._damageEnemy(hit)
     tickSwordBursts(this)
     tickArmorEffects(s)
-    if (!this._playtestAssist && p.hp > 0 && s.time + EPS >= s.hurtUntil && incoming.length) {
+    if (!this._playtestAssist && !dash && p.hp > 0 && s.time + EPS >= s.hurtUntil && incoming.length) {
       incoming.sort((a, b) => b.damage - a.damage || a.id.localeCompare(b.id))
       const damage = incoming[0].damage * ENEMY_INCOMING_DAMAGE_MULTIPLIER
         * (1 - Math.min(.18, this._passive('vajra', 'reduction')))
@@ -1663,7 +1693,8 @@ export class TowerRun {
       p.faceX = c.dirX; p.faceY = c.dirY
       if (s.actions.current) { s.actions.current.dirX = c.dirX; s.actions.current.dirY = c.dirY }
       // 2026-11-29 用户要求：九天雷火剑阵从起阵起就固定在施放处，不随角色移动；其余技能的起手仍跟随角色。
-      const anchored = form.id === 'sj_qinglian'
+      // 2026-12-05：剑破虚空突进后，后续穿刺仍沿第一刺的剑路（起点与方向都锁定），穿过的怪照样吃满。
+      const anchored = form.id === 'sj_qinglian' || form.id === 'sj_line' && c.pulseIndex > 0
       if (!anchored) { c.x = p.x; c.y = p.y }
       const effect = s.effects.find(e => e.id === c.windupEffectId)
       if (effect) Object.assign(effect, { x: c.x, y: c.y, dirX: c.dirX, dirY: c.dirY,
@@ -1875,7 +1906,7 @@ export class TowerRun {
       this._effect('arc', p.x, p.y, form.radius, { ...formGeometry(form, c.pulseIndex, s.time),
         faceX: dir.x, faceY: dir.y, dirX: dir.x, dirY: dir.y, targetIds: targets.map(e => e.id) })
     } else if (id === 'sj_line') {
-      c.x = p.x; c.y = p.y
+      if (c.pulseIndex === 0) { c.x = p.x; c.y = p.y }
       const reach = clippedRay(c, dir.x, dir.y, form.reach, form.width / 2, s.arenaVersion)
       const end = { x: c.x + dir.x * reach, y: c.y + dir.y * reach }
       const targets = this._targets(c, reach + form.width / 2)

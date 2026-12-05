@@ -9,6 +9,8 @@
       "screenshots": [
         "1280x720-idle-loop.jpg",
         "1280x720-basic-backhand-hit.jpg",
+        "1280x720-lunge-mid-dash.jpg",
+        "1280x720-command-point.jpg",
         "1280x720-hurt-flash.jpg",
         "1280x720-flight-mid-turn.jpg",
         "1280x720-flight-lean-left.jpg",
@@ -33,6 +35,8 @@
           ],
           "runClock": 0,
           "idleLoop": 8,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -53,6 +57,8 @@
           ],
           "runClock": 0,
           "idleLoop": 0,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -73,6 +79,8 @@
           ],
           "runClock": 0,
           "idleLoop": 8,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -93,6 +101,8 @@
           ],
           "runClock": 0,
           "idleLoop": 20,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -116,6 +126,8 @@
           ],
           "runClock": 0,
           "idleLoop": -1,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle",
@@ -128,7 +140,7 @@
           "base": -1,
           "scaleX": 0.675,
           "scaleY": 0.675,
-          "angle": -2,
+          "angle": 0,
           "x": 0,
           "y": -12,
           "active": true,
@@ -139,6 +151,8 @@
           ],
           "runClock": 0,
           "idleLoop": -1,
+          "lunge": -1,
+          "command": -1,
           "back": 10,
           "defeat": null,
           "screen": "battle",
@@ -162,6 +176,8 @@
           ],
           "runClock": 0,
           "idleLoop": -1,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle",
@@ -169,6 +185,196 @@
           "end": 0.3333333333333335
         }
       ],
+      "dash": {
+        "skill": "sj_line",
+        "frames": [
+          {
+            "t": 0.016666666666666666,
+            "dx": 0,
+            "lunge": 0
+          },
+          {
+            "t": 0.03333333333333334,
+            "dx": 0,
+            "lunge": 0
+          },
+          {
+            "t": 0.05,
+            "dx": 0,
+            "lunge": 0
+          },
+          {
+            "t": 0.06666666666666667,
+            "dx": 0,
+            "lunge": 1
+          },
+          {
+            "t": 0.08333333333333334,
+            "dx": 0,
+            "lunge": 1
+          },
+          {
+            "t": 0.1,
+            "dx": 0,
+            "lunge": 1
+          },
+          {
+            "t": 0.11666666666666667,
+            "dx": 0,
+            "lunge": 2
+          },
+          {
+            "t": 0.13333333333333333,
+            "dx": 0,
+            "lunge": 2
+          },
+          {
+            "t": 0.15,
+            "dx": 0,
+            "lunge": 2
+          },
+          {
+            "t": 0.16666666666666666,
+            "dx": 0,
+            "lunge": 2
+          },
+          {
+            "t": 0.18333333333333335,
+            "dx": 0,
+            "lunge": 3
+          },
+          {
+            "t": 0.2,
+            "dx": 0,
+            "lunge": 3
+          },
+          {
+            "t": 0.21666666666666667,
+            "dx": 0,
+            "lunge": 3
+          },
+          {
+            "t": 0.23333333333333334,
+            "dx": 0,
+            "lunge": 4
+          },
+          {
+            "t": 0.25,
+            "dx": 0,
+            "lunge": 4
+          },
+          {
+            "t": 0.26666666666666666,
+            "dx": 0,
+            "lunge": 4
+          },
+          {
+            "t": 0.2833333333333333,
+            "dx": 0,
+            "lunge": 4
+          },
+          {
+            "t": 0.3,
+            "dx": 0,
+            "lunge": 5
+          },
+          {
+            "t": 0.31666666666666665,
+            "dx": 0,
+            "lunge": 5
+          },
+          {
+            "t": 0.3333333333333333,
+            "dx": 0,
+            "lunge": 5
+          },
+          {
+            "t": 0.35,
+            "dx": 0,
+            "lunge": 6
+          },
+          {
+            "t": 0.3666666666666667,
+            "dx": 20,
+            "lunge": 6
+          },
+          {
+            "t": 0.38333333333333336,
+            "dx": 40,
+            "lunge": 7
+          },
+          {
+            "t": 0.4,
+            "dx": 60,
+            "lunge": 8
+          },
+          {
+            "t": 0.4166666666666667,
+            "dx": 80,
+            "lunge": 9
+          },
+          {
+            "t": 0.43333333333333335,
+            "dx": 100,
+            "lunge": 9
+          }
+        ],
+        "mid": {
+          "mode": "run",
+          "base": -1,
+          "scaleX": 0.675,
+          "scaleY": 0.675,
+          "angle": 0,
+          "x": -0.11745529928259657,
+          "y": -12.079584443621343,
+          "active": true,
+          "color": [
+            255,
+            255,
+            255
+          ],
+          "runClock": 0.1333333333333334,
+          "idleLoop": -1,
+          "lunge": 9,
+          "command": -1,
+          "back": -1,
+          "defeat": null,
+          "screen": "battle"
+        },
+        "x0": 33,
+        "ex": 123,
+        "ePassed": 123,
+        "hpStart": 100,
+        "hpDuring": 100,
+        "assist": false
+      },
+      "dashEnd": {
+        "dx": 179.99999999999994,
+        "hp": 90.01996007984032,
+        "x": 212.99999999999994
+      },
+      "command": {
+        "mode": "idle",
+        "base": -1,
+        "scaleX": 0.675,
+        "scaleY": 0.675,
+        "angle": 0,
+        "x": 0,
+        "y": -12,
+        "active": true,
+        "color": [
+          255,
+          255,
+          255
+        ],
+        "runClock": 0,
+        "idleLoop": -1,
+        "lunge": -1,
+        "command": 12,
+        "back": -1,
+        "defeat": null,
+        "screen": "battle"
+      },
       "run": {
         "light": {
           "mode": "run",
@@ -186,6 +392,8 @@
           ],
           "runClock": 0.30000000000000016,
           "idleLoop": -1,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -206,6 +414,8 @@
           ],
           "runClock": 0.7999999999999995,
           "idleLoop": -1,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -230,6 +440,8 @@
           ],
           "runClock": 0,
           "idleLoop": 0,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -250,6 +462,8 @@
           ],
           "runClock": 0,
           "idleLoop": 0,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -277,6 +491,8 @@
         ],
         "runClock": 0,
         "idleLoop": 2,
+        "lunge": -1,
+        "command": -1,
         "back": -1,
         "defeat": null,
         "screen": "battle"
@@ -299,6 +515,8 @@
           "runClock": 0.49999999999999983,
           "swordAngle": 0,
           "idleLoop": -1,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -320,6 +538,8 @@
           "runClock": 0.5499999999999997,
           "swordAngle": 75.00000000000006,
           "idleLoop": -1,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -342,33 +562,37 @@
         "runClock": 0.8833333333333337,
         "swordAngle": 180,
         "idleLoop": -1,
+        "lunge": -1,
+        "command": -1,
         "back": -1,
         "defeat": null,
         "screen": "battle"
       },
       "jinghong": {
         "style": "command",
-        "seal": 8
+        "command": 7
       },
       "deathMid": {
         "mode": "idle",
         "base": 0,
         "scaleX": 0.675,
-        "scaleY": 0.6559711586796917,
-        "angle": 35.708442971442835,
-        "x": -3.7587834706781935,
+        "scaleY": 0.6571958280972336,
+        "angle": 33.410297891611116,
+        "x": -3.5168734622748543,
         "y": -12,
         "active": true,
         "color": [
           255,
-          236,
-          233
+          235,
+          231
         ],
         "runClock": 0,
         "idleLoop": -1,
+        "lunge": -1,
+        "command": -1,
         "back": -1,
         "opacity": 255,
-        "defeat": 0.37699999998013156,
+        "defeat": 0.36466666668653436,
         "screen": "battle"
       },
       "deathEnd": {
@@ -377,6 +601,8 @@
         "color": null,
         "runClock": 0,
         "idleLoop": -1,
+        "lunge": -1,
+        "command": -1,
         "back": -1,
         "defeat": null,
         "screen": "camp"
@@ -387,6 +613,8 @@
       "screenshots": [
         "844x390-idle-loop.jpg",
         "844x390-basic-backhand-hit.jpg",
+        "844x390-lunge-mid-dash.jpg",
+        "844x390-command-point.jpg",
         "844x390-hurt-flash.jpg",
         "844x390-flight-mid-turn.jpg",
         "844x390-flight-lean-left.jpg",
@@ -411,6 +639,8 @@
           ],
           "runClock": 0,
           "idleLoop": 8,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -431,6 +661,8 @@
           ],
           "runClock": 0,
           "idleLoop": 0,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -451,6 +683,8 @@
           ],
           "runClock": 0,
           "idleLoop": 8,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -471,6 +705,8 @@
           ],
           "runClock": 0,
           "idleLoop": 20,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -494,6 +730,8 @@
           ],
           "runClock": 0,
           "idleLoop": -1,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle",
@@ -506,7 +744,7 @@
           "base": -1,
           "scaleX": 0.675,
           "scaleY": 0.675,
-          "angle": -2,
+          "angle": 0,
           "x": 0,
           "y": -12,
           "active": true,
@@ -517,6 +755,8 @@
           ],
           "runClock": 0,
           "idleLoop": -1,
+          "lunge": -1,
+          "command": -1,
           "back": 10,
           "defeat": null,
           "screen": "battle",
@@ -540,6 +780,8 @@
           ],
           "runClock": 0,
           "idleLoop": -1,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle",
@@ -547,6 +789,196 @@
           "end": 0.3333333333333335
         }
       ],
+      "dash": {
+        "skill": "sj_line",
+        "frames": [
+          {
+            "t": 0.016666666666666666,
+            "dx": 0,
+            "lunge": 0
+          },
+          {
+            "t": 0.03333333333333334,
+            "dx": 0,
+            "lunge": 0
+          },
+          {
+            "t": 0.05,
+            "dx": 0,
+            "lunge": 0
+          },
+          {
+            "t": 0.06666666666666667,
+            "dx": 0,
+            "lunge": 1
+          },
+          {
+            "t": 0.08333333333333334,
+            "dx": 0,
+            "lunge": 1
+          },
+          {
+            "t": 0.1,
+            "dx": 0,
+            "lunge": 1
+          },
+          {
+            "t": 0.11666666666666667,
+            "dx": 0,
+            "lunge": 2
+          },
+          {
+            "t": 0.13333333333333333,
+            "dx": 0,
+            "lunge": 2
+          },
+          {
+            "t": 0.15,
+            "dx": 0,
+            "lunge": 2
+          },
+          {
+            "t": 0.16666666666666666,
+            "dx": 0,
+            "lunge": 2
+          },
+          {
+            "t": 0.18333333333333335,
+            "dx": 0,
+            "lunge": 3
+          },
+          {
+            "t": 0.2,
+            "dx": 0,
+            "lunge": 3
+          },
+          {
+            "t": 0.21666666666666667,
+            "dx": 0,
+            "lunge": 3
+          },
+          {
+            "t": 0.23333333333333334,
+            "dx": 0,
+            "lunge": 4
+          },
+          {
+            "t": 0.25,
+            "dx": 0,
+            "lunge": 4
+          },
+          {
+            "t": 0.26666666666666666,
+            "dx": 0,
+            "lunge": 4
+          },
+          {
+            "t": 0.2833333333333333,
+            "dx": 0,
+            "lunge": 4
+          },
+          {
+            "t": 0.3,
+            "dx": 0,
+            "lunge": 5
+          },
+          {
+            "t": 0.31666666666666665,
+            "dx": 0,
+            "lunge": 5
+          },
+          {
+            "t": 0.3333333333333333,
+            "dx": 0,
+            "lunge": 5
+          },
+          {
+            "t": 0.35,
+            "dx": 0,
+            "lunge": 6
+          },
+          {
+            "t": 0.3666666666666667,
+            "dx": 20,
+            "lunge": 6
+          },
+          {
+            "t": 0.38333333333333336,
+            "dx": 40,
+            "lunge": 7
+          },
+          {
+            "t": 0.4,
+            "dx": 60,
+            "lunge": 8
+          },
+          {
+            "t": 0.4166666666666667,
+            "dx": 80,
+            "lunge": 9
+          },
+          {
+            "t": 0.43333333333333335,
+            "dx": 100,
+            "lunge": 9
+          }
+        ],
+        "mid": {
+          "mode": "run",
+          "base": -1,
+          "scaleX": 0.675,
+          "scaleY": 0.675,
+          "angle": 0,
+          "x": -0.11745529928259657,
+          "y": -12.079584443621343,
+          "active": true,
+          "color": [
+            255,
+            255,
+            255
+          ],
+          "runClock": 0.1333333333333334,
+          "idleLoop": -1,
+          "lunge": 9,
+          "command": -1,
+          "back": -1,
+          "defeat": null,
+          "screen": "battle"
+        },
+        "x0": 33,
+        "ex": 123,
+        "ePassed": 123,
+        "hpStart": 100,
+        "hpDuring": 100,
+        "assist": false
+      },
+      "dashEnd": {
+        "dx": 179.99999999999994,
+        "hp": 90.01996007984032,
+        "x": 212.99999999999994
+      },
+      "command": {
+        "mode": "idle",
+        "base": -1,
+        "scaleX": 0.675,
+        "scaleY": 0.675,
+        "angle": 0,
+        "x": 0,
+        "y": -12,
+        "active": true,
+        "color": [
+          255,
+          255,
+          255
+        ],
+        "runClock": 0,
+        "idleLoop": -1,
+        "lunge": -1,
+        "command": 12,
+        "back": -1,
+        "defeat": null,
+        "screen": "battle"
+      },
       "run": {
         "light": {
           "mode": "run",
@@ -564,6 +996,8 @@
           ],
           "runClock": 0.30000000000000016,
           "idleLoop": -1,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -584,6 +1018,8 @@
           ],
           "runClock": 0.7999999999999995,
           "idleLoop": -1,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -608,6 +1044,8 @@
           ],
           "runClock": 0,
           "idleLoop": 0,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -628,6 +1066,8 @@
           ],
           "runClock": 0,
           "idleLoop": 0,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -655,6 +1095,8 @@
         ],
         "runClock": 0,
         "idleLoop": 2,
+        "lunge": -1,
+        "command": -1,
         "back": -1,
         "defeat": null,
         "screen": "battle"
@@ -677,6 +1119,8 @@
           "runClock": 0.49999999999999983,
           "swordAngle": 0,
           "idleLoop": -1,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -698,6 +1142,8 @@
           "runClock": 0.5499999999999997,
           "swordAngle": 75.00000000000006,
           "idleLoop": -1,
+          "lunge": -1,
+          "command": -1,
           "back": -1,
           "defeat": null,
           "screen": "battle"
@@ -720,21 +1166,23 @@
         "runClock": 0.8833333333333337,
         "swordAngle": 180,
         "idleLoop": -1,
+        "lunge": -1,
+        "command": -1,
         "back": -1,
         "defeat": null,
         "screen": "battle"
       },
       "jinghong": {
         "style": "command",
-        "seal": 8
+        "command": 7
       },
       "deathMid": {
         "mode": "idle",
         "base": 0,
         "scaleX": 0.675,
-        "scaleY": 0.6584426033057852,
-        "angle": 31.07067033976116,
-        "x": -3.270596877869596,
+        "scaleY": 0.6584321388435991,
+        "angle": 31.090307355221466,
+        "x": -3.2726639321285753,
         "y": -12,
         "active": true,
         "color": [
@@ -744,9 +1192,11 @@
         ],
         "runClock": 0,
         "idleLoop": -1,
+        "lunge": -1,
+        "command": -1,
         "back": -1,
         "opacity": 255,
-        "defeat": 0.35166666666666624,
+        "defeat": 0.3517777777711545,
         "screen": "battle"
       },
       "deathEnd": {
@@ -755,6 +1205,8 @@
         "color": null,
         "runClock": 0,
         "idleLoop": -1,
+        "lunge": -1,
+        "command": -1,
         "back": -1,
         "defeat": null,
         "screen": "camp"

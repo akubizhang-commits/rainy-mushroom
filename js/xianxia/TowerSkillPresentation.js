@@ -103,7 +103,7 @@ function presentRank(state, id) {
   }
   const pct = (key, label, value, condition = '') => add(key, label, percent(value), '', condition)
   const descriptions = {
-    sj_line: '剑气沿狭长直线贯穿敌人；精进后沿同一道剑路连续穿刺。',
+    sj_line: '剑气沿狭长直线贯穿敌人，出刀时向前突进一段，穿过敌人（含Boss），遇墙、石柱停下，突进途中不受伤害；精进后沿同一道剑路连续穿刺。',
     sj_qinglian: '脚下展开雷火阵印，八口雷剑依次劈落外圈八个节点，每个节点对周围目标造成60%伤害，并留下地火灼烧0.9秒（每0.3秒5%）；随后中心主剑落下、雷火合围，阵内所有目标再受40%伤害，目标数不限。',
     sj_shadow: '在目标位置留下剑痕，短暂延迟后由不同方向接连斩落。',
     sj_jinghong: '召出一柄重剑，锁定范围内的Boss，没有Boss时锁定当前血量最高的敌人，从不同方向连续穿刺；只伤锁定目标，专攻单体强敌。',
