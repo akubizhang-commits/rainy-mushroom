@@ -2,7 +2,7 @@ import {towerResources as resources} from './TowerResources';
 import { castActionTiming } from './shared/js/xianxia/TowerSkillTiming';
 import { WeaponQualityArt } from './WeaponQualityArt';
 import { isStarterEquipment } from './shared/js/xianxia/TowerEquipmentTiers';
-import { Color, Graphics, ImageAsset, isValid, JsonAsset, Node, Rect, Size, Sprite, SpriteFrame, Texture2D, UITransform } from 'cc';
+import { Color, Graphics, ImageAsset, isValid, JsonAsset, Node, Rect, Size, Sprite, SpriteFrame, Texture2D, UIOpacity, UITransform } from 'cc';
 
 type Pair = [number, number];
 type Frame = { x: number; y: number; w: number; h: number; grip: Pair; guard: Pair; direction: Pair };
@@ -16,6 +16,11 @@ export type CharacterSample = { time: number; x: number; y: number };
 const PATH = 'tower-character/ground-actions';
 const TRIPLE_PATH = 'tower-character/triple-slash';
 const RENDER_BODY_HEIGHT = 108;
+// Run cadence is authored for the base 220/s; scale it by actual speed so feet do not slide.
+const RUN_REFERENCE_SPEED = 220;
+// Must match TowerRun: a landed hit starts 0.6s of invulnerability (s.hurtUntil).
+const HURT_INVULNERABLE = .6, HURT_FLASH = .2;
+const FLIGHT_LEAN = 6, FLIGHT_TURN = .12;
 // Derived from the approved HD illustrations by scripts/art/prepare_held_weapons.py.
 const HELD_WEAPONS:Record<string,{guard:Pair;bladePixels:number;bladeLength:number}>={
  eq_sword_biluo:{"guard":[175,60],"bladePixels":543.4722,"bladeLength":72},
@@ -60,7 +65,7 @@ const CAST_STYLE:Record<string,{priority:number;style:string}>={
  basic_attack:{priority:3,style:'sweep'},
  // 2026-12-03 用户确认：逐月斩/流云斩用三连斩（流云斩原地压缩三刀）；一剑开天不跳，原地掐剑诀后释放。
  // 2026-12-05 用户确认：双月斩原地连挥两剑，用三连斩第一刀（斜斩）和第二刀（横斩）。
- sj_yujian:{priority:1,style:'command'},sj_arc:{priority:3,style:'triple'},
+ sj_yujian:{priority:1,style:'command'},sj_jinghong:{priority:2,style:'command'},sj_arc:{priority:3,style:'triple'},
  sj_moon:{priority:3,style:'sweep'},sj_moon_triple:{priority:3,style:'triple'},
  sj_cross:{priority:4,style:'triple'},
  sj_line:{priority:4,style:'thrust'},sj_shadow:{priority:2,style:'seal'},
@@ -108,6 +113,19 @@ export class TowerCharacterArt {
  private bladeColor=new Color('#dce4e6');private guardColor=new Color('#d6bd7f');
  waistPosition:{x:number;y:number}|null=null;
  visibleFacing=1;
+ /** Seconds of run cadence, advanced only by live simulation movement. */
+ private runClock=0;
+ private flightLean=0;
+ private flightTurn=NaN;
+ private lastFace=1;
+ /** 0..1 while TowerView holds the defeat pose; null hides a defeated body. */
+ defeatProgress:number|null=null;
+ private fade:UIOpacity|null=null;
+ private tint='';
+ private setTint(g:number,b:number){
+  const key=g+','+b;if(key===this.tint&&this.body!.color)return;
+  this.tint=key;this.body!.color=new Color(255,g,b,255);
+ }
 
  sample(s: any): CharacterSample {
   return { time: s.time, x: s.player.x, y: s.player.y };
@@ -118,8 +136,19 @@ export class TowerCharacterArt {
   if (elapsed <= 0) return;
   const speed = Math.hypot(s.player.x - before.x, s.player.y - before.y) / elapsed;
   const ratio = speed / Math.max(1, s.player.moveSpeed);
-  const mode = speed < 1 ? 'idle' : ratio >= (this.mode === 'run' ? .62 : .72) ? 'run' : 'walk';
+  // 2026-12-05 用户确认：取消走路，摇杆一推就跑；步频随实际速度缩放。
+  const mode = speed < 1 ? 'idle' : 'run';
   if (mode !== this.mode) { this.mode = mode; this.modeAt = s.time; }
+  if (mode === 'run') this.runClock += elapsed * Math.min(1.6, Math.max(.6, speed / RUN_REFERENCE_SPEED));
+  if ((s.loadout?.passive?.sj_flight || 0) > 0) {
+   const vx = (s.player.x - before.x) / elapsed;
+   const lean = Math.max(-1, Math.min(1, vx / Math.max(1, s.player.moveSpeed))) * FLIGHT_LEAN;
+   this.flightLean += (lean - this.flightLean) * (1 - Math.exp(-elapsed / .12));
+   const target = s.player.faceX < 0 ? -1 : 1;
+   if (!Number.isFinite(this.flightTurn)) this.flightTurn = target;
+   const step = elapsed * 2 / FLIGHT_TURN, gap = target - this.flightTurn;
+   this.flightTurn += Math.sign(gap) * Math.min(Math.abs(gap), step);
+  } else { this.flightLean = 0; this.flightTurn = NaN; }
  }
  /** Called only by a live simulation advance, never inferred from a snapshot. */
  observeCast(event: { skill: string; formId?:string; startedAt: number; releaseAt: number; bodyReleaseAt?:number; endsAt?:number; dirX: number; dirY: number; pulseIndex?:number }) {
@@ -135,7 +164,11 @@ export class TowerCharacterArt {
   this.attack = { start: event.startedAt, release, end:event.endsAt, face: event.dirX < 0 ? -1 : 1,...preset,
    ...(preset.style==='triple'?{cut:0}:{}) };
  }
- reset() { this.mode = 'idle'; this.modeAt = 0; this.attack = null; this.defeated = false; this.qualityArt.reset(); }
+ reset() {
+  this.mode = 'idle'; this.modeAt = 0; this.attack = null; this.defeated = false; this.qualityArt.reset();
+  this.runClock = 0; this.flightLean = 0; this.flightTurn = NaN; this.defeatProgress = null;
+  if (this.fade && isValid(this.fade.node, true)) this.fade.opacity = 255;
+ }
 
  private syncAction(s:any){
   const live=s.actions?.current||s.actions?.basic;
@@ -164,7 +197,7 @@ export class TowerCharacterArt {
    this.qualityArt.reset();this.qualityLight?.clear();this.qualityTrail?.clear();
    this.waistPosition=null;
    this.attack = null; this.mode = 'idle';
-   if (this.root && isValid(this.root, true)) this.root.active = false;
+   if (this.defeatProgress === null && this.root && isValid(this.root, true)) this.root.active = false;
   }
   return this.defeated;
  }
@@ -176,22 +209,33 @@ export class TowerCharacterArt {
   if (this.dead || !isValid(parent, true)) return false;
   // Report handled even before assets load so the procedural fallback cannot
   // show a living, attacking character after a lethal simulation tick.
-  if (this.updateLife(s)) return true;
+  if (this.updateLife(s)) {
+   if (this.defeatProgress !== null && this.atlas && this.texture && !this.failed) {
+    if (!this.root || !isValid(this.root, true) || this.root.parent !== parent) this.bind(parent);
+    this.drawDefeat(s, x, groundY, flying);
+   }
+   return true;
+  }
   this.load();
   if (!this.atlas || !this.texture || this.failed) return false;
   if (!this.root || !isValid(this.root, true) || this.root.parent !== parent) this.bind(parent);
   this.root!.active = true;
   // The saved action clock is authoritative, including after pause/restore.
   this.syncAction(s);
-  if(this.drawSeal(s,x,groundY,flying))return true;
-  if(this.drawTriple(s,x,groundY,flying))return true;
+  if(!this.drawSeal(s,x,groundY,flying)&&!this.drawTriple(s,x,groundY,flying))this.drawGround(s,x,groundY,flying);
+  this.lastFace=this.visibleFacing;
+  this.applyHurt(s);
+  return true;
+ }
+
+ private drawGround(s:any,x:number,groundY:number,flying:boolean){
   const bodyTransform=this.body!.node.getComponent(UITransform)!;
   bodyTransform.setContentSize(256,384);
-  bodyTransform.setAnchorPoint(this.atlas.anchor[0]/256,1-this.atlas.anchor[1]/384);
+  bodyTransform.setAnchorPoint(this.atlas!.anchor[0]/256,1-this.atlas!.anchor[1]/384);
   let name: 'idle' | 'walk' | 'run' | 'slash' = flying ? 'idle' : this.mode;
   let ordinal = 0;
-  const slash = (flying ? this.atlas.clips.flightSlash : null) || this.atlas.clips.slash, attack = this.attack;
-  if (attack && s.time >= attack.start && (!flying || this.atlas.clips.flightSlash)) {
+  const slash = (flying ? this.atlas!.clips.flightSlash : null) || this.atlas!.clips.slash, attack = this.attack;
+  if (attack && s.time >= attack.start && (!flying || this.atlas!.clips.flightSlash)) {
    const hit = slash.hitFrame!;
    ordinal = s.time < attack.release
     ? Math.min(Math.max(0, hit - 1), Math.floor((s.time - attack.start) / Math.max(1e-8, attack.release - attack.start) * hit))
@@ -199,35 +243,70 @@ export class TowerCharacterArt {
       (attack.end!==undefined ? (slash.frames.length-hit)/Math.max(1e-8,attack.end-attack.release) : slash.fps));
    if (ordinal < slash.frames.length) name = 'slash';
   }
-  const clip = name==='slash' ? slash : this.atlas.clips[name];
+  const clip = name==='slash' ? slash : this.atlas!.clips[name];
   if (name !== 'slash') {
-   const age = Math.max(0, s.time - (flying ? 0 : this.modeAt));
+   const age = name === 'run' ? this.runClock : Math.max(0, s.time - (flying ? 0 : this.modeAt));
    ordinal = Math.floor(age * clip.fps);
    ordinal = clip.loop ? ordinal % clip.frames.length : Math.min(ordinal, clip.frames.length - 1);
   }
   // Riding slash frames retain frame 1's planted soles while the
   // authored upper body and equipment anchors complete the sword swing.
-  const index = flying && name!=='slash' ? 1 : clip.frames[ordinal], frame = this.atlas.frames[index];
+  const index = flying && name!=='slash' ? 1 : clip.frames[ordinal], frame = this.atlas!.frames[index];
   this.body!.spriteFrame = this.frames[index];
-  const face = name === 'slash' && !flying ? attack!.face : s.player.faceX < 0 ? -1 : 1;
+  const faceX = s.player.faceX < 0 ? -1 : 1;
+  if (!flying || !Number.isFinite(this.flightTurn)) this.flightTurn = flying ? faceX : NaN;
+  // Riding turns squash through the profile over FLIGHT_TURN instead of snapping.
+  const turn = flying ? this.flightTurn : 1;
+  const face = name === 'slash' && !flying ? attack!.face : flying ? (turn < 0 ? -1 : 1) : faceX;
   this.visibleFacing=face;
   // Align both planted soles (frame 1, row 283) with the riding blade surface.
   this.root!.setPosition(x, groundY + (flying ? 15 + Math.sin(s.time * 3) * 2 : 0));
-  const scale = RENDER_BODY_HEIGHT / this.atlas.bodyHeight;
-  this.root!.setScale(face * (this.atlas.facing === 'left' ? -1 : 1) * scale, scale, 1);
+  const scale = RENDER_BODY_HEIGHT / this.atlas!.bodyHeight;
+  // Standing idle breathes from the feet anchor; pause freezes it with the simulation clock.
+  const breath = name === 'idle' ? Math.sin(s.time * Math.PI * 2 / 2.6) : 0;
+  const turnWidth = flying ? Math.max(.08, Math.abs(turn)) : 1;
+  this.root!.setScale(face * turnWidth * (this.atlas!.facing === 'left' ? -1 : 1) * scale * (1 - .004 * breath), scale * (1 + .012 * breath), 1);
   // Existing slash frames support each release; these restrained timing/lean
   // accents are procedural staging, not newly authored animation clips.
   this.root!.angle=name==='slash'&&!flying
    ?face*(attack!.style==='heavy'?-5:attack!.style==='thrust'?3:['sweep','triple'].includes(attack!.style)?-2:0)
-   :0;
+   :flying&&name!=='slash'?-this.flightLean:0;
   // Belt center measured on the 256×384 ground-action cells. Apply the same
   // mirror, body scale, lean and flight bob as the character, not its foot anchor.
-  const wx=(140-this.atlas.anchor[0])*scale*face*(this.atlas.facing==='left'?-1:1);
-  const wy=(this.atlas.anchor[1]-201)*scale,a=this.root!.angle*Math.PI/180;
+  const wx=(140-this.atlas!.anchor[0])*scale*face*(this.atlas!.facing==='left'?-1:1);
+  const wy=(this.atlas!.anchor[1]-201)*scale,a=this.root!.angle*Math.PI/180;
   this.waistPosition={x:x+wx*Math.cos(a)-wy*Math.sin(a),
    y:groundY+(flying?15+Math.sin(s.time*3)*2:0)+wx*Math.sin(a)+wy*Math.cos(a)};
   this.drawSword(frame, s.loadout?.weapon, s.loadout?.weaponId,this.atlas,s.time,name==='slash'&&ordinal>=slash.hitFrame!&&ordinal<slash.frames.length-1,`${face}:${flying}`);
-  return true;
+ }
+ /** Landed-hit flash and a 3-unit recoil, derived from the saved invulnerability clock. */
+ private applyHurt(s:any){
+  const age=Number.isFinite(s.hurtUntil)&&s.hurtUntil>0?s.time-(s.hurtUntil-HURT_INVULNERABLE):Infinity;
+  // hurtUntil-0.6 can land a float ulp after the hit tick; treat that as the hit frame.
+  const k=age>-1e-6&&age<HURT_FLASH?Math.min(1,1-age/HURT_FLASH):0;
+  this.setTint(Math.round(255-75*k),Math.round(255-85*k));
+  if(!k)return;
+  const recoil=-this.visibleFacing*3*k,p=this.root!.position;
+  this.root!.setPosition(p.x+recoil,p.y);
+  if(this.waistPosition)this.waistPosition={x:this.waistPosition.x+recoil,y:this.waistPosition.y};
+ }
+ /** Fall backwards and fade while TowerView holds the defeat; the settlement is already saved. */
+ private drawDefeat(s:any,x:number,groundY:number,flying:boolean){
+  const atlas=this.atlas!,p=Math.max(0,Math.min(1,this.defeatProgress!));
+  const root=this.root!;root.active=true;
+  const index=atlas.clips.idle.frames[0],frame=atlas.frames[index];
+  this.body!.spriteFrame=this.frames[index];
+  const ui=this.body!.node.getComponent(UITransform)!;
+  ui.setContentSize(256,384);ui.setAnchorPoint(atlas.anchor[0]/256,1-atlas.anchor[1]/384);
+  const face=this.lastFace,fall=Math.min(1,p/.55),ease=fall*fall,scale=RENDER_BODY_HEIGHT/atlas.bodyHeight;
+  root.setPosition(x-face*8*ease,groundY+(flying?15*(1-ease):0));
+  root.setScale(face*(atlas.facing==='left'?-1:1)*scale,scale*(1-.06*ease),1);
+  root.angle=face*76*ease;
+  this.setTint(Math.round(255-60*(1-fall)),Math.round(255-70*(1-fall)));
+  const fade=this.fade??=root.getComponent(UIOpacity)||root.addComponent(UIOpacity);
+  fade.opacity=Math.round(255*(1-Math.max(0,(p-.5)/.5)));
+  this.visibleFacing=face;
+  this.drawSword(frame,s.loadout?.weapon,s.loadout?.weaponId,atlas,s.time,false,`defeat:${face}`);
  }
 
  clearBindings() {
@@ -237,7 +316,7 @@ export class TowerCharacterArt {
    if (this.body) this.body.spriteFrame = null;
    this.root.removeFromParent(); this.root.destroy();
   }
-  this.root = null; this.body = null; this.sword = null;
+  this.root = null; this.body = null; this.sword = null; this.fade = null; this.tint = '';
   this.heldHilt=null;this.heldBlade=null;
   this.qualityLight=null;this.qualityTrail=null;this.qualityArt.reset();
  }

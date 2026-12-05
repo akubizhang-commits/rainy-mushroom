@@ -66,6 +66,8 @@ const CAST_ICON=52,CAST_RADIUS=CAST_ICON/2*88/96;
 const UI={paper:'#F2F0E6',surface:'#FBF9F1',jade:'#35685C',ink:'#263F39',muted:'#59695F',edge:'#BCC7B6',gold:'#9A7744',danger:'#A44B3D'};
 // Visual presets only: future realms do not add levels or change progression.
 const FAMILY:any={rhino:['犀','#87928A'],yak:['牦','#554C41'],boar:['猪','#b59a7a'],wolf:['狼','#aabcc9'],spider:['蛛','#b49cc3'],crocodile:['鳄','#88a57b'],snake:['蛇','#8fba96'],bear:['熊','#aa947d'],tiger:['虎','#d9ad64'],bat:['蝠','#8c92c0'],scorpion:['蝎','#b19382'],centipede:['蜈','#ad7d79'],ape:['猿','#c2b39b'],falcon:['隼','#95b5c1']};
+// Seconds the fallen character stays on screen before the defeat result.
+const DEFEAT_HOLD=.9;
 const STONE_COLORS=['#A4C6D4','#8ED5C4','#B4A4E3','#F1D58A'];
 // Back-to-front pile layout, reused each frame; at most five sprites per denomination.
 const STONE_GRADES=['下品','中品','上品','极品'];
@@ -121,6 +123,8 @@ export class TowerView {
  private stoneLayer:Node|null=null;
  private projectileLayer:Node|null=null;
  private characterArt=new TowerCharacterArt();
+ // 2026-12-05 用户确认：角色死亡先倒地淡出，再弹结算；结算在倒地前已保存。
+ private defeatHold:{left:number;snapshot:any}|null=null;
  private characterLayer:Node|null=null;
  private castLabel:Label|null=null;private castShade:Graphics|null=null;private castRing:Graphics|null=null;
  private castIconLayer:Node|null=null;private castIcons=new Map<string,Node>();private hudSkillIcons=new TowerSkillIcons();
@@ -310,11 +314,11 @@ export class TowerView {
   if(action.type==='finishFloor')this.afterFinish(action.snapshot);else{if(this.run?.state.phase==='playing')this.run.pause();this.render();}
  }
  private pause(){
-  if(!this.run||this.pending)return;
+  if(!this.run||this.pending||this.defeatHold)return;
   this.run.pause();this.resetInput();this.persist({type:'checkpoint',snapshot:this.run.snapshot()});if(!this.pending)this.render();
  }
  private openInventory(){
-  if(!this.run||this.training||this.pending||this.ceremony||this.menu?.inventoryOpen)return;
+  if(this.defeatHold||!this.run||this.training||this.pending||this.ceremony||this.menu?.inventoryOpen)return;
   if(this.screen==='skills'){this.goto('inventory');return;}
   const wasPlaying=this.run.state.phase==='playing';
   this.run.pause();this.resetInput();
@@ -363,15 +367,27 @@ export class TowerView {
   const buttonWidth=(width-80)/2;
   this.button('取消',panel,-(buttonWidth+16)/2,-50,buttonWidth,()=>this.render(),false,72,0);
   this.button('确认',panel,(buttonWidth+16)/2,-50,buttonWidth,()=>{
-   if(this.run!==run||this.pending)return;
+   if(this.run!==run||this.pending||this.defeatHold)return;
    run.abandon();this.finish();
   },true,72,0);
  }
- private finish(){
-  if(!this.run||this.pending)return;
+ private finish(hold=false){
+  if(!this.run||this.pending||this.defeatHold)return;
   const snapshot=this.run.snapshot();
+  if(!this.training&&!this.persist({type:'finishFloor',snapshot}))return;
+  // The settlement is saved first; only the result screen waits for the fall.
+  if(hold&&snapshot.phase==='lost'){this.resetInput();this.defeatHold={left:DEFEAT_HOLD,snapshot};this.characterArt.defeatProgress=0;this.draw();return;}
+  this.leaveFinished(snapshot);
+ }
+ private leaveFinished(snapshot:any){
   if(this.training){this.run=null;this.training=false;this.screen='camp';this.page='training';this.notice='演武结束，气血、资源和塔层进度未发生变化。';this.render();return;}
-  if(this.persist({type:'finishFloor',snapshot}))this.afterFinish(snapshot);
+  this.afterFinish(snapshot);
+ }
+ private tickDefeatHold(dt:number){
+  const hold=this.defeatHold!;
+  hold.left-=Math.max(0,Math.min(.1,dt));
+  if(hold.left>0){this.characterArt.defeatProgress=1-hold.left/DEFEAT_HOLD;this.draw();return;}
+  this.defeatHold=null;this.characterArt.defeatProgress=null;this.leaveFinished(hold.snapshot);
  }
  private afterFinish(snapshot:any){
   if(snapshot.phase==='abandoned'){
@@ -888,7 +904,7 @@ export class TowerView {
   if(!result.ok){
    this.showModal('操作未完成',this.reason(result.reason),[{text:'返回工具',fn:()=>this.showTools()}]);return;
   }
-  this.resetInput();this.clearBattleFeedback();this.run=null;this.training=false;
+  this.resetInput();this.clearBattleFeedback();this.run=null;this.training=false;this.defeatHold=null;this.characterArt.defeatProgress=null;
   this.saveElapsed=0;this.campElapsed=0;this.syncFailed=false;this.skipFrame=true;
   this.screen='camp';this.page='hall';this.notice='游戏进度已重置，可以重新开始。';this.render();
  }
@@ -940,8 +956,9 @@ export class TowerView {
    }
    return;
   }
+  if(this.defeatHold){this.tickDefeatHold(dt);return;}
   if(!this.run||this.pending)return;
-  if(['won','lost','abandoned'].includes(this.run.state.phase)){this.finish();return;}
+  if(['won','lost','abandoned'].includes(this.run.state.phase)){this.finish(true);return;}
   if(this.run.state.phase==='playing'){
    const p=this.run.state.player;
    const cameraY=this.landscape?12:40,top=this.landscape?108:161,bottom=this.landscape?72:86;
@@ -980,7 +997,7 @@ export class TowerView {
     this.enqueueNotice(`领悟 ${learned.map(id=>(GROWTH_SKILLS as any[]).find(k=>k.id===id)?.name||(SKILLS as any[]).find(k=>k.id===id)?.name||id).join('、')}\n永久掌握 · 自动施法`,4);
    }
    this.saveElapsed+=dt;
-   if(['won','lost','abandoned'].includes(this.run.state.phase)){this.finish();return;}
+   if(['won','lost','abandoned'].includes(this.run.state.phase)){this.finish(true);return;}
    if(this.run.state.phase==='paused'){this.resetInput();if(this.persist({type:'checkpoint',snapshot:this.run.snapshot()}))this.render();return;}
    if(this.saveElapsed>=.75){this.saveElapsed=0;if(!this.persist({type:'checkpoint',snapshot:this.run.snapshot()}))return;}
   }
@@ -1000,7 +1017,7 @@ export class TowerView {
   const sx=(x:number)=>x-this.camera.x,sy=(y:number)=>y-this.camera.y;
   const floorReady=this.environmentGround&&this.environmentProps?this.environmentArt.draw(this.environmentGround,this.environmentProps,s,this.camera,W,H,this.monsterLayer):false;
   g.clear();drawTowerArena(g,this.camera,W,H,s.arenaVersion,!!floorReady);
-  if(this.flightLayer)this.flightSwordArt.syncTower(this.flightLayer,flightRidePose(s),this.camera);
+  if(this.flightLayer)this.flightSwordArt.syncTower(this.flightLayer,flightRidePose(s),this.camera,s.time);
   // Friendly rings are below attacks, drops and actors so telegraphs remain readable.
   this.drawLevelEffects(g,s.time,sx(p.x),sy(p.y));
   if(this.playerBody&&this.characterLayer){

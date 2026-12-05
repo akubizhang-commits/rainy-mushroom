@@ -3525,10 +3525,13 @@ test('character atlas preserves feet, independent sword, movement modes and paus
   assert.deepEqual(points[0], [164-133.3333+normal*half, 285.3333-232+normal*half], 'blade starts at the guard with local anchor and inverted Y')
   assert.equal(sword.fillColor.r, '#dce4e6', 'starter sword remains separately rendered')
   assert.deepEqual(game.run.snapshot(), unchanged)
+  // 2026-12-05 用户确认：取消走路，摇杆一推就跑。
   game.touch=1; game.stick.dx=.4; game.stick.dy=0; game.update(.1)
-  assert.equal(art.mode, 'walk')
-  assert.ok([256,512].includes(art.body.spriteFrame.rect.x))
+  assert.equal(art.mode, 'run', 'a light push already runs')
+  assert.ok([768,1024].includes(art.body.spriteFrame.rect.x))
+  const slowClock=art.runClock
   game.stick.dx=1; game.update(.1); assert.equal(art.mode,'run')
+  assert.ok(art.runClock-slowClock>slowClock,'full speed advances the stride faster than a light push')
   game.stick.dx=-1; game.update(.1); assert.equal(art.root.scale.x,-108/160)
   game.run.pause(); const time=game.run.state.time, frame=art.body.spriteFrame, pose=copy(art.root.position)
   game.update(.1); game.render(); game.update(.1)
@@ -3672,6 +3675,65 @@ test('character flight keeps its flying sword through idle and an attack preview
   game.destroy(); assert.equal(image.refs,0)
 })
 
+// 2026-12-05 用户确认：程序动作补强（待机呼吸、受击闪色、御剑倾斜与转身、死亡倒地后再结算）。
+test('character idle breathes, flashes on a landed hit and recoils without touching the simulation', t => {
+  const storage=disk(); seed(storage)
+  const {game,icons}=launch(t,storage,{assisted:false})
+  game.enterTraining(); supplyCharacter(icons); game.draw()
+  const s=game.run.state, art=game.characterArt, body=art.body
+  const rest=copy(art.root.position)
+  s.time=.65; const before=JSON.stringify(s); game.draw()
+  assert.ok(art.root.scale.y>108/160,'idle breath lifts the body from the feet anchor')
+  assert.equal(art.root.position.y,rest.y,'breathing never moves the feet')
+  s.hurtUntil=s.time+.6; game.draw()
+  assert.ok(body.color.g<230&&body.color.b<230&&body.color.r===255,'a landed hit tints the body')
+  assert.equal(art.root.position.x,rest.x-3*art.visibleFacing,'the body recoils away from its facing')
+  s.time+=.25; game.draw()
+  assert.deepEqual([body.color.r,body.color.g,body.color.b],[255,255,255],'the flash ends before the invulnerability does')
+  assert.equal(art.root.position.x,rest.x)
+  assert.equal(JSON.stringify(s),before.replace(/"time":[^,]+/,`"time":${s.time}`).replace(/"hurtUntil":[^,]+/,`"hurtUntil":${s.hurtUntil}`))
+  art.observeCast({skill:'sj_jinghong',startedAt:s.time,releaseAt:s.time+.3,dirX:-1,dirY:0})
+  assert.equal(art.attack?.style,'command','惊鸿剑 now has a body gesture')
+})
+test('riding turns squash the body and swing the flying sword through its heading', t => {
+  const storage=disk(); seed(storage)
+  const {game,icons}=launch(t,storage,{assisted:false})
+  game.enterTraining(); supplyCharacter(icons)
+  const s=game.run.state, art=game.characterArt
+  s.loadout.passive.sj_flight=1; s.player.faceX=1; game.draw()
+  icons.complete(icons.requests.find(r=>r.path==='tower-skill-fx/flight-liuquan-v1')); game.draw()
+  const sword=named(game.flightLayer,'流泉剑原画'), full=108/160
+  assert.ok(Math.abs(art.root.scale.x-full)<full*.01); assert.equal(sword.angle,0)
+  game.touch=1; game.stick.dx=-1; game.stick.dy=0; game.update(1/60)
+  assert.ok(art.root.scale.x>0&&art.root.scale.x<full,'the first frame of a turn narrows rather than flips')
+  assert.ok(sword.angle>0&&sword.angle<180,'the sword swings through its heading')
+  assert.ok(art.root.angle>0,'moving left leans the rider left')
+  game.update(.1); game.update(.1)
+  assert.ok(Math.abs(art.root.scale.x+full)<full*.01,'the turn completes facing left')
+  assert.equal(sword.angle,180)
+  game.run.pause(); const pose=[art.root.scale.x,sword.angle]
+  game.update(.1); assert.deepEqual([art.root.scale.x,sword.angle],pose,'pause freezes the turn')
+})
+test('defeat saves the settlement first, then holds the fallen character before the result', t => {
+  const storage=disk(); seed(storage)
+  const {game,icons}=launch(t,storage,{assisted:false})
+  game.enterFloor(1); supplyCharacter(icons); game.update(.05)
+  game.run.state.player.hp=0; game.update(1/60)
+  assert.equal(game.store.state.lastResult.outcome,'lost','the loss is persisted before any presentation delay')
+  assert.equal(game.store.state.activeRun,null)
+  assert.equal(game.screen,'battle')
+  const art=game.characterArt
+  assert.equal(art.root.active,true,'the defeated body stays visible while it falls')
+  const writes=storage.writes.length
+  game.pause(); assert.equal(storage.writes.length,writes,'pause cannot checkpoint a settled run')
+  game.update(.1); game.update(.1); game.update(.1); game.update(.1)
+  assert.ok(art.root.angle!==0&&art.defeatProgress>0&&art.defeatProgress<1)
+  game.update(.1); game.update(.1); game.update(.1); game.update(.1)
+  assert.equal(game.screen,'battle','the result waits for the 0.9s fall')
+  game.update(.1); game.update(.1)
+  assert.equal(game.screen,'camp'); assert.equal(art.defeatProgress,null)
+  assert.equal(storage.writes.length,writes,'the delayed result adds no second settlement')
+})
 test('invalid character atlas falls back and late resource callbacks cannot resurrect a destroyed host', t => {
   for(const invalid of [true,false]){
     const storage=disk(); seed(storage)
@@ -3708,7 +3770,7 @@ test('character reads revised JSON geometry and all 35 frames across atlas rows'
   const s={...game.run.state,time:0}
   art.mode='run'; art.modeAt=0
   for(let i=0;i<10;i++){
-    s.time=(i+.1)/json.clips.run.fps
+    s.time=(i+.1)/json.clips.run.fps; art.runClock=s.time
     art.draw(game.characterLayer,s,0,0,false)
     assert.strictEqual(art.body.spriteFrame,art.frames[13+i%8],'run wraps its eight approved frames')
   }
