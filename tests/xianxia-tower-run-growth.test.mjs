@@ -330,6 +330,7 @@ test('each evolution inherits its actual parent rank and current per-window budg
 test('all active skills share the action slot; only the retired 周天剑域 still replaces its parent', () => {
   const run = make({ xp: 10920, loadout: growth(maxSkills('active'), maxSkills('passive'), maxEvolutions, 3) })
   const enemy = target(run, 100), events = []
+  enemy.role = 'elite' // 精英不受“怪少先放小技能”限制，大招照常轮转。
   for (const id of Object.keys(run.state.cooldowns)) run.state.cooldowns[id] = 0
   // 5个大招之间各隔2秒（施法速度会缩短），12秒内都能轮到。
   for (let i=0;i<720;i++) {

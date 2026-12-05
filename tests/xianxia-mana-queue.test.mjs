@@ -39,7 +39,8 @@ test('existing automatic medicine serves the oldest candidate before fallback',(
       evolutions:[],evolutionLevels:{},tutorialWaves:0,weapon,weaponId:weapon.id,
       weaponQuality:0,weaponRefine:0,weaponFocusCount:0}})
   const s=r.state
-  s.enemies=[{id:'probe',x:s.player.x+100,y:s.player.y,hp:1e8,maxHp:1e8,radius:20}]
+  // 精英不受“怪少先放小技能”限制，这里只测最早就绪的候选先放。
+  s.enemies=[{id:'probe',x:s.player.x+100,y:s.player.y,hp:1e8,maxHp:1e8,radius:20,role:'elite'}]
   s.actions.waiting={sj_line:0,sj_arc:.1};s.time=.2
   r._growthSkills([],null,s.player)
   assert.equal(s.actions.current.parent,'sj_line')

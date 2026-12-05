@@ -355,7 +355,7 @@ test('real cooldown ring applies its damage and awareness too, preserves hit uni
 
  const run=new TowerRun({attemptId:1,floor:1,seed:12,hp:100,xp:s.xp,loadout:combatLoadout(s)})
  run.state.player.x=0;run.state.player.y=0
- run.state.enemies=[{id:77,hp:100000,x:80,y:0,radius:5,woundBudget:0,orbitNextAt:0}]
+ run.state.enemies=[{id:77,hp:100000,x:80,y:0,radius:5,woundBudget:0,orbitNextAt:0,role:'elite'}] // 精英：大招不让位小技能
  run._skills([])
  // Skills now share the body channel. Measure cooldown from the actual start.
  // 一剑开天独立施放，冷却记在 evo_tiandi 上。

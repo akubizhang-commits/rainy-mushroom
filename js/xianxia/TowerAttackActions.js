@@ -37,10 +37,20 @@ export function updateSkillCandidates(actions, ids, time) {
   for (const id of Object.keys(actions.waiting)) if (!ids.includes(id)) delete actions.waiting[id]
   for (const id of ids) if (actions.waiting[id] === undefined) actions.waiting[id] = time
 }
-export function nextSkillCandidate(actions, time, basicReady) {
+// 大招射程内的怪物较少（不超过 FEW_ENEMIES 只）且其中没有精英、Boss 时，这个大招让位：
+// 有小技能就绪就先放小技能，小技能都在冷却再放它。enemies 传该大招射程内的怪。
+export const FEW_ENEMIES = 3
+export function preferLightSkills(enemies) {
+  const alive = enemies.filter(e => e.hp > 0)
+  return alive.length <= FEW_ENEMIES && !alive.some(e => e.role === 'elite' || e.role === 'boss')
+}
+// yielding：本帧要让位给小技能的大招 id。
+export function nextSkillCandidate(actions, time, basicReady, yielding = []) {
   if (!canStartSkill(actions, time, basicReady)) return null
-  return Object.keys(actions.waiting)
-    .filter(id => !HEAVY_SKILLS.includes(id) || time + 1e-9 >= (actions.heavyUntil ?? 0)).sort((a, b) => actions.waiting[a] - actions.waiting[b]
+  let ids = Object.keys(actions.waiting)
+    .filter(id => !HEAVY_SKILLS.includes(id) || time + 1e-9 >= (actions.heavyUntil ?? 0))
+  if (yielding.length && ids.some(id => !HEAVY_SKILLS.includes(id))) ids = ids.filter(id => !yielding.includes(id))
+  return ids.sort((a, b) => actions.waiting[a] - actions.waiting[b]
     || SKILL_ORDER.indexOf(a) - SKILL_ORDER.indexOf(b))[0] ?? null
 }
 export function validAttackActions(a, time, validContext) {

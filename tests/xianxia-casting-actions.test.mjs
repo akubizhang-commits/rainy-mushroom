@@ -178,3 +178,37 @@ test('snapshot rejects nonfinite action direction and simultaneous basic and ski
     assert.equal(validateTowerSnapshot(bad), false)
   }
 })
+
+test('heavy skills yield to light skills only when few normal enemies are in their own reach', async () => {
+  const { newAttackActions, updateSkillCandidates, nextSkillCandidate, preferLightSkills } = await import('../js/xianxia/TowerAttackActions.js')
+  const few = [{ hp: 5, role: 'normal' }, { hp: 5, role: 'normal' }]
+  assert.equal(preferLightSkills(few), true)
+  assert.equal(preferLightSkills([...few, { hp: 9, role: 'elite' }]), false)
+  assert.equal(preferLightSkills([{ hp: 9, role: 'boss' }]), false)
+  assert.equal(preferLightSkills(Array.from({ length: 4 }, () => ({ hp: 5, role: 'normal' }))), false)
+  const a = newAttackActions()
+  updateSkillCandidates(a, ['sj_line'], 0)
+  updateSkillCandidates(a, ['sj_line', 'sj_arc'], 1)
+  assert.equal(nextSkillCandidate(a, 1, false, ['sj_line']), 'sj_arc')
+  assert.equal(nextSkillCandidate(a, 1, false, []), 'sj_line')
+  const heavyOnly = newAttackActions(); updateSkillCandidates(heavyOnly, ['sj_line'], 0)
+  assert.equal(nextSkillCandidate(heavyOnly, 1, false, ['sj_line']), 'sj_line')
+})
+
+test('the reach count ignores a crowd outside the heavy skill range', () => {
+  const weapon = createIronWeapon()
+  const make = far => {
+    const r = new TowerRun({ attemptId: 1, floor: 1, seed: 41, xp: 0, hp: 100, mana: 100, training: true,
+      loadout: { growthVersion: 1, skillsInitialized: true, active: { sj_line: 1, sj_arc: 1 }, passive: {},
+        evolutions: [], evolutionLevels: {}, tutorialWaves: 0, weapon, weaponId: weapon.id,
+        weaponQuality: 0, weaponRefine: 0, weaponFocusCount: 0 } })
+    const s = r.state, p = s.player
+    s.enemies = [{ id: 'near', x: p.x + 60, y: p.y, hp: 1e8, maxHp: 1e8, radius: 20, role: 'normal' },
+      ...Array.from({ length: 5 }, (_, i) => ({ id: 'far' + i, x: p.x + far, y: p.y + i * 30, hp: 1e8, maxHp: 1e8, radius: 20, role: 'normal' }))]
+    s.actions.waiting = { sj_line: 0, sj_arc: .1 }; s.time = .2
+    r._growthSkills([], null, p)
+    return s.actions.current.parent
+  }
+  assert.equal(make(3000), 'sj_arc')
+  assert.equal(make(80), 'sj_line')
+})

@@ -37,7 +37,7 @@ const isNormalSkill = (e, attack) => e.role === 'normal' && !!attack && attack.k
 import { validateWeapon, weaponDamageModifiers, weaponFlatAttack, weaponAttackRange, rollWeaponAttack,
   weaponAttackProfile, weaponElementBonus, weaponFlatMagicAttack, weaponMagicAttackRange } from './TowerWeapons.js'
 import { skillElement } from './TowerWeaponElements.js'
-import { newAttackActions, canStartSkill, startSkillAction, validAttackActions, updateSkillCandidates, nextSkillCandidate, movementLocked } from './TowerAttackActions.js'
+import { newAttackActions, canStartSkill, startSkillAction, validAttackActions, updateSkillCandidates, nextSkillCandidate, preferLightSkills, HEAVY_SKILLS, movementLocked } from './TowerAttackActions.js'
 import { validateEquipment, ringDamageModifiers, armorModifiers, equipmentDamageMultiplier, equipmentDefenses } from './TowerEquipment.js'
 import { skillCooldown, castActionTiming, equipmentCastSpeed, equipmentAttackProfile } from './TowerSkillTiming.js'
 import { towerEnemyStats, towerEnemyRadius, ENEMY_INCOMING_DAMAGE_MULTIPLIER } from './TowerEnemyStats.js'
@@ -1620,12 +1620,15 @@ export class TowerRun {
     return castForm(c, c.castContext.loadout)
   }
 
+  _skillReach(id, form) {
+    const reach = form.shape === 'cross' ? Math.hypot(form.width, form.width / 2) + form.bladeWidth / 2
+      : form.shape === 'sector' ? form.radius : form.reach
+    return reach * (id === 'sj_yujian' ? 1 + this._passive('sj_spirit', 'reach_bonus') : 1)
+  }
   _skillTarget(id, form, outgoing = []) {
     const p = this.state.player
     if (id === 'sj_wanjian') return p
-    const reach = form.shape === 'cross' ? Math.hypot(form.width, form.width / 2) + form.bladeWidth / 2
-      : form.shape === 'sector' ? form.radius : form.reach
-    const targets = this._targets(p, reach * (id === 'sj_yujian' ? 1 + this._passive('sj_spirit', 'reach_bonus') : 1))
+    const targets = this._targets(p, this._skillReach(id, form))
     if (id === 'sj_sancai') return sancaiTarget(targets, p, form.radius,
       (a, b) => this.state.arenaVersion !== 1 || pillarSight(a, b))
     if (id === 'sj_jinghong') return jinghongTarget(targets)
@@ -1734,7 +1737,9 @@ export class TowerRun {
     if (!basicReady) actions.bypasses = 0
     // Creator's loose array-spread transform does not consume Map iterators.
     updateSkillCandidates(actions, Array.from(candidates.keys()), s.time)
-    const chosen = nextSkillCandidate(actions, s.time, basicReady)
+    const yielding = Array.from(candidates.entries()).filter(([key, c]) => HEAVY_SKILLS.includes(key)
+      && preferLightSkills(this._targets(p, key === 'evo_wanjian' ? 440 : this._skillReach(c.id, c.form)))).map(([key]) => key)
+    const chosen = nextSkillCandidate(actions, s.time, basicReady, yielding)
     if (chosen) {
       const { id, level, form, target } = candidates.get(chosen)
       const cost=skillManaCost(form.id)
