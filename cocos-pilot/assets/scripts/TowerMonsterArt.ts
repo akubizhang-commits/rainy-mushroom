@@ -228,7 +228,7 @@ export class TowerMonsterArt {
 
  /** Apply after mechanic styling. draw() restores the base transform each frame;
   * recoil never alters world position, facing, attack state, or depth ordering. */
- applyImpact(id:string|number,pose:{x:number;y:number;scaleX:number;scaleY:number}|undefined) {
+ applyImpact(id:string|number,pose:{x:number;y:number;scaleX:number;scaleY:number;flash?:number}|undefined) {
   for(const renderer of this.speciesRenderers.values())renderer.applyImpact(id,pose);
   const actor=this.actors.get(id);
   if(!actor||!pose||![pose.x,pose.y,pose.scaleX,pose.scaleY].every(Number.isFinite))return;
@@ -236,6 +236,9 @@ export class TowerMonsterArt {
   node.setPosition(node.position.x+pose.x,node.position.y+pose.y);
   node.setScale(node.scale.x*pose.scaleX,node.scale.y*pose.scaleY,1);
   if(actor.top!==undefined)actor.top+=pose.y;
+  // 2026-12-05 打击感精修第一批：受击压暗 1–2 帧（偏墨蓝）。styleActor 每帧先重置颜色，这里只在其上相乘，分身/狂暴色保留且不累积。
+  const f=pose.flash;
+  if(f&&f>0){const c=actor.sprite.color;actor.sprite.color=new Color(Math.round(c.r*(1-.95*f)),Math.round(c.g*(1-.92*f)),Math.round(c.b*(1-.85*f)),c.a)}
  }
 
  /** Returns rendered size, or zero to request the existing vector beast. */

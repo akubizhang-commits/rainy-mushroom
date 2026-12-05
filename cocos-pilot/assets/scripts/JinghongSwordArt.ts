@@ -103,7 +103,8 @@ export class JinghongSwordArt {
   };
   const thin=.75+.25*fade;
   // Ink wash outside, a thin steel edge, paper-white core.
-  blade(13*thin,MID_INK,120);blade(5*thin,STEEL,110);blade(2*thin,PAPER,255);
+  // 2026-12-05 打击感精修第一批：纸白芯收细并比墨晕更快淡出，四道交叉刺痕不再叠成大白星。
+  blade(13*thin,MID_INK,120);blade(5*thin,STEEL,110);blade(1.5*thin,PAPER,255*fade);
  }
  private line(g:Graphics,x1:number,y1:number,x2:number,y2:number,c:number[],a:number,w:number){
   if(a<=0)return;this.glow.set(c[0],c[1],c[2],Math.round(Math.min(255,a)));g.strokeColor=this.glow;g.lineWidth=w;

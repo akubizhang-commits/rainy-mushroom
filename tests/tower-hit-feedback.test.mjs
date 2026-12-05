@@ -100,3 +100,43 @@ test('formation cues follow the real 九天雷火 and 两仪 zones, and 四象 k
   assert.equal(grindingFormation({ time: 5, zones: [sixiang] }), null)
   assert.equal(grindingFormation({ time: 13, zones: [liangyi] }), null)
 })
+// 2026-12-05 打击感精修第一批
+test('basic attack gets light, quieter hit feedback without camera shake', async () => {
+  const { hitImpact } = await import('../js/xianxia/TowerHitFeedback.js')
+  const impact = hitImpact(hit('basic_attack'))
+  assert.equal(impact.tier, 'light'); assert.equal(impact.sound, 'slash'); assert.equal(impact.volume, .55); assert.equal(impact.kick, 0)
+  assert.equal(hitImpact(hit('sj_arc')).volume, 1)
+  const pose = skillHitFeedback(hit('basic_attack'), 1.01)
+  assert.equal(pose.tier, 'light'); assert.ok(pose.flash > 0 && Math.hypot(pose.x, pose.y) > 0)
+})
+test('medium and heavy recoil peak at 1.5x the light formula, capped at 6 and 9 px; light is unchanged', () => {
+  const peak = (skill, extra) => Math.max(...Array.from({ length: 40 }, (_, i) => skillHitFeedback(hit(skill, extra), 1 + i * .005))
+    .filter(Boolean).map(p => Math.hypot(p.x, p.y)))
+  // Light formula: 4 * strength at the compression peak.
+  assert.ok(Math.abs(peak('sj_yujian') / (4 * HIT_PROFILES.sj_yujian.strength) - 1) < .04)
+  assert.ok(Math.abs(peak('sj_moon_triple') / (6 * HIT_PROFILES.sj_moon_triple.strength) - 1) < .04)
+  assert.ok(Math.abs(peak('sj_line') / (6 * HIT_PROFILES.sj_line.strength) - 1) < .04)
+  assert.ok(peak('sj_arc', { critical: true, impact: { skill: 'sj_arc', dirX: 1, dirY: 0, pulseIndex: 3, pulseCount: 3 } }) <= 6 + 1e-9)
+  for (const skill of Object.keys(HIT_PROFILES)) for (const critical of [false, true]) {
+    const p = peak(skill, { critical, impact: { skill, dirX: 1, dirY: 0, pulseIndex: 3, pulseCount: 3 } })
+    assert.ok(p <= 9 + 1e-9, `${skill} ${p}`)
+  }
+})
+test('monster darkening lasts one frame (two for heavy) and then clears', () => {
+  const light = hit('sj_yujian'), medium = hit('sj_moon_triple'), heavy = hit('sj_cross')
+  assert.equal(skillHitFeedback(light, 1.01).flash, .2); assert.equal(skillHitFeedback(light, 1.02).flash, 0)
+  assert.equal(skillHitFeedback(medium, 1.01).flash, .35); assert.equal(skillHitFeedback(medium, 1.02).flash, 0)
+  assert.equal(skillHitFeedback(heavy, 1.01).flash, .45); assert.equal(skillHitFeedback(heavy, 1.03).flash, .45)
+  assert.equal(skillHitFeedback(heavy, 1.04).flash, 0)
+})
+test('formation finales carry their own palette instead of warm gold; ordinary pulses carry none', () => {
+  const finale = skill => skillHitFeedback(hit(skill, { impact: { skill, dirX: 0, dirY: -1, pulseIndex: 9, pulseCount: 9 } }), 1.01)
+  for (const skill of ['sj_formation', 'evo_sixiang', 'sj_sancai']) {
+    const p = finale(skill)
+    assert.ok(p.terminal && Array.isArray(p.palette) && p.palette.length >= 2, skill)
+    for (const c of [p.tint, ...p.palette]) assert.notDeepEqual([...c], [248, 226, 170])
+  }
+  assert.deepEqual(finale('evo_sixiang').palette, [[198, 86, 66], [239, 245, 250], [120, 166, 200], [110, 172, 134]])
+  assert.equal(skillHitFeedback(hit('evo_sixiang', { impact: { skill: 'evo_sixiang', dirX: 0, dirY: -1, pulseIndex: 2, pulseCount: 9 } }), 1.01).palette, undefined)
+  assert.equal(skillHitFeedback(hit('sj_cross'), 1.01).palette, undefined)
+})

@@ -193,7 +193,8 @@
       const pulseAge = pulse > 0 ? Math.max(0, age - Number(info.pulseAt)) : 999;
       const flash = pulseAge < .22 ? (pulseAge < .038 ? 1 : (1 - clamp((pulseAge - .038) / .182)) ** 1.5) : 0;
       const fade = (1 - clamp((age - 8.12) / .66)) ** 1.2, intro = ease(age / .34);
-      const color = terminal ? GOLD : COLORS[Math.max(0, active)];
+      // 2026-12-05 打击感精修第一批：末击不再整体变暖金，跟随当前阵眼颜色（中心常驻金环不变）。
+      const color = COLORS[Math.max(0, active)];
       const g = this.g, a = this.a;
       g.translate(384, 384); g.scale(320, 320);
       a.translate(480, 832); a.scale(960 / 2.8, 960 / 2.8);
@@ -288,8 +289,9 @@
           const [vx, vy] = EYES[i];
           this.stroke(a, COLORS[i], .03, strength * .6, p => { p.moveTo(vx * .31, -vy * .31); p.lineTo(0, 0); });
           this.stroke(a, WHITE, .009, strength * .88, p => { p.moveTo(vx * .31, -vy * .31); p.lineTo(0, 0); });
+          // 2026-12-05：末击中心暖金大光晕改为四象各自颜色的四团小光晕。
+          this.glow(a, vx * .12, -vy * .12, high ? .26 : .22, COLORS[i], strength * .4);
         }
-        this.glow(a, 0, 0, high ? .44 : .36, GOLD, strength * .75);
         this.glow(a, 0, 0, .13, WHITE, strength * .94);
       }
       this.last = {

@@ -1,8 +1,11 @@
 import { shadowHitFeedback } from './TowerShadow.js'
 import { castActionTiming } from './TowerSkillTiming.js'
+import { SANCAI_COLORS } from './TowerSancaiMotion.js'
 
 // Visual-only tiers. No timers, RNG, world-coordinate writes or combat control.
 export const HIT_PROFILES = Object.freeze({
+  // 2026-12-05 打击感精修第一批：普攻补轻档命中反馈（小闪光、小后仰、轻声，无震屏）。
+  basic_attack: { shape: 'slash', strength: .7, duration: .12 },
   evo_wanjian: { shape: 'stab', strength: .85, duration: .16 },
   sj_mark: { shape: 'stab', strength: 1.15, duration: .15 },
   sj_gate: { shape: 'cleave', strength: 1.55, duration: .21 },
@@ -39,17 +42,21 @@ const LEIHUO_ROLE = Object.freeze({
 // 2026-11-09 打击感分档（game-feel）：轻=常驻/多段，中=普通出招，重=大招与末击。
 // 只决定表现：音效、镜头震动、受击怪物的动画定格。不改伤害、碰撞或AI。
 const BASE_TIER = Object.freeze({
+  basic_attack: 'light',
   sj_yujian: 'light', sj_wanjian: 'light', sj_qinglian: 'light', evo_wuwo: 'light', sj_formation: 'light', evo_sixiang: 'light',
   sj_arc: 'medium', sj_moon_triple: 'medium', sj_shadow: 'medium', sj_sancai: 'medium',
   sj_jinghong: 'medium', evo_wanjian: 'medium', sj_mark: 'medium',
   sj_line: 'heavy', sj_moon: 'heavy', sj_cross: 'heavy', evo_tiandi: 'heavy', sj_gate: 'heavy',
 })
 const SOUND_OF = Object.freeze({
+  basic_attack: 'slash',
   sj_arc: 'slash', sj_shadow: 'slash', sj_moon: 'crescent', sj_moon_triple: 'crescent', sj_cross: 'crescent',
   sj_yujian: 'stab', sj_line: 'stab', sj_jinghong: 'stab', evo_wanjian: 'stab', evo_tiandi: 'heavy',
   sj_wanjian: 'graze', sj_qinglian: 'graze', evo_wuwo: 'graze',
   sj_sancai: 'drop', sj_formation: 'drop', evo_sixiang: 'drop',
 })
+// 2026-12-05 打击感精修第一批：普攻命中声压低，不盖过技能。
+const HIT_VOLUME = Object.freeze({ basic_attack: .55 })
 // 已有专属音效或镜头冲击的来源不再重复。
 const OWN_SOUND = new Set(['sj_mark', 'sj_gate'])
 const OWN_KICK = new Set(['evo_tiandi', 'evo_wanjian', 'sj_gate'])
@@ -69,6 +76,13 @@ export const HIT_TINT = Object.freeze({
   evo_tiandi: [188, 218, 240], evo_wuwo: [160, 220, 230], evo_sixiang: [232, 216, 176],
 })
 export const hitTint = skill => HIT_TINT[skill] ?? [214, 232, 244]
+// 2026-12-05 打击感精修第一批：剑阵末击不再统一用暖金，改用各阵自己的颜色（palette 给碎屑白芒轮换着色）。
+// 四象 palette 抄自 SixiangPainter COLORS（朱雀、白虎、青龙、玄武）；三才取 SANCAI_COLORS 天水蓝、地赭金、人石绿。
+const FINALE_COLORS = Object.freeze({
+  sj_formation: Object.freeze({ tint: [236, 236, 232], palette: [[236, 236, 232], [22, 33, 41]] }),
+  evo_sixiang: Object.freeze({ tint: [239, 245, 250], palette: [[198, 86, 66], [239, 245, 250], [120, 166, 200], [110, 172, 134]] }),
+  sj_sancai: Object.freeze({ tint: HIT_TINT.sj_sancai, palette: [SANCAI_COLORS.water, SANCAI_COLORS.fire, SANCAI_COLORS.wood] }),
+})
 /** Presentation-only response for one settled positive hit, or null. */
 export function hitImpact(hit) {
   if (!hit || hit.kind !== 'hit' || hit.hostile || hit.targetId == null || !(hit.damage > 0)) return null
@@ -76,13 +90,13 @@ export function hitImpact(hit) {
   if (!HIT_PROFILES[skill] || !meta || !Number.isInteger(meta.pulseIndex) || !Number.isInteger(meta.pulseCount)) return null
   const role = skill === 'sj_qinglian' ? LEIHUO_ROLE[meta.role] : null
   if (role) return { skill, tier: role.tier, terminal: meta.role === 'finale', sound: role.sound, hold: role.hold,
-    gap: HIT_TIERS[role.tier].gap, kick: role.kick * (hit.critical ? 1.3 : 1) }
+    gap: HIT_TIERS[role.tier].gap, kick: role.kick * (hit.critical ? 1.3 : 1), volume: 1 }
   const terminal = meta.pulseCount > 1 && meta.pulseIndex === meta.pulseCount
   const tier = terminal && TERMINAL_WEIGHT[skill] ? 'heavy' : BASE_TIER[skill] ?? 'light'
   const t = HIT_TIERS[tier]
   const sound = OWN_SOUND.has(skill) ? null : tier === 'heavy' && skill !== 'sj_cross' ? 'heavy' : SOUND_OF[skill] ?? null
   return { skill, tier, terminal, sound, hold: t.hold, gap: t.gap,
-    kick: OWN_KICK.has(skill) ? 0 : t.kick * (hit.critical ? 1.3 : 1) }
+    kick: OWN_KICK.has(skill) ? 0 : t.kick * (hit.critical ? 1.3 : 1), volume: HIT_VOLUME[skill] ?? 1 }
 }
 const skillOf = hit => hit.impact?.skill ?? (hit.source === 'shadow' ? 'sj_shadow' : hit.source)
 // revealAt: presentation delay (玄月斩 sweep); damage itself settled at startedAt.
@@ -113,7 +127,12 @@ export function skillHitFeedback(hit, time, onset = started(hit)) {
   // Fast compression followed by a small damped return. Never stacks transforms.
   const recoil = (t<.17 ? .7+.3*t/.17 : ((1-t)/.83)**2) * strength
   const rebound = t>.55 ? Math.sin((t-.55)/.45*Math.PI)*.13*strength : 0
-  let x=dx*4*(recoil-rebound),y=dy*4*(recoil-rebound)
+  const tier=role ? role.tier : terminal && TERMINAL_WEIGHT[skill] ? 'heavy' : BASE_TIER[skill] ?? 'light'
+  // 2026-12-05 打击感精修第一批：中/重档后仰 ×1.5（轻档不变）；位移上限中档 6px、其余 9px，保持档位差。
+  const amp=tier==='light'?4:6,cap=tier==='medium'?6:9
+  let x=dx*amp*(recoil-rebound),y=dy*amp*(recoil-rebound)
+  const reach=Math.hypot(x,y)
+  if(reach>cap){x*=cap/reach;y*=cap/reach}
   let scaleX=1+(.035*Math.abs(dy)-.065*Math.abs(dx))*recoil
   let scaleY=1+(.035*Math.abs(dx)-.065*Math.abs(dy))*recoil
   // Keep the approved shadow recoil as the baseline, including its final slash.
@@ -122,8 +141,11 @@ export function skillHitFeedback(hit, time, onset = started(hit)) {
     if(pose){x=pose.x;y=pose.y;scaleX=pose.scaleX;scaleY=pose.scaleY}
   }
   const lift=skill==='sj_shadow'?37:Math.max(20,Math.min(88,(hit.targetRadius||18)*1.25))
-  const tier=role ? role.tier : terminal && TERMINAL_WEIGHT[skill] ? 'heavy' : BASE_TIER[skill] ?? 'light'
-  return {hit,skill,shape:profile.shape,age,fade,strength,terminal,dx,dy,x,y,scaleX,scaleY,lift,tier,tint:hitTint(skill)}
+  // 2026-12-05 打击感精修第一批：受击怪物压暗 1 帧（重档 2 帧），宿主在减少动态时关掉。
+  const flash=tier==='heavy' ? (age<.035?.45:0) : tier==='medium' ? (age<.018?.35:0) : (age<.018?.2:0)
+  const finale=terminal && profile.shape==='rain' ? FINALE_COLORS[skill] : null
+  return {hit,skill,shape:profile.shape,age,fade,strength,terminal,dx,dy,x,y,scaleX,scaleY,lift,tier,flash,
+    tint:finale ? finale.tint : hitTint(skill),...(finale ? {palette:finale.palette} : {})}
 }
 
 /** One local response per target. Hits arriving within 80ms share an onset;

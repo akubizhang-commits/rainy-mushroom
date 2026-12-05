@@ -53,7 +53,7 @@ export class TowerHitImpact {
    if(impact.sound&&played<MAX_PER_FRAME&&s.time-(this.lastSound.get(impact.sound)??-9)>=impact.gap){
     const clip=this.clips.get(`hit-${impact.sound}`);
     if(clip&&this.source&&prefs.soundVolume>0){
-     this.source.playOneShot(clip,VOLUME[`hit-${impact.sound}`]*prefs.soundVolume*(e.critical?1.15:1));
+     this.source.playOneShot(clip,VOLUME[`hit-${impact.sound}`]*prefs.soundVolume*(e.critical?1.15:1)*(impact.volume??1));
      this.lastSound.set(impact.sound,s.time);played++;
     }
    }
@@ -109,12 +109,12 @@ export class TowerHitImpact {
   for(const a of this.chan.values())if(isValid(a,true))a.stop();
   this.grindId=null;this.held=null;
  }
- /** Smooth decaying shake (trauma²), never a per-frame random jitter. */
+ /** Smooth decaying shake (linear trauma), never a per-frame random jitter. */
  cameraKick(time:number){
   if(this.trauma<=0||presentationPreferences().reducedMotion)return {x:0,y:0};
-  const k=this.trauma*this.trauma;
   // 2026-11-30: amplitude 6/3.5 → 9/5.5 px so medium hits register; still a smooth decaying sway.
-  return {x:9*k*Math.sin(time*61),y:5.5*k*Math.sin(time*83+1.3)};
+  // 2026-12-05 打击感精修第一批：改为线性 trauma，中档 kick .2 ≈ 2px、重档 .4 ≈ 4px（原 trauma² 下中档不足 0.5px）。
+  return {x:10*this.trauma*Math.sin(time*61),y:6*this.trauma*Math.sin(time*83+1.3)};
  }
 
  /** Animation time for a monster: frozen at the hit moment while the hold lasts.

@@ -6,10 +6,11 @@ import {collectHitFeedback,skillHitFeedback} from './shared/js/xianxia/TowerHitF
 // skill's colour, size and length by tier), the cut is thicker, and more sparks fly on medium/heavy hits.
 // 九天雷火 keeps its own node flashes, so it gets no extra target flash.
 const GLOW='tower-skill-fx/leihuo-glow-v1';
-const FLASH={light:{life:.08,size:46,alpha:.55},medium:{life:.11,size:70,alpha:.72},heavy:{life:.16,size:110,alpha:.9}} as const;
+// 2026-12-05 打击感精修第一批：所有技能统一为纸白内核 + 淡墨晕（不再有纯白闪光与纯白三角星），
+// 碎屑一律墨点与白芒交替（剑阵末击白芒按阵色轮换），重档闪光面积约减半；剑阵末击不再用暖金。
+const FLASH={light:{life:.08,size:46,alpha:.55},medium:{life:.11,size:70,alpha:.72},heavy:{life:.12,size:78,alpha:.75}} as const;
 const OWN_FLASH=new Set(['sj_qinglian']);
-// 2026-12 水墨统一第三批：分光连斩、剑罡爆裂的命中碎屑改为墨点与白点交替，目标闪光去掉纯白内核并减弱（其余技能不变）。
-const INK_SPLASH=new Set(['sj_shadow','sj_gate']);
+const PAPER=[239,245,250],INK=[22,33,41];
 type Actor={node:Node;ui:UITransform;sprite:Sprite};
 /** Shared settled-hit presentation. The host samples once for both body and
  * foreground; simultaneous skills cannot multiply a monster's displacement. */
@@ -18,7 +19,7 @@ export class TowerHitArt {
  readonly covered=new Set<string>();
  readonly bodies=new Map<string,any>();
  private glow:{image:ImageAsset;texture:Texture2D;frame:SpriteFrame}|null=null;private requested=false;private dead=false;
- private pool:Actor[]=[];
+ private pool:Actor[]=[];private inkPool:Actor[]=[];
  reset(){this.poses=[];this.covered.clear();this.bodies.clear()}
  sample(s:any){
   this.reset();
@@ -28,7 +29,9 @@ export class TowerHitArt {
    const at=hit?.revealAt??hit?.startedAt??hit?.expiresAt-.25;
    if(hit?.id&&skillHitFeedback(hit,at))this.covered.add(hit.id);
   }
-  for(const p of this.poses)this.bodies.set(p.hit.targetId,p);
+  // Reduced motion keeps the recoil (as before) but drops the 1–2 frame monster darkening.
+  const still=presentationPreferences().reducedMotion;
+  for(const p of this.poses)this.bodies.set(p.hit.targetId,still&&p.flash?{...p,flash:0}:p);
  }
  draw(g:Graphics,camera:{x:number;y:number}){
   for(const p of this.poses){
@@ -39,9 +42,9 @@ export class TowerHitArt {
    const ray=(a:number,b:number,c:number,d:number)=>{
     const u=point(a,b),v=point(c,d);g.moveTo(u.x,u.y);g.lineTo(v.x,v.y);g.stroke();
    };
-   const tint=p.terminal&&shape==='rain'?[248,226,170]:p.tint??[214,232,244];
-   const color=(alpha:number,width:number,core=false)=>{
-    g.strokeColor=core?new Color(246,250,252,Math.round(alpha*fade)):new Color(tint[0],tint[1],tint[2],Math.round(alpha*fade));
+   const tint=p.tint??[214,232,244];
+   const color=(alpha:number,width:number,core=false,rgb:readonly number[]=core?PAPER:tint)=>{
+    g.strokeColor=new Color(rgb[0],rgb[1],rgb[2],Math.round(alpha*fade));
     g.lineWidth=width;
    };
    const cut=(width:number,alpha:number,core=false)=>{
@@ -54,24 +57,20 @@ export class TowerHitArt {
      if(shape==='cross')ray(-24*k,10*k,26*k,-10*k);
     }else ray(-18*k,0,28*k,0);
    };
-   // Wide soft halo, tinted body, sharp white edge, then separating shards. No screen flash.
-   cut((shape==='shadow'?14:10)*k,70);cut((shape==='shadow'?6:4)*k,150);cut(shape==='shadow'?3:2.2,250,true);
-   if(age<.06){
-    const peak=1-age/.06;
-    g.fillColor=new Color(246,250,252,Math.round(235*peak));
-    const v=point(16*k,0);g.moveTo(v.x,v.y);
-    for(const [a,b] of [[0,4],[-11,0],[0,-4]]){const v=point(a*k,b*k);g.lineTo(v.x,v.y)}g.close();g.fill();
-   }
+   // Wide soft halo, tinted body, paper-white edge, then separating shards. No screen flash.
+   // Width is capped so heavy and terminal cuts stay a blade line instead of a white bar.
+   const w=Math.min(k,1.2);
+   cut((shape==='shadow'?14:10)*w,70);cut((shape==='shadow'?6:4)*w,150);cut(shape==='shadow'?3:2.2,210,true);
    const base=shape==='shadow'?(p.terminal?8:6):shape==='graze'?3:shape==='cleave'||(p.terminal&&shape==='rain')?7:5;
    const count=base+(heavy?5:medium?2:0),reach=heavy?150:medium?120:100;
    for(let i=0;i<count;i++){
     const angle=(i/count)*Math.PI*2+.35+(p.hit.targetId?.toString().length??0)*.7,travel=(6+age*reach)*k;
     const a=Math.cos(angle),b=Math.sin(angle),len=(heavy?10:7)*fade;
-    if(INK_SPLASH.has(p.skill)&&i%2===0){
-     g.fillColor=new Color(22,33,41,Math.round(220*fade));const r=(heavy?3:2.4)*(.6+.4*fade),u=x+a*travel,v=y+b*travel*.7;
+    if(i%2===0){
+     g.fillColor=new Color(INK[0],INK[1],INK[2],Math.round(220*fade));const r=(heavy?3:2.4)*(.6+.4*fade),u=x+a*travel,v=y+b*travel*.7;
      for(let k=0;k<8;k++){const q=k*Math.PI/4;k?g.lineTo(u+Math.cos(q)*r,v+Math.sin(q)*r):g.moveTo(u+r,v)}g.close();g.fill();continue;
     }
-    color(230,heavy?1.8:1.4,true);ray(a*travel,b*travel*.7,a*(travel+len),b*(travel+len)*.7);
+    color(230,heavy?1.8:1.4,true,p.palette?p.palette[(i>>1)%p.palette.length]:PAPER);ray(a*travel,b*travel*.7,a*(travel+len),b*(travel+len)*.7);
    }
   }
  }
@@ -83,7 +82,7 @@ export class TowerHitArt {
    const frame=new SpriteFrame();frame.texture=texture;this.glow={image,texture,frame};
   });
  }
- /** Additive target flash, one per pose, pooled under the foreground node. */
+ /** Target flash per pose: a soft ink halo (normal blend) under a tinted additive core, both pooled. */
  flash(parent:Node|null|undefined,camera:{x:number;y:number}){
   this.preload();
   const show=parent&&isValid(parent,true)&&this.glow&&!presentationPreferences().reducedMotion;
@@ -92,31 +91,37 @@ export class TowerHitArt {
    if(OWN_FLASH.has(p.skill))continue;
    const f=FLASH[(p.terminal?'heavy':p.tier) as keyof typeof FLASH]??FLASH.light;
    if(p.age>=f.life)continue;
-   const u=p.age/f.life,tint=p.terminal&&p.shape==='rain'?[248,226,170]:p.tint??[214,232,244];
+   const u=p.age/f.life,tint=p.tint??[214,232,244];
    const size=f.size*(.7+.3*Math.min(1.6,p.strength))*(1+.5*u)*Math.max(.8,Math.min(1.8,(p.hit.targetRadius||18)/18));
-   const ink=INK_SPLASH.has(p.skill);
-   const layers:[number,readonly number[],number][]=ink?[[.8,tint,f.alpha*.6*(1-u)**1.3]]:[[1,tint,f.alpha*(1-u)**1.3],[.45,[250,252,255],f.alpha*(1-u)**2]];
-   for(const [scale,rgb,alpha] of layers){
-    if(!this.pool[used]||!isValid(this.pool[used].node,true))this.pool[used]=this.actor(parent!,used);
-    const a=this.pool[used];used++;
-    if(a.node.parent!==parent){a.node.removeFromParent();parent!.addChild(a.node)}
+   // A pair is created and parented ink-first so the halo always renders under the core.
+   const i=used++;
+   let ink=this.inkPool[i],core=this.pool[i];
+   if(!ink||!isValid(ink.node,true)||!core||!isValid(core.node,true)){
+    for(const old of [ink,core])if(old&&isValid(old.node,true))old.node.destroy();
+    ink=this.inkPool[i]=this.actor(parent!,i,false);core=this.pool[i]=this.actor(parent!,i,true);
+   }
+   if(ink.node.parent!==parent||core.node.parent!==parent){
+    ink.node.removeFromParent();core.node.removeFromParent();parent!.addChild(ink.node);parent!.addChild(core.node);
+   }
+   for(const [a,scale,rgb,alpha] of [[ink,1.15,INK,f.alpha*.35*(1-u)],[core,.8,tint,f.alpha*.6*(1-u)**1.3]] as [Actor,number,readonly number[],number][]){
     a.node.active=true;a.node.setPosition(p.hit.x-camera.x+p.x,p.hit.y-camera.y+p.lift*.6+p.y);
     a.ui.setContentSize(size*scale,size*scale*.8);a.sprite.spriteFrame=this.glow!.frame;
     a.sprite.color=new Color(rgb[0],rgb[1],rgb[2],Math.round(255*Math.max(0,Math.min(1,alpha))));
    }
   }
-  for(let i=used;i<this.pool.length;i++)if(isValid(this.pool[i].node,true))this.pool[i].node.active=false;
+  for(const list of [this.inkPool,this.pool])
+   for(let i=used;i<list.length;i++)if(isValid(list[i].node,true))list[i].node.active=false;
  }
- private actor(parent:Node,i:number):Actor{
-  const node=new Node(`命中闪光-${i}`);node.layer=parent.layer;parent.addChild(node);
+ private actor(parent:Node,i:number,additive:boolean):Actor{
+  const node=new Node(`${additive?'命中闪光':'命中墨晕'}-${i}`);node.layer=parent.layer;parent.addChild(node);
   const ui=node.addComponent(UITransform);ui.setAnchorPoint(.5,.5);
   const sprite=node.addComponent(Sprite);sprite.sizeMode=Sprite.SizeMode.CUSTOM;sprite.trim=false;
-  const r=sprite as any;r._srcBlendFactor=gfx.BlendFactor.SRC_ALPHA;r._dstBlendFactor=gfx.BlendFactor.ONE;r.updateMaterial?.();
+  if(additive){const r=sprite as any;r._srcBlendFactor=gfx.BlendFactor.SRC_ALPHA;r._dstBlendFactor=gfx.BlendFactor.ONE;r.updateMaterial?.()}
   return {node,ui,sprite};
  }
  destroy(){
   this.dead=true;this.reset();
-  for(const a of this.pool)if(isValid(a.node,true))a.node.destroy();this.pool=[];
+  for(const a of [...this.inkPool,...this.pool])if(isValid(a.node,true))a.node.destroy();this.pool=[];this.inkPool=[];
   if(this.glow){this.glow.frame.destroy();this.glow.texture.destroy();this.glow.image.decRef();this.glow=null}
  }
 }

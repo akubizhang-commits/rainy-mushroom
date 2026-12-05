@@ -51,3 +51,42 @@ test('shadow recoil composes with facing, clone tint and rage; redraw removes it
  assert.deepEqual({position:actor.node.position,scale:actor.node.scale},base)
  assert.equal(JSON.stringify({enemy,motion}),before)
 })
+// 2026-12-05 打击感精修第一批: hit darkening multiplies the styled colour for one frame and never accumulates.
+test('hit flash darkens the styled sprite, keeps its alpha, and the next styled draw restores it',()=>{
+ class Node {
+  constructor(name){Object.assign(this,{name,isValid:true,layer:1,children:[],components:new Map()})}
+  addChild(node){this.children.push(node);node.parent=this}
+  addComponent(Type){const value=new Type();value.node=this;this.components.set(Type,value);return value}
+  getComponent(Type){return this.components.get(Type)}
+  setPosition(x,y){this.position={x,y}}
+  setScale(x,y,z){this.scale={x,y,z}}
+ }
+ class UITransform {setContentSize(){} setAnchorPoint(){}}
+ class Sprite {static SizeMode={CUSTOM:1}}
+ class Texture2D {static Filter={LINEAR:1};setFilters(){}}
+ class Color {constructor(r=255,g=255,b=255,a=255){Object.assign(this,{r,g,b,a})}}
+ const pending=[]
+ const context={Node,UITransform,Sprite,Texture2D,Color,SpriteFrame:class{},Rect:class{},Size:class{},
+  ImageAsset:class{},JsonAsset:class{},Graphics:class{},Label:class{},
+  isValid:n=>!!n?.isValid,setTowerDepth:(n,y)=>n.depth=y,
+  resources:{load:(...args)=>pending.push(args.at(-1))}}
+ for(const [file,name] of [['TowerMonsterArt','Art'],['TowerMonsterMechanicsView','Mechanics']]){
+  const source=readFileSync(new URL(`../cocos-pilot/assets/scripts/${file}.ts`,import.meta.url),'utf8')
+   .replace(/^import .*$/gm,'').replace(/\bexport /g,'')
+  runInNewContext(stripTypeScriptTypes(source,{mode:'transform'})+`\nglobalThis.${name}=${file}`,context)
+ }
+ const art=new context.Art(),root=new Node('root'),style=context.Mechanics.prototype.styleActor
+ const enemy={temporary:{kind:'clone'}},motion={time:10,worldY:34,ai:{mode:'idle'}}
+ const actor=()=>art.speciesRenderers.get('wolf')?.actors.get('a')
+ const draw=()=>{art.draw(root,'a','wolf',12,34,100,200,30,motion);if(actor())style(enemy,actor().node)}
+ draw();pending.shift()(null,{addRef(){},width:256,height:256});draw()
+ const rgba=()=>{const c=actor().sprite.color;return [c.r,c.g,c.b,c.a]}
+ const styled=rgba(),pose={x:1,y:0,scaleX:1,scaleY:1}
+ art.applyImpact('a',{...pose,flash:.45})
+ const dark=rgba()
+ assert.equal(dark[3],styled[3]);for(let i=0;i<3;i++)assert.ok(dark[i]<styled[i]*.65)
+ assert.ok(dark[2]/styled[2]>dark[0]/styled[0],'ink-blue tint keeps more blue')
+ draw();art.applyImpact('a',{...pose,flash:.45});assert.deepEqual(rgba(),dark,'a paused redraw cannot darken twice')
+ draw();art.applyImpact('a',{...pose,flash:0});assert.deepEqual(rgba(),styled)
+ draw();art.applyImpact('a',pose);assert.deepEqual(rgba(),styled)
+})
