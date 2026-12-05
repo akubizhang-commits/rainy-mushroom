@@ -1,5 +1,6 @@
 'use strict';
 // 2026-12-05 用户确认：程序动作补强（不花额度）。真实 Cocos 网页构建，演武场，1280×720 与 844×390：
+// 第二档：站立待机循环、普攻正反手交替（画面0.33秒，出刀帧在判定时刻）。
 // 待机呼吸、摇杆一推就跑且步频随速度变化、受击闪色后仰、御剑倾斜与转身（人和脚下飞剑同步）、惊鸿剑有身体动作、死亡倒地淡出后才结算。
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {createServer}=require('node:http');
@@ -31,7 +32,7 @@ function install(){
    const a=h.characterArt,c=a.body?.color,sword=h.flightLayer&&h.flightLayer.children[0]?.children[0];
    return {mode:a.mode,base:a.frames.indexOf(a.body?.spriteFrame),scaleX:a.root?.scale.x,scaleY:a.root?.scale.y,angle:a.root?.angle,
     x:a.root?.position.x,y:a.root?.position.y,active:a.root?.active,color:c?[c.r,c.g,c.b]:null,runClock:a.runClock,
-    swordAngle:sword?.angle,opacity:a.fade?.opacity,defeat:a.defeatProgress,screen:h.screen};
+    swordAngle:sword?.angle,idleLoop:a.extra.idle?.frames.indexOf(a.body?.spriteFrame)??-1,back:a.extra.backhand?.frames.indexOf(a.body?.spriteFrame)??-1,opacity:a.fade?.opacity,defeat:a.defeatProgress,screen:h.screen};
   },
   box(){
    const a=h.characterArt,r=document.querySelector('canvas').getBoundingClientRect();
@@ -51,24 +52,45 @@ async function runViewport(browser,port,viewport,report){
  await page.goto(`http://127.0.0.1:${port}/cocos-pilot/build/web-mobile/index.html?ruleset=xianxia&tower=1&smoke=1&playtest=1`);
  await page.waitForFunction(()=>window.__towerTest?.host?.menu);
  await page.evaluate(()=>{const h=window.__towerTest.host;h.enterTraining();h.run.pause();h.run.state.loadout.passive={sj_flight:1};h.draw()});
- await page.waitForFunction(()=>{const h=window.__towerTest.host;return h.characterArt?.frames?.length>0&&h.flightSwordArt?.ready});
+ await page.waitForFunction(()=>{const h=window.__towerTest.host,a=h.characterArt;return a?.frames?.length>0&&h.flightSwordArt?.ready&&a.extra.idle?.frames.length&&a.extra.backhand?.frames.length});
  await page.evaluate(install);
  const shoot=async(name,crop=true)=>{
   const file=`${tag}-${name}.jpg`,clip=crop?await page.evaluate(()=>window.__polish.box()):undefined;
   await page.screenshot({path:path.join(OUT,file),type:'jpeg',quality:84,...(clip?{clip}:{})});shots.push(file);
  };
  const r={viewport:tag,screenshots:shots};
- // 1. Idle breathing from the feet; pause freezes it.
+ // 1. Standing idle plays the authored loop from the feet; pause freezes it.
  r.idle=await page.evaluate(()=>{
   const T=window.__polish,{s}=T.arena(),a=[];
-  for(const t of [0,.65,1.3,1.95]){s.time=13+t;window.__towerTest.host.draw();a.push(T.pose())}
+  for(const t of [0,1,2,3.5]){s.time=13+t;window.__towerTest.host.draw();a.push(T.pose())}
   return a;
  });
- assert.ok(r.idle.every(p=>p.mode==='idle'&&p.y===r.idle[0].y),'feet stay planted');
- assert.ok(r.idle[1].scaleY>r.idle[0].scaleY&&r.idle[3].scaleY<r.idle[0].scaleY,'breath rises and falls');
- await page.evaluate(()=>{const s=window.__towerTest.host.run.state;s.time=13.65;window.__towerTest.host.draw()});
+ assert.ok(r.idle.every(p=>p.mode==='idle'&&p.y===r.idle[0].y&&p.idleLoop>=0),'authored idle loop, feet planted '+JSON.stringify(r.idle));
+ assert.ok(new Set(r.idle.map(p=>p.idleLoop)).size>2,'the loop advances');
+ await page.evaluate(()=>{const s=window.__towerTest.host.run.state;s.time=14;window.__towerTest.host.draw()});
  await page.waitForTimeout(300);
- await shoot('idle-breath-peak');
+ await shoot('idle-loop');
+ // 1b. Live basic attacks alternate forehand / backhand; hit frame on the damage tick; 0.33 s body.
+ r.basic=await page.evaluate(()=>{
+  const T=window.__polish,h=window.__towerTest.host,{s}=T.arena({enemy:true}),out=[];
+  s.enemies[0].x=s.player.x+60;T.play();
+  for(let n=0;n<400&&out.length<3;n++){
+   T.tick();const b=s.actions?.basic;
+   if(b&&Math.abs(s.time-b.releaseAt)<1e-9)out.push({at:s.time-b.startedAt,...T.pose(),variant:h.characterArt.attack?.variant||'forehand',end:h.characterArt.attack.end-b.startedAt});
+  }
+  h.run.pause();return out;
+ });
+ assert.equal(r.basic.length,3,'three swings observed '+JSON.stringify(r.basic));
+ assert.deepEqual(r.basic.map(b=>b.variant),['forehand','backhand','forehand']);
+ assert.ok(r.basic[1].back===10,'backhand shows its hit frame on the damage tick '+JSON.stringify(r.basic[1]));
+ assert.ok(r.basic.every(b=>Math.abs(b.end-1/3)<.02),'0.33 s presentation');
+ await page.evaluate(()=>{
+  const T=window.__polish,h=window.__towerTest.host,{s}=T.arena({enemy:true}),a=h.characterArt;
+  s.enemies[0].x=s.player.x+60;a.backhandNext=true;T.play();
+  for(let n=0;n<200;n++){T.tick();const b=s.actions?.basic;if(b&&Math.abs(s.time-b.releaseAt)<1e-9)break}
+  h.run.pause();h.draw();
+ });
+ await shoot('basic-backhand-hit');
  // 2. A light push already runs; stride clock scales with actual speed.
  r.run=await page.evaluate(()=>{
   const T=window.__polish,h=window.__towerTest.host,{s}=T.arena(),out={};

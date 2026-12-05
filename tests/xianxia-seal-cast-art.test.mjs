@@ -179,7 +179,9 @@ test('flight sword qi advances riding slash frames, follows riding direction and
   assert.equal(art.visibleFacing,-1,'feet must face with riding sword')
   const frame=art.body.spriteFrame,pos={...art.root.position}
   art.draw(parent,s,0,0,true);assert.equal(art.body.spriteFrame,frame);assert.deepEqual(art.root.position,pos)
-  s.time=endsAt+.01;art.draw(parent,s,0,0,true);assert.equal(art.body.spriteFrame,art.frames[1])
+  // 2026-12-05：普攻画面放宽到原时长的5/3，出刀帧不变。
+  const shown=skill==='basic_attack'?10+(endsAt-10)*5/3:endsAt
+  s.time=shown+.01;art.draw(parent,s,0,0,true);assert.equal(art.body.spriteFrame,art.frames[1])
  }
 })
 // 2026-12-03 用户确认：逐月斩/流云斩用三连斩，一剑开天原地掐剑诀。
@@ -286,4 +288,43 @@ test('一剑开天 renders the sword seal in place, and the combo hides on death
   s.player.hp=0;art.draw(parent,s,4,5,false)
   assert.equal(art.root.active,false,'death hides the character mid-combo')
   const image=art.tripleImage;art.destroy();assert.equal(image.refs,0,'triple atlas released')
+})
+// 2026-12-05 用户确认：站立待机改用循环动作，普攻在原挥剑与反手斩之间交替；御剑仍用踩剑帧。
+function extraAtlas(clip,count,extra){
+  return {version:1,width:2048,height:768,cellWidth:256,cellHeight:384,facing:'right',anchor:[133,285],bodyHeight:160,
+    frames:Array.from({length:count},(_,i)=>({x:(i%8)*256,y:Math.floor(i/8)*384,w:256,h:384,grip:[150,210],guard:[164,220],direction:[1,.5]})),
+    clips:{[clip]:{frames:Array.from({length:count},(_,i)=>i),...extra}}}
+}
+test('standing idle plays the authored loop on foot only and drops the procedural breath',()=>{
+ const {art,parent,s,requests}=fixture()
+ answer(requests,'tower-character/idle-loop',extraAtlas('idle',4,{fps:8,loop:true}))
+ const idle=art.extra.idle
+ s.time=10;art.draw(parent,s,0,0,false);assert.strictEqual(art.body.spriteFrame,idle.frames[0])
+ s.time=10+2.5/8;art.draw(parent,s,0,0,false);assert.strictEqual(art.body.spriteFrame,idle.frames[2])
+ assert.equal(art.root.scale.y,108/160,'the authored loop replaces the procedural breath')
+ s.loadout={passive:{sj_flight:1}};art.draw(parent,s,0,0,true)
+ assert.strictEqual(art.body.spriteFrame,art.frames[1],'riding keeps the planted-feet frame')
+})
+test('live basic swings alternate forehand and backhand; a restored swing defaults to the forehand',()=>{
+ const {art,parent,s,requests}=fixture()
+ answer(requests,'tower-character/backhand-slash',extraAtlas('backhandSlash',5,{fps:12,loop:false,hitFrame:3}))
+ const back=art.extra.backhand
+ const swing=start=>{
+  const basic={skill:'basic_attack',startedAt:start,releaseAt:start+.1,endsAt:start+.2,dirX:1,dirY:0}
+  art.observeCast(basic);s.actions={current:null,basic};s.time=start+.1;art.draw(parent,s,0,0,false)
+  return art.body.spriteFrame
+ }
+ assert.strictEqual(swing(20),art.frames[6],'first swing: forehand hit frame')
+ assert.strictEqual(swing(21),back.frames[3],'second swing: backhand hit frame on the damage tick')
+ assert.strictEqual(swing(22),art.frames[6])
+ s.time=22.3;s.actions={current:null,basic:null};art.draw(parent,s,0,0,false)
+ assert.notStrictEqual(art.body.spriteFrame,art.frames[0],'recovery still playing at 0.3 s')
+ s.time=22.34;art.draw(parent,s,0,0,false);assert.equal(art.attack,null)
+ const restored={skill:'basic_attack',startedAt:30,releaseAt:30.1,endsAt:30.2,dirX:1,dirY:0}
+ s.actions={current:null,basic:restored};s.time=30.1;art.draw(parent,s,0,0,false)
+ assert.strictEqual(art.body.spriteFrame,art.frames[6],'no live cast: forehand')
+ art.observeCast({skill:'basic_attack',startedAt:40,releaseAt:40.1,endsAt:40.2,dirX:1,dirY:0})
+ s.loadout={passive:{sj_flight:1}};s.actions={current:null,basic:{skill:'basic_attack',startedAt:40,releaseAt:40.1,endsAt:40.2,dirX:1,dirY:0}}
+ s.time=40.1;art.draw(parent,s,0,0,true)
+ assert.ok(art.frames.includes(art.body.spriteFrame),'riding backhand falls back to the base atlas')
 })

@@ -278,8 +278,12 @@ test('saved body actions use their own release, recovery and locked attack facin
   skill:'basic_attack',startedAt:1,releaseAt:1.1,endsAt:1.2,dirX:1,
  }}})
  assert.equal(a.attack.face,1,'walking left must not flip a right-facing swing')
- assert.equal(a.attack.end,1.2)
+ // 2026-12-05：普攻画面0.33秒（判定0.2秒的5/3），出刀帧仍在判定时刻。
+ assert.ok(Math.abs(a.attack.end-(1+.2*5/3))<1e-9)
+ assert.equal(a.attack.release,1.1)
  a.syncAction({time:1.2,player:{faceX:-1},actions:{current:null,basic:null}})
+ assert.ok(a.attack,'recovery keeps playing after the saved action ends')
+ a.syncAction({time:1.34,player:{faceX:-1},actions:{current:null,basic:null}})
  assert.equal(a.attack,null)
  a.observeCast({skill:'sj_formation',startedAt:2,releaseAt:2.85,bodyReleaseAt:2.35,endsAt:2.44,dirX:1,dirY:0})
  assert.equal(a.attack.release,2.35,'body release must not wait for the first zone tick')

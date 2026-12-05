@@ -21,6 +21,12 @@ const RUN_REFERENCE_SPEED = 220;
 // Must match TowerRun: a landed hit starts 0.6s of invulnerability (s.hurtUntil).
 const HURT_INVULNERABLE = .6, HURT_FLASH = .2;
 const FLIGHT_LEAN = 6, FLIGHT_TURN = .12;
+// 2026-12-05 用户确认：普攻画面放宽到0.33秒（原0.2秒），出刀帧仍在判定那一刻，多出的时间给收招。
+const BASIC_PRESENTATION = 5 / 3;
+// Optional authored clips on the shared 256×384 ground cell and foot anchor.
+const EXTRA_CLIPS = {idle:{path:'tower-character/idle-loop',clip:'idle'},backhand:{path:'tower-character/backhand-slash',clip:'backhandSlash'}} as const;
+type ExtraKey = keyof typeof EXTRA_CLIPS;
+type ExtraArt = {requested:boolean;failed:boolean;atlas:any;image:ImageAsset|null;texture:Texture2D|null;frames:SpriteFrame[]};
 // Derived from the approved HD illustrations by scripts/art/prepare_held_weapons.py.
 const HELD_WEAPONS:Record<string,{guard:Pair;bladePixels:number;bladeLength:number}>={
  eq_sword_biluo:{"guard":[175,60],"bladePixels":543.4722,"bladeLength":72},
@@ -109,7 +115,11 @@ export class TowerCharacterArt {
  private mode: 'idle' | 'walk' | 'run' = 'idle';
  private modeAt = 0;
  private defeated = false;
- private attack: { start: number; release: number; end?:number; face: number; priority:number; style:string; cut?:number } | null = null;
+ private attack: { start: number; release: number; end?:number; face: number; priority:number; style:string; cut?:number; variant?:string } | null = null;
+ private extra:Partial<Record<ExtraKey,ExtraArt>>={};
+ /** startedAt of the basic swing drawn as the backhand; live casts alternate, restores default to the forehand. */
+ private backhandAt=NaN;
+ private backhandNext=false;
  private bladeColor=new Color('#dce4e6');private guardColor=new Color('#d6bd7f');
  waistPosition:{x:number;y:number}|null=null;
  visibleFacing=1;
@@ -161,8 +171,11 @@ export class TowerCharacterArt {
   // committed action finish its release before a lower-priority action replaces it.
   if(this.attack&&this.attack.priority>preset.priority&&event.startedAt<this.attack.release-1e-8)return;
   const release = Math.ceil((event.bodyReleaseAt ?? event.releaseAt) * 60 - 1e-8) / 60;
-  this.attack = { start: event.startedAt, release, end:event.endsAt, face: event.dirX < 0 ? -1 : 1,...preset,
-   ...(preset.style==='triple'?{cut:0}:{}) };
+  const basic = form === 'basic_attack';
+  if (basic) { if (this.backhandNext) this.backhandAt = event.startedAt; this.backhandNext = !this.backhandNext; }
+  const end = basic && event.endsAt !== undefined ? event.startedAt + (event.endsAt - event.startedAt) * BASIC_PRESENTATION : event.endsAt;
+  this.attack = { start: event.startedAt, release, end, face: event.dirX < 0 ? -1 : 1,...preset,
+   ...(preset.style==='triple'?{cut:0}:{}),...(basic&&this.backhandAt===event.startedAt?{variant:'backhand'}:{}) };
  }
  reset() {
   this.mode = 'idle'; this.modeAt = 0; this.attack = null; this.defeated = false; this.qualityArt.reset();
@@ -186,8 +199,11 @@ export class TowerCharacterArt {
     end=index<times.length-1?(times[index]+times[index+1])/2:live.endsAt;
     cut=index;
    }
+   const basic=live.skill==='basic_attack';
+   if(basic)end=start+(end-start)*BASIC_PRESENTATION;
    this.attack={start,release,end,
-    face:(live.dirX??s.player.faceX)<0?-1:1,...preset,...(cut===undefined?{}:{cut})};
+    face:(live.dirX??s.player.faceX)<0?-1:1,...preset,...(cut===undefined?{}:{cut}),
+    ...(basic&&Math.abs(live.startedAt-this.backhandAt)<1e-9?{variant:'backhand'}:{})};
   }else if(s.actions&&this.attack?.end!==undefined&&s.time>=this.attack.end)this.attack=null;
  }
 
@@ -234,7 +250,11 @@ export class TowerCharacterArt {
   bodyTransform.setAnchorPoint(this.atlas!.anchor[0]/256,1-this.atlas!.anchor[1]/384);
   let name: 'idle' | 'walk' | 'run' | 'slash' = flying ? 'idle' : this.mode;
   let ordinal = 0;
-  const slash = (flying ? this.atlas!.clips.flightSlash : null) || this.atlas!.clips.slash, attack = this.attack;
+  const attack = this.attack;
+  // Authored idle loop and backhand on foot only; riding keeps the planted-feet frames.
+  const idleArt = !flying ? this.extraReady('idle') : null;
+  const backArt = !flying && attack?.variant === 'backhand' ? this.extraReady('backhand') : null;
+  const slash = backArt ? backArt.atlas.clips.backhandSlash : (flying ? this.atlas!.clips.flightSlash : null) || this.atlas!.clips.slash;
   if (attack && s.time >= attack.start && (!flying || this.atlas!.clips.flightSlash)) {
    const hit = slash.hitFrame!;
    ordinal = s.time < attack.release
@@ -243,7 +263,8 @@ export class TowerCharacterArt {
       (attack.end!==undefined ? (slash.frames.length-hit)/Math.max(1e-8,attack.end-attack.release) : slash.fps));
    if (ordinal < slash.frames.length) name = 'slash';
   }
-  const clip = name==='slash' ? slash : this.atlas!.clips[name];
+  const art = name === 'slash' ? backArt : name === 'idle' ? idleArt : null;
+  const clip = name==='slash' ? slash : name === 'idle' && idleArt ? idleArt.atlas.clips.idle : this.atlas!.clips[name];
   if (name !== 'slash') {
    const age = name === 'run' ? this.runClock : Math.max(0, s.time - (flying ? 0 : this.modeAt));
    ordinal = Math.floor(age * clip.fps);
@@ -251,8 +272,10 @@ export class TowerCharacterArt {
   }
   // Riding slash frames retain frame 1's planted soles while the
   // authored upper body and equipment anchors complete the sword swing.
-  const index = flying && name!=='slash' ? 1 : clip.frames[ordinal], frame = this.atlas!.frames[index];
-  this.body!.spriteFrame = this.frames[index];
+  const index = flying && name!=='slash' ? 1 : clip.frames[ordinal];
+  const atlas = art ? art.atlas : this.atlas!, frame = atlas.frames[index];
+  this.body!.spriteFrame = (art ? art.frames : this.frames)[index];
+  bodyTransform.setAnchorPoint(atlas.anchor[0]/256,1-atlas.anchor[1]/384);
   const faceX = s.player.faceX < 0 ? -1 : 1;
   if (!flying || !Number.isFinite(this.flightTurn)) this.flightTurn = flying ? faceX : NaN;
   // Riding turns squash through the profile over FLIGHT_TURN instead of snapping.
@@ -263,7 +286,7 @@ export class TowerCharacterArt {
   this.root!.setPosition(x, groundY + (flying ? 15 + Math.sin(s.time * 3) * 2 : 0));
   const scale = RENDER_BODY_HEIGHT / this.atlas!.bodyHeight;
   // Standing idle breathes from the feet anchor; pause freezes it with the simulation clock.
-  const breath = name === 'idle' ? Math.sin(s.time * Math.PI * 2 / 2.6) : 0;
+  const breath = name === 'idle' && !idleArt ? Math.sin(s.time * Math.PI * 2 / 2.6) : 0;
   const turnWidth = flying ? Math.max(.08, Math.abs(turn)) : 1;
   this.root!.setScale(face * turnWidth * (this.atlas!.facing === 'left' ? -1 : 1) * scale * (1 - .004 * breath), scale * (1 + .012 * breath), 1);
   // Existing slash frames support each release; these restrained timing/lean
@@ -277,7 +300,7 @@ export class TowerCharacterArt {
   const wy=(this.atlas!.anchor[1]-201)*scale,a=this.root!.angle*Math.PI/180;
   this.waistPosition={x:x+wx*Math.cos(a)-wy*Math.sin(a),
    y:groundY+(flying?15+Math.sin(s.time*3)*2:0)+wx*Math.sin(a)+wy*Math.cos(a)};
-  this.drawSword(frame, s.loadout?.weapon, s.loadout?.weaponId,this.atlas,s.time,name==='slash'&&ordinal>=slash.hitFrame!&&ordinal<slash.frames.length-1,`${face}:${flying}`);
+  this.drawSword(frame, s.loadout?.weapon, s.loadout?.weaponId,atlas,s.time,name==='slash'&&ordinal>=slash.hitFrame!&&ordinal<slash.frames.length-1,`${face}:${flying}`);
  }
  /** Landed-hit flash and a 3-unit recoil, derived from the saved invulnerability clock. */
  private applyHurt(s:any){
@@ -323,6 +346,7 @@ export class TowerCharacterArt {
  destroy() {
   if (this.dead) return;
   this.dead = true; this.clearBindings(); this.release();this.releaseSeal();this.releaseTriple();
+  for(const key of Object.keys(EXTRA_CLIPS) as ExtraKey[])this.releaseExtra(key);
   for(const art of this.heldArt.values()){
    art.full.destroy();art.blade.destroy();art.texture.destroy();art.image.decRef();
   }
@@ -482,7 +506,7 @@ export class TowerCharacterArt {
   g.lineTo(gx + dy * 8 / scale, gy - dx * 8 / scale); g.stroke();
  }
  private load() {
-  if(this.options.sealActions!==false){this.loadSeal();this.loadTriple()}
+  if(this.options.sealActions!==false){this.loadSeal();this.loadTriple();this.loadExtra('idle');this.loadExtra('backhand')}
   if (this.requested) return;
   this.requested = true;
   const fail = () => { this.failed = true; this.release(); };
@@ -544,6 +568,57 @@ export class TowerCharacterArt {
     this.sealAtlas=a;prepare();
    });
   }catch{fail()}
+ }
+ private extraReady(key:ExtraKey){const e=this.extra[key];return e&&!e.failed&&e.frames.length?e:null}
+ private releaseExtra(key:ExtraKey){
+  const e=this.extra[key];if(!e)return;
+  for(const f of e.frames)f.destroy();
+  e.frames=[];e.texture?.destroy();e.texture=null;e.image?.decRef();e.image=null;e.atlas=null;
+ }
+ private loadExtra(key:ExtraKey){
+  if(this.extra[key])return;
+  const e:ExtraArt=this.extra[key]={requested:true,failed:false,atlas:null,image:null,texture:null,frames:[]};
+  const {path,clip}=EXTRA_CLIPS[key];
+  const fail=()=>{e.failed=true;this.releaseExtra(key)};
+  const prepare=()=>{
+   if(!e.image||!e.atlas||e.texture)return;
+   if(e.image.width!==e.atlas.width||e.image.height!==e.atlas.height){fail();return}
+   try{
+    const texture=e.texture=new Texture2D();texture.image=e.image;
+    texture.setFilters(Texture2D.Filter.LINEAR,Texture2D.Filter.LINEAR);
+    for(const info of e.atlas.frames){
+     const f=new SpriteFrame();e.frames.push(f);f.texture=texture;
+     f.rect=new Rect(info.x,info.y,info.w,info.h);f.originalSize=new Size(info.w,info.h);
+    }
+   }catch{fail()}
+  };
+  try{
+   resources.load(path,ImageAsset,(err,image)=>{
+    if(this.dead||e.failed)return;
+    if(err||!image){fail();return}image.addRef();e.image=image;prepare();
+   });
+   resources.load(path,JsonAsset,(err,asset)=>{
+    if(this.dead||e.failed)return;
+    const a=asset?.json;
+    if(err||!this.validExtra(a,clip)){fail();return}
+    e.atlas=a;prepare();
+   });
+  }catch{fail()}
+ }
+ private validExtra(a:any,name:string):boolean{
+  const pair=(p:any)=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
+  if(!a||a.version!==1||a.cellWidth!==256||a.cellHeight!==384||a.facing!=='right'
+   ||!Number.isInteger(a.width)||!Number.isInteger(a.height)||a.width<=0||a.height<=0
+   ||!Number.isFinite(a.bodyHeight)||a.bodyHeight<=0||a.bodyHeight>384
+   ||!pair(a.anchor)||a.anchor[0]<0||a.anchor[0]>256||a.anchor[1]<0||a.anchor[1]>384
+   ||!Array.isArray(a.frames)||!a.frames.length
+   ||!a.frames.every((f:any)=>f&&Number.isInteger(f.x)&&Number.isInteger(f.y)&&f.x>=0&&f.y>=0
+     &&f.w===256&&f.h===384&&f.x+256<=a.width&&f.y+384<=a.height
+     &&pair(f.grip)&&pair(f.guard)&&pair(f.direction)&&Math.hypot(...f.direction)>0))return false;
+  const c=a.clips?.[name];
+  if(!c||!Number.isFinite(c.fps)||c.fps<=0||typeof c.loop!=='boolean'||!Array.isArray(c.frames)||!c.frames.length
+   ||!c.frames.every((i:any)=>Number.isInteger(i)&&i>=0&&i<a.frames.length))return false;
+  return c.loop||Number.isInteger(c.hitFrame)&&c.hitFrame>0&&c.hitFrame<c.frames.length;
  }
  private releaseTriple(){
   for(const f of this.tripleFrames)f.destroy();

@@ -1,0 +1,27 @@
+{
+  "model": "model_pruna-p-video-2-pro",
+  "team": "team_Ur9UBLcjfvXmu2iaNKV7cFVh",
+  "project": "proj_k6xCHLGuh1JrUQ7Vzo8vsZYV",
+  "reference": {
+    "asset": "asset_KJ3LZ3AXDZ4hKZLKaKSJB5ks",
+    "file": "design/xianxia-player-triple-slash-2026-12-02/reference-padded.png"
+  },
+  "parameters": {
+    "duration": 5,
+    "resolution": "480p",
+    "mode": "cost",
+    "promptUpsampler": false
+  },
+  "date": "2026-12-05",
+  "purpose": "Standing idle loop (tier 2 #1, docs/xianxia/sect-tower-v1/94-player-skill-motion-plan.md)",
+  "results": [
+    {
+      "seed": 202612051,
+      "job": "job_L47zjG1KUQdYjYfDxcSGaD6x",
+      "asset": "asset_XpQTq62eJwFGkzajotYDYeeg",
+      "video": "idle-v1.mp4",
+      "cost": "10 CU",
+      "reviewNote": "1-30 settles from the walking reference into a standing guard; 31-124 standing, sword low to the front right, hair/robe sway, feet still. Used 39-123 every 3rd frame, ping-pong."
+    }
+  ]
+}

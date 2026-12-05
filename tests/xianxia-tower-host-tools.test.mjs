@@ -3561,7 +3561,7 @@ test('character action follows the saved clock across a 3x frame without changin
   assert.ok(live,'a subsequent action is active after the short command')
   assert.equal(art.attack.start,live.startedAt)
   assert.equal(art.attack.release,live.releaseAt)
-  assert.equal(art.attack.end,live.endsAt)
+  assert.equal(art.attack.end,live.skill==='basic_attack'?live.startedAt+(live.endsAt-live.startedAt)*5/3:live.endsAt)
   const attack=copy(art.attack), frame=art.body.spriteFrame
   game.run.pause(); const paused=game.run.snapshot()
   game.draw(); game.render(); game.update(.1)
