@@ -46,7 +46,7 @@ export class TowerSkillEffects {
      this.lineColor(g,220,245,255,alpha,8);
      const angle=Math.atan2(e.dirY,e.dirX),r=e.radius;
      for(let i=0;i<=60;i++){
-      const t=(-150+i*5)*Math.PI/180,x=r*Math.cos(t),y=r*.5*Math.sin(t);
+      const t=(-150+i*5)*Math.PI/180,x=r*Math.cos(t),y=r*.5*Math.sin(t)*(e.dirX<0?-1:1);
       const px=e.x-this.cx+x*Math.cos(angle)-y*Math.sin(angle),py=e.y-this.cy+swordQiVisualLift(e)+x*Math.sin(angle)+y*Math.cos(angle);
       if(i===0)g.moveTo(px,py);else g.lineTo(px,py);
      }g.stroke();
@@ -262,7 +262,9 @@ export class TowerSkillEffects {
   if(![started,life,age,R,d].every(Number.isFinite)||age<0||age>=life||R<=0||d<1e-8)return;
   const ux=e.dirX/d,uy=e.dirY/d,cx=e.x-camera.x,cy=e.y-camera.y+swordQiVisualLift(e);
   const half=(Number.isFinite(e.angle)?e.angle:300)*Math.PI/360;
-  const at=(a:number,k=1)=>{const lx=R*k*Math.cos(a),ly=R*.5*k*Math.sin(a);return [cx+lx*ux-ly*uy,cy+lx*uy+ly*ux]};
+  // 2026-12 玄月斩拔刀斩：月弧从身后腰下起、经身前向上扫，与拔刀横抽同向；左向是右向的镜像（不是转180°）。
+  const mirror=ux<0?-1:1;
+  const at=(a:number,k=1)=>{const lx=R*k*Math.cos(a),ly=R*.5*k*Math.sin(a)*mirror;return [cx+lx*ux-ly*uy,cy+lx*uy+ly*ux]};
   const k=Math.min(1,age/MOON_SWEEP),sweep=1-Math.pow(1-k,3),head=-half+2*half*sweep;
   // Inner moonlight wash: flashes while the edge travels, gone ~.12s later.
   const flash=age<MOON_SWEEP?1:Math.max(0,1-(age-MOON_SWEEP)/.07);

@@ -95,7 +95,8 @@ export class SwordQiArt {
   actor.node.setPosition(item.x-camera.x,item.y-camera.y+swordQiVisualLift(item));
   actor.node.angle=Math.atan2(dy,dx)*180/Math.PI;
   // 2026-12-04：左向挥剑是右向原图的镜像，月牙剑气同样镜像（与判定一致），不只是转180°。
-  actor.node.setScale(1,kind==='crescent'&&!moon&&swordQiMirrored(dx)?-1:1,1);
+  // 2026-12 玄月斩改拔刀斩：月弧也按挥剑镜像，左右两向都从身后腰下扫向身前。
+  actor.node.setScale(1,kind==='crescent'&&swordQiMirrored(dx)?-1:1,1);
   const dissolved=Number.isFinite(item.dissolveAt)&&time>=item.dissolveAt;
   // 2026-11-30 精修：玄月斩淡出曲线 .65→.45，弧光在命中后多停留一些（寿命不变）。
   const opacity=moon?Math.min(1,(time-started)/.05)*Math.pow(Math.max(0,1-(time-started)/(expires-started)),.45):near?Math.pow(Math.max(0,1-(time-started)/(expires-started)),1.2):

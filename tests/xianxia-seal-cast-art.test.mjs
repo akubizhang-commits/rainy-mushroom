@@ -342,9 +342,8 @@ function spyQi(art){
   g.fill=()=>{calls.n++};g.clear=()=>{calls.n=0}
   return calls
 }
-test('剑破虚空 charges in place on the ground slash; the lunge atlas is never requested',()=>{
+test('剑破虚空 charges in place on the ground slash; the lunge atlas belongs to 玄月斩 now',()=>{
  const {art,parent,s,requests}=fixture()
- assert.equal(requests.some(r=>r.path==='tower-character/lunge-thrust'),false)
  art.atlas.clips.slash=LONG_SLASH
  for(const dirX of [1,-1]){
   const t=live(s,'sj_line',1,dirX)
@@ -355,9 +354,8 @@ test('剑破虚空 charges in place on the ground slash; the lunge atlas is neve
   s.time=10+51/60;art.draw(parent,s,0,0,false)
   assert.strictEqual(art.body.spriteFrame,art.frames[7],'hit frame on the release tick')
  }
- assert.equal(requests.some(r=>r.path==='tower-character/lunge-thrust'),false)
 })
-test('玄月斩 holds the cocked frame through its charge and hits on the slash tick; qi gathers then clears',()=>{
+test('玄月斩 without the lunge atlas falls back to the held cocked frame; qi gathers then clears',()=>{
  const {art,parent,s}=fixture()
  art.atlas.clips.slash=LONG_SLASH
  const t=live(s,'sj_moon',1)
@@ -379,6 +377,37 @@ test('玄月斩 holds the cocked frame through its charge and hits on the slash 
  s.time=10+.1;art.draw(parent,s,0,0,false);assert.ok(qi.n>0)
  s.player.hp=0;art.draw(parent,s,0,0,false)
  assert.equal(qi.n,0,'qi cleared on death');assert.equal(art.root.active,false)
+})
+// 2026-12 用户选方案A（拔刀感）：玄月斩地面施放改用突进穿刺图集 lunge-thrust 剪帧：
+// 蓄力第0–3帧后定在第4帧，突进第5、6帧，第7帧落在出刀那一刻，第8–16帧收势（比动作多留20/60秒，一动即止）；御剑仍用御剑挥剑。
+test('玄月斩 plays the lunge-thrust draw-cut: waist charge, low lunge on the dash, draw-cut frame on the slash tick',()=>{
+ const {art,parent,s,requests}=fixture()
+ answer(requests,'tower-character/lunge-thrust',{...extraAtlas('lungeThrust',17,{fps:12,loop:false,hitFrame:6}),height:1152})
+ const lunge=art.extra.lunge,cell=()=>lunge.frames.indexOf(art.body.spriteFrame)
+ for(const dirX of [1,-1]){
+  art.attack=null
+  const t=live(s,'sj_moon',1,dirX)
+  const qi=spyQi(art)
+  s.time=10+1/60;art.draw(parent,s,0,0,false);assert.equal(cell(),0,'charge starts on the waist draw-back')
+  s.time=10+9/60;art.draw(parent,s,0,0,false);assert.equal(cell(),4,'holds the coiled frame for the rest of the charge')
+  assert.ok(qi.n>0,'聚气 on the drawn-back blade')
+  assert.ok(Math.sign(art.root.scale.x)===dirX,'facing')
+  s.time=10+13/60;art.draw(parent,s,0,0,false);assert.equal(cell(),5,'low lunge on the dash')
+  s.time=10+16/60;art.draw(parent,s,0,0,false);assert.equal(cell(),6)
+  s.time=10+t.releases[0];art.draw(parent,s,0,0,false);assert.equal(cell(),7,'draw-cut frame on the slash tick')
+  s.time=10+t.duration-1/60;art.draw(parent,s,0,0,false);assert.ok(cell()>7&&cell()<16)
+  s.actions={current:null,basic:null}
+  s.time=10+t.releases[0]+19/60;art.draw(parent,s,0,0,false);assert.equal(cell(),16,'recovery outlasts the action')
+  s.time=10+t.releases[0]+21/60;art.draw(parent,s,0,0,false);assert.equal(cell(),-1,'then back to the base atlas')
+  assert.equal(art.attack,null)
+ }
+ // Moving during the recovery drops the stance.
+ art.attack=null;const t=live(s,'sj_moon',1);s.time=10+t.releases[0];art.draw(parent,s,0,0,false)
+ s.actions={current:null,basic:null};art.mode='run';s.time=10+t.duration+1/60;art.draw(parent,s,0,0,false)
+ assert.equal(art.attack,null);assert.equal(cell(),-1)
+ // Riding keeps the flight slash.
+ art.mode='idle';art.attack=null;live(s,'sj_moon',1);s.loadout={passive:{sj_flight:1}};s.time=10+.15;art.draw(parent,s,0,0,true)
+ assert.equal(cell(),-1,'riding never uses the lunge atlas')
 })
 test('逐月斩 holds triple cut 0 near its hit through the 0.5 s charge; cuts land at 41/51/60',()=>{
  const {art,parent,s,requests}=fixture(),atlas=tripleAtlas()

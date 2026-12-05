@@ -21,3 +21,7 @@
 - 逐月斩：`*-sj_moon_triple-*-1-mid-charge.jpg`、`*-2-cut1-hit.jpg`。
 - 剑破虚空：`*-sj_line-*-1-mid-charge.jpg`、`*-2-thrust.jpg`、`*-3-rift.jpg`。
 - 死亡：`*-death-during-charge.jpg`。
+
+## 试玩后：玄月斩拔刀感（方案A）与裂隙节奏
+- `sj_moon-iai-contact.jpg`：1280×720 左右两向的蓄力（突进图第4帧）、突进（第5/6帧）、出刀（第7帧，第18帧）、收势。
+- `*-sj_line-*-4-rift-open-beat.jpg`：剑破虚空第一刺出刀后0.78秒（出招后1.63秒）裂隙完全张开，表现回响（sj_line_rift）在此帧出现，前一帧没有。

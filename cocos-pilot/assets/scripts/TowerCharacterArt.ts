@@ -24,8 +24,9 @@ const FLIGHT_LEAN = 6, FLIGHT_TURN = .12;
 // 2026-12-05 用户确认：普攻画面放宽到0.33秒（原0.2秒），出刀帧仍在判定那一刻，多出的时间给收招。
 const BASIC_PRESENTATION = 5 / 3;
 // Optional authored clips on the shared 256×384 ground cell and foot anchor.
-// 2026-12：剑破虚空移除突进，突进穿刺图集 lunge-thrust 不再加载（文件保留供复用）。
+// 2026-12：剑破虚空移除突进；突进穿刺图集 lunge-thrust 改给玄月斩（用户试玩后选“按你建议”的方案A，拔刀斩视频到位前先用）。
 const EXTRA_CLIPS = {idle:{path:'tower-character/idle-loop',clip:'idle'},backhand:{path:'tower-character/backhand-slash',clip:'backhandSlash'},
+ lunge:{path:'tower-character/lunge-thrust',clip:'lungeThrust'},
  command:{path:'tower-character/sword-finger',clip:'commandHold'}} as const;
 type ExtraKey = keyof typeof EXTRA_CLIPS;
 type ExtraArt = {requested:boolean;failed:boolean;atlas:any;image:ImageAsset|null;texture:Texture2D|null;frames:SpriteFrame[]};
@@ -80,6 +81,15 @@ export function windupOrdinal(t:number,start:number,charge:number|undefined,rele
  if(t<charge)return Math.floor(Math.min(1,Math.max(0,(t-start)/((charge-start)*.4)))*pose);
  return Math.min(Math.max(0,hit-1),pose+Math.floor((t-charge)/Math.max(1e-8,release-charge)*(hit-pose)));
 }
+// 2026-12 用户选方案A（玄月斩拔刀感）：剪自突进穿刺图集 lunge-thrust，0 CU。
+// 蓄力：第0–3帧在前2/3蓄力内走完（腰侧收剑、压身），第4帧定住；突进：第5、6帧（低身弓步）；
+// 出刀：第7帧落在出刀那一刻，之后第8–16帧收势，画面比动作多留 LUNGE_RECOVERY 秒；收势中一动摇杆即回到跑动。
+export const LUNGE_CHARGE_FRAMES=4,LUNGE_DASH_FRAMES=[5,6],LUNGE_HIT=7,LUNGE_RECOVERY=20/60;
+export function lungeOrdinal(t:number,start:number,charge:number,release:number,end:number,frames:number):number{
+ if(t+1e-8<charge)return Math.min(LUNGE_CHARGE_FRAMES,Math.floor(Math.max(0,t-start)/Math.max(1e-8,(charge-start)*2/3)*LUNGE_CHARGE_FRAMES));
+ if(t+1e-8<release)return LUNGE_DASH_FRAMES[Math.min(1,Math.floor((t-charge)/Math.max(1e-8,release-charge)*2))];
+ return LUNGE_HIT+Math.floor((t-release+1e-8)/Math.max(1e-8,end-release)*(frames-LUNGE_HIT));
+}
 // 蓄力剑气（墨风剑气流，见95号规范）：纸白芯、钢蓝边、淡墨衬底≤30%，收锋笔触，不用大面积叠加光，不用红。
 const QI_FORM=.05,QI_FADE=.12,QI_GATHER=30;
 const QI_PAPER=[0xEF,0xF5,0xFA],QI_STEEL=[0x91,0xC0,0xE8],QI_INK=[0x16,0x21,0x29];
@@ -90,7 +100,7 @@ const CAST_STYLE:Record<string,{priority:number;style:string}>={
  // 2026-12-03 用户确认：逐月斩/流云斩用三连斩（流云斩原地压缩三刀）；一剑开天不跳，原地掐剑诀后释放。
  // 2026-12-05 用户确认：双月斩原地连挥两剑，用三连斩第一刀（斜斩）和第二刀（横斩）。
  sj_yujian:{priority:1,style:'command'},sj_jinghong:{priority:2,style:'command'},sj_arc:{priority:3,style:'triple'},
- sj_moon:{priority:3,style:'sweep'},sj_moon_triple:{priority:3,style:'triple'},
+ sj_moon:{priority:3,style:'lunge'},sj_moon_triple:{priority:3,style:'triple'},
  sj_cross:{priority:4,style:'triple'},
  sj_line:{priority:4,style:'thrust'},sj_shadow:{priority:2,style:'seal'},
  sj_sancai:{priority:5,style:'seal'},sj_formation:{priority:5,style:'seal'},evo_sixiang:{priority:5,style:'seal'},
@@ -202,7 +212,7 @@ export class TowerCharacterArt {
   if (this.fade && isValid(this.fade.node, true)) this.fade.opacity = 255;
  }
 
- private syncAction(s:any){
+ private syncAction(s:any,flying=false){
   const live=s.actions?.current||s.actions?.basic;
   if(live&&s.time<live.endsAt&&CAST_STYLE[live.skill]){
    let start=live.startedAt,release=live.releaseAt,end=live.endsAt,cut:number|undefined,charge:number|undefined;
@@ -223,10 +233,14 @@ export class TowerCharacterArt {
    // Only the first stroke charges; later cuts of a combo keep their own short windup.
    if(timing&&timing.charge>0&&!cut)charge=live.startedAt+timing.charge;
    if(basic)end=start+(end-start)*BASIC_PRESENTATION;
+   // Riding keeps the flight slash and its own timing.
+   if(preset.style==='lunge'&&!flying)end=release+LUNGE_RECOVERY;
    this.attack={start,release,end,
     face:(live.dirX??s.player.faceX)<0?-1:1,...preset,...(cut===undefined?{}:{cut}),...(charge===undefined?{}:{charge}),
     ...(basic&&Math.abs(live.startedAt-this.backhandAt)<1e-9?{variant:'backhand'}:{})};
   }else if(s.actions&&this.attack?.end!==undefined&&s.time>=this.attack.end)this.attack=null;
+  // The lunge recovery outlasts the action; moving again drops it instead of sliding in the stance.
+  else if(this.attack?.style==='lunge'&&s.time>=this.attack.release&&!live&&this.mode!=='idle')this.attack=null;
  }
 
  private updateLife(s: any) {
@@ -260,7 +274,7 @@ export class TowerCharacterArt {
   if (!this.root || !isValid(this.root, true) || this.root.parent !== parent) this.bind(parent);
   this.root!.active = true;
   // The saved action clock is authoritative, including after pause/restore.
-  this.syncAction(s);
+  this.syncAction(s,flying);
   if(!this.drawCommand(s,x,groundY,flying)&&!this.drawSeal(s,x,groundY,flying)&&!this.drawTriple(s,x,groundY,flying))this.drawGround(s,x,groundY,flying);
   this.lastFace=this.visibleFacing;
   this.applyHurt(s);
@@ -276,13 +290,17 @@ export class TowerCharacterArt {
   const attack = this.attack;
   // Authored idle loop and backhand on foot only; riding keeps the planted-feet frames.
   const idleArt = !flying ? this.extraReady('idle') : null;
-  const backArt = flying ? null : attack?.variant === 'backhand' ? this.extraReady('backhand') : null;
-  const slash = backArt ? backArt.atlas.clips.backhandSlash
+  const lungeArt = !flying && attack?.style === 'lunge' && attack.charge !== undefined && attack.end !== undefined ? this.extraReady('lunge') : null;
+  const backArt = flying ? null : attack?.variant === 'backhand' ? this.extraReady('backhand') : lungeArt;
+  const slash = lungeArt ? lungeArt.atlas.clips.lungeThrust : backArt ? backArt.atlas.clips.backhandSlash
    : (flying ? this.atlas!.clips.flightSlash : null) || this.atlas!.clips.slash;
+  // Sword "active" (quality trail) from the draw-cut frame; the lunge atlas marks its thrust frame instead.
+  const activeFrom = lungeArt ? LUNGE_HIT : slash.hitFrame!;
   if (attack && s.time >= attack.start && (!flying || this.atlas!.clips.flightSlash)) {
    const hit = slash.hitFrame!;
    // Same tolerance as the simulation's release check: start + offset can sit an ulp past the tick.
-   ordinal = s.time + 1e-8 < attack.release
+   ordinal = lungeArt ? lungeOrdinal(s.time, attack.start, attack.charge!, attack.release, attack.end!, slash.frames.length)
+    : s.time + 1e-8 < attack.release
     ? windupOrdinal(s.time, attack.start, attack.charge, attack.release, hit)
     : hit + Math.floor((s.time - attack.release + 1e-8) *
       (attack.end!==undefined ? (slash.frames.length-hit)/Math.max(1e-8,attack.end-attack.release) : slash.fps));
@@ -317,7 +335,7 @@ export class TowerCharacterArt {
   // Existing slash frames support each release; these restrained timing/lean
   // accents are procedural staging, not newly authored animation clips.
   this.root!.angle=name==='slash'&&!flying&&!art
-   ?face*(attack!.style==='heavy'?-5:attack!.style==='thrust'?3:['sweep','triple'].includes(attack!.style)?-2:0)
+   ?face*(attack!.style==='heavy'?-5:attack!.style==='thrust'?3:['sweep','triple','lunge'].includes(attack!.style)?-2:0)
    :flying&&name!=='slash'?-this.flightLean:0;
   // Belt center measured on the 256×384 ground-action cells. Apply the same
   // mirror, body scale, lean and flight bob as the character, not its foot anchor.
@@ -325,7 +343,7 @@ export class TowerCharacterArt {
   const wy=(this.atlas!.anchor[1]-201)*scale,a=this.root!.angle*Math.PI/180;
   this.waistPosition={x:x+wx*Math.cos(a)-wy*Math.sin(a),
    y:groundY+(flying?15+Math.sin(s.time*3)*2:0)+wx*Math.sin(a)+wy*Math.cos(a)};
-  this.drawSword(frame, s.loadout?.weapon, s.loadout?.weaponId,atlas,s.time,name==='slash'&&ordinal>=slash.hitFrame!&&ordinal<slash.frames.length-1,`${face}:${flying}`);
+  this.drawSword(frame, s.loadout?.weapon, s.loadout?.weaponId,atlas,s.time,name==='slash'&&ordinal>=activeFrom&&ordinal<slash.frames.length-1,`${face}:${flying}`);
   this.drawChargeQi(frame,atlas,s,attack);
  }
  /** Landed-hit flash and a 3-unit recoil, derived from the saved invulnerability clock. */
@@ -600,7 +618,7 @@ export class TowerCharacterArt {
   g.lineTo(gx + dy * 8 / scale, gy - dx * 8 / scale); g.stroke();
  }
  private load() {
-  if(this.options.sealActions!==false){this.loadSeal();this.loadTriple();this.loadExtra('idle');this.loadExtra('backhand');this.loadExtra('command')}
+  if(this.options.sealActions!==false){this.loadSeal();this.loadTriple();this.loadExtra('idle');this.loadExtra('backhand');this.loadExtra('lunge');this.loadExtra('command')}
   if (this.requested) return;
   this.requested = true;
   const fail = () => { this.failed = true; this.release(); };

@@ -1,7 +1,9 @@
 'use strict';
 // 2026-12 用户确认：玄月斩先短暂蓄力（0.2秒）→突进最多90（试玩后改：碰到路线上第一只怪即停在它面前，被碰到的怪受30%，含Boss）→到位斩击（70%）；
 // 逐月斩蓄力0.5秒后原地三连斩；剑破虚空移除突进，原地蓄力0.5秒后穿刺。三招整招锁摇杆；受击不打断，死亡取消。
-// 蓄力沿用出刀前的起手帧（定在举剑帧）并在剑身聚起墨风剑气，不花额度。
+// 蓄力沿用出刀前的起手帧并在剑身聚起墨风剑气，不花额度。玄月斩试玩后改拔刀感（方案A）：剪自突进穿刺图集——
+// 腰侧收剑蓄力（定第4帧）→突进中低身弓步（第5、6帧）→出刀帧第7帧；月弧左右镜像。
+// 剑破虚空裂隙完全张开（出刀后 .78 秒）补一拍表现回响（打击感精修），随新的0.5秒蓄力整体后移。
 // Real Cocos web build in the training arena at 1280×720 and 844×390, both facings.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {createServer}=require('node:http');
@@ -57,7 +59,7 @@ function install(){
   state(){
    const s=h.run.state,a=h.characterArt,f=a.body?.spriteFrame,act=T.action,p=s.player;
    return {t:act?s.time-act.startedAt:null,time:s.time,px:p.x,py:p.y,pr:p.radius,hp:p.hp,current:s.actions.current?.skill??null,
-    base:a.frames.indexOf(f),triple:a.tripleFrames.indexOf(f),scaleX:a.root?.scale.x,angle:a.root?.angle,active:a.root?.active,
+    base:a.frames.indexOf(f),triple:a.tripleFrames.indexOf(f),lunge:a.extra?.lunge?.frames?.indexOf(f)??-1,scaleX:a.root?.scale.x,angle:a.root?.angle,active:a.root?.active,
     charge:a.attack?.charge===undefined?null:a.attack.charge-(act?.startedAt??0),
     qiPaths:a.chargeQi?.impl?.paths?.length??a.chargeQi?.impl?._paths?.length??null,
     enemies:s.enemies.map(e=>({id:e.id.replace('charge-',''),x:e.x,y:e.y})),
@@ -111,7 +113,7 @@ async function runViewport(browser,port,viewport,report){
   const charge=await ev(()=>window.__charge.until(.15));
   assert.equal(charge.current,'sj_moon');
   near(charge.px,x0.px,1e-9,'no travel during the charge');near(charge.py,x0.py,1e-9,'joystick locked');
-  assert.equal(slashOrd(charge.base),POSE,'holds the cocked windup frame mid-charge '+JSON.stringify(charge));
+  assert.equal(charge.lunge,4,'拔刀 charge: holds the coiled waist frame mid-charge '+JSON.stringify(charge));
   near(charge.charge,.2,1e-9,'charge window');
   assert.equal(Math.sign(charge.scaleX),face);
   await frozen('玄月斩 mid-charge');
@@ -122,10 +124,11 @@ async function runViewport(browser,port,viewport,report){
   assert.equal(dash.current,'sj_moon','and does not cancel the action');
   near(dash.py,x0.py,1e-9,'joystick locked during the dash');
   await frozen('玄月斩 mid-dash');
+  assert.ok([5,6].includes(dash.lunge),'low lunge during the dash '+dash.lunge);
   await shoot(`sj_moon-${side}-2-mid-dash`,true);
   const slash=await ev(()=>{window.__towerTest.host.run.resume?.();return window.__charge.until(18/60)});
   near(slash.t,18/60,1e-9,'slash tick');
-  assert.equal(slashOrd(slash.base),HIT,'hit frame on the slash tick '+JSON.stringify(slash));
+  assert.equal(slash.lunge,7,'draw-cut frame on the slash tick '+JSON.stringify(slash));
   const sweep=slash.effects.filter(e=>e.kind==='cross'&&e.source==='sj_moon');
   assert.equal(sweep.length,1,'moon sweep released on the hit frame');
   near(sweep[0].startedAt,slash.time,1e-9,'sweep starts on the slash tick');near(sweep[0].x,slash.px,1e-9,'sweep at the arrival point');
@@ -189,11 +192,22 @@ async function runViewport(browser,port,viewport,report){
   await shoot(`sj_line-${side}-2-thrust`,true);
   const lopen=await ev(()=>{window.__towerTest.host.run.resume?.();return window.__charge.until(51/60+.47)});
   await shoot(`sj_line-${side}-3-rift`,true);
+  // Rift fully open = first thrust + .78 s: the presentation-only echo (flash, push-out, hit-stop, 嗡～) lands there.
+  // The action ends at 56 ticks; keep ticking the live run past it (the rift outlives the cast).
+  const echo=await ev(()=>{const h=window.__towerTest.host,T=window.__charge,s=h.run.state,t0=T.action.startedAt;T.go();
+   const to=t=>{while(s.time-t0<t-1e-9)T.tick()};
+   to(51/60+.78-1/60);const pre=h.lineArt.riftEchoes(s.time,s.enemies).length;
+   to(51/60+.78);const n=h.lineArt.riftEchoes(s.time,s.enemies);h.run.pause();h.draw();
+   return {pre,at:s.time-t0,count:n.length,sources:[...new Set(n.map(e=>e.source))]}});
+  assert.equal(echo.pre,0,'no rift echo before the rift is fully open');
+  assert.ok(echo.count>0&&echo.sources.join()==='sj_line_rift','rift echo at first thrust + .78 s '+JSON.stringify(echo));
+  near(echo.at,51/60+.78,1/60+1e-9,'rift-open beat at 1.63 s');
+  await shoot(`sj_line-${side}-4-rift-open-beat`,false,false);
   const lend=await ev(()=>window.__charge.finish());
   const lhits=await ev(()=>{const T=window.__charge;const h=T.hits;T.done();return h});
   assert.deepEqual(await ev(()=>window.__charge.moved),{x:0,y:0},'剑破虚空 never moves and stays locked');
   assert.ok(lhits.length>=2,'line hits both');
-  result.line[side]={charge:l0,release:lr,open:lopen,end:lend,firstHitAt:lhits[0].t-(lend.time-lend.t)};
+  result.line[side]={charge:l0,release:lr,open:lopen,echo,end:lend,firstHitAt:lhits[0].t-(lend.time-lend.t)};
   near(result.line[side].firstHitAt,51/60,1e-9,'first 剑破虚空 hit at 51 ticks');
  }
  // Root before 玄月斩: no dash, no dash damage, slash still 70%.

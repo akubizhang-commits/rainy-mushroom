@@ -203,6 +203,11 @@ test('2026-12 ink-wash: 玄月斩 trailing arcs are steel blue while the leading
  const rgb=c=>[c.r,c.g,c.b];
  assert.ok(a.parts[1].node.active);assert.deepEqual(rgb(a.parts[1].sprite.color),[119,158,192]);assert.deepEqual(rgb(a.parts[0].sprite.color),[255,255,255]);
 });
+test('2026-12 玄月斩 draw-cut: the moon arc mirrors for left-facing casts like the swing',()=>{
+ const {art,parent}=ready();const base={kind:'cross',source:'sj_moon',shape:'sector',x:100,y:200,dirY:0,width:skillForm('sj_moon',1).width,startedAt:0,expiresAt:.42};
+ art.syncTower(parent,[],[{...base,id:'mr',dirX:1},{...base,id:'ml',dirX:-1}],.1,camera)
+ assert.equal(art.actors.get('mr').node.scaleY,1);assert.equal(art.actors.get('ml').node.scaleY,-1)
+});
 test('2026-12-04 left-facing crescents mirror the right-facing swing instead of turning it upside down',()=>{
  const {art,parent}=ready()
  for(const pulseIndex of [1,2,3]){
