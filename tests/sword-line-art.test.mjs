@@ -215,7 +215,7 @@ test('rift echoes: one presentation-only receipt per hit target while the rift i
   impact:{skill:'sj_line',dirX:1,dirY:0,pulseIndex,pulseCount:3,castId:'z1'}})
  const first=[effect,receipt('h1','m1',200,40,0,1)],second=[receipt('h2','m1',200,40,1/6,2),receipt('h3','m2',400,0,1/6,2),
   {...receipt('h4','m3',300,20,1/6,2),damage:0},{...receipt('h5','m4',300,20,1/6,2),hostile:true}]
- const enemies=[{id:'m1',hp:5,x:220,y:44}],frozen=JSON.stringify([first,second,enemies])
+ const enemies=[{id:'m1',hp:5,x:220,y:44},{id:'m2',hp:5,x:NaN,y:0}],frozen=JSON.stringify([first,second,enemies])
  f.art.syncTower(f.parent,first,0,camera);f.art.syncTower(f.parent,second,.17,camera);f.art.syncTower(f.parent,[],.5,camera)
  assert.equal(f.art.riftEchoes(.77,enemies).length,0)
  const echoes=f.art.riftEchoes(.78,enemies)
@@ -229,8 +229,9 @@ test('rift echoes: one presentation-only receipt per hit target while the rift i
  assert.equal(f.art.riftEchoes(.97,enemies).length,2)
  assert.equal(f.art.riftEchoes(.99,enemies).length,0)
  assert.equal(JSON.stringify([first,second,enemies]),frozen)
- // Dead enemies keep their recorded spot.
- assert.equal(f.art.riftEchoes(.8,[{id:'m1',hp:0,x:999,y:999}])[0].x,200)
+ // Dead or removed targets get no echo (no flash, kick or hit-stop in empty air).
+ assert.equal(f.art.riftEchoes(.8,[{id:'m1',hp:0,x:999,y:999},enemies[1]]).map(e=>e.targetId).join(),'m2')
+ assert.equal(f.art.riftEchoes(.8,[]).length,0)
  // Rewind and reset both drop the echoes.
  f.art.syncTower(f.parent,[],1,camera);assert.equal(f.art.riftEchoes(.8,enemies).length,0)
  f.art.syncTower(f.parent,first,0,camera);f.art.syncTower(f.parent,second,.17,camera)

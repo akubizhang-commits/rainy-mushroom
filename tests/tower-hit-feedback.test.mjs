@@ -95,7 +95,14 @@ test('formation cues follow the real 九天雷火 and 两仪 zones, and 四象 k
   assert.ok(Math.abs(cues.find(c => c.sound === 'liangyi-rain-a').at - (4.5 - FORMATION_RAIN_LEAD)) < 1e-9)
   assert.equal(cues.find(c => c.sound === 'leihuo-strike').at, 6)
   assert.equal(formationCues({ time: 5, zones: [{ ...liangyi, pulseIndex: 2, nextAt: 5.5 }] })[0].sound, 'liangyi-rain-b')
-  assert.equal(formationCues({ time: 5, zones: [{ ...liangyi, pulseIndex: 16 }] }).length, 0)
+  // TowerRun counts ticks down (remaining pulses): a full cast walks pulseIndex 0..15 with ticks 16..1.
+  const rain = Array.from({ length: 16 }, (_, i) => formationCues({ time: 4 + i * .5, zones: [{ ...liangyi, pulseIndex: i, ticks: 16 - i, nextAt: 4.5 + i * .5 }] }))
+  assert.ok(rain.every(c => c.length === 1))
+  assert.deepEqual(rain.map(c => c[0].sound), Array.from({ length: 16 }, (_, i) => (i + 1) % 3 ? 'liangyi-rain-a' : 'liangyi-rain-b'))
+  assert.equal(new Set(rain.map(c => c[0].key)).size, 16)
+  assert.equal(formationCues({ time: 12, zones: [{ ...liangyi, pulseIndex: 16, ticks: 0, nextAt: 12.5 }] }).length, 0)
+  // A hitch frame where s.time has jumped past several nextAt values still yields one cue for the zone.
+  assert.equal(formationCues({ time: 9, zones: [{ ...liangyi, pulseIndex: 5, ticks: 11, nextAt: 7 }] }).length, 1)
   assert.equal(grindingFormation(s), liangyi)
   assert.equal(grindingFormation({ time: 5, zones: [sixiang] }), null)
   assert.equal(grindingFormation({ time: 13, zones: [liangyi] }), null)

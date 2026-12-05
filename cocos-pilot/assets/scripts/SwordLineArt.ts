@@ -138,8 +138,11 @@ export class SwordLineArt {
    const length=Math.hypot(track.toX-track.x,track.toY-track.y),dx=(track.toX-track.x)/length,dy=(track.toY-track.y)/length;
    const startedAt=track.started+RIFT_FULL_AT;
    for(const t of track.targets.values()){
+    // 2026-12-05 打击感精修复审：目标已死或已移除就不补余震，免得空地上闪光、震屏、顿帧。
+    const e=(enemies||[]).find(m=>m?.id===t.targetId);
+    if(!e||!(e.hp>0))continue;
     let x=t.x,y=t.y;
-    for(const e of enemies||[])if(e?.id===t.targetId){if(e.hp>0&&Number.isFinite(e.x)&&Number.isFinite(e.y)){x=e.x;y=e.y}break}
+    if(Number.isFinite(e.x)&&Number.isFinite(e.y)){x=e.x;y=e.y}
     out.push({id:`rift:${track.id}:${t.targetId}`,kind:'hit',source:'sj_line_rift',presentationOnly:true,
      targetId:t.targetId,targetRadius:t.radius,x,y,damage:1,startedAt,expiresAt:startedAt+.25,
      impact:{skill:'sj_line_rift',dirX:-dy*t.side,dirY:dx*t.side,pulseIndex:1,pulseCount:1,castId:track.id}});

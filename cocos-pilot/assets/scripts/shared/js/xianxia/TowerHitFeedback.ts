@@ -230,12 +230,14 @@ export function formationCues(s) {
   for (const z of s?.zones || []) {
     if (z?.hostile || !Number.isFinite(z.startedAt)) continue
     if (z.kind === 'qinglian') cues.push({ key: `strike:${z.id}`, sound: 'leihuo-strike', at: z.startedAt, channel: 'leihuo' })
-    if (z.kind === 'formation' && z.formId === 'sj_formation' && z.pulseIndex < z.ticks && Number.isFinite(z.nextAt)) {
+    // z.ticks 是剩余跳数（TowerRun 每跳 ticks--）。2026-12-05 复审修正两仪：原 pulseIndex < ticks 只响前 8 落。
+    // 每个阵只出下一跳的一条提示（key 按跳号），卡帧或两阵重叠也不会叠成一串。
+    if (z.kind === 'formation' && z.formId === 'sj_formation' && z.ticks > 0 && Number.isFinite(z.nextAt)) {
       const next = z.pulseIndex + 1
       cues.push({ key: `rain:${z.id}:${next}`, sound: next % 3 ? 'liangyi-rain-a' : 'liangyi-rain-b',
         at: Math.max(z.startedAt, z.nextAt - FORMATION_RAIN_LEAD), channel: null })
     }
-    // z.ticks 是剩余跳数（TowerRun 每跳 ticks--），剩 1 跳即末跳合鸣。
+    // 四象同样读剩余跳数，剩 1 跳即末跳合鸣。
     if (z.kind === 'formation' && z.formId === 'evo_sixiang' && z.ticks > 0 && Number.isFinite(z.nextAt)) {
       const next = z.pulseIndex + 1
       cues.push({ key: `sixiang:${z.id}:${next}`, sound: z.ticks === 1 ? 'sixiang-finale' : SIXIANG_EYE_SOUNDS[(next - 1) % 4],
