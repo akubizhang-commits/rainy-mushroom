@@ -189,11 +189,13 @@ test('hit-stop only on 一剑开天 (4 frames) and the 剑破虚空 rift echo (3
 })
 test('四象 cues: the lit eye element on each fall, the four-eye finale on the last, no 两仪 sounds', async () => {
   const { formationCues, FORMATION_RAIN_LEAD, SIXIANG_EYE_SOUNDS } = await import('../js/xianxia/TowerHitFeedback.js')
-  const z = { id: 'z2', kind: 'formation', formId: 'evo_sixiang', hostile: false, startedAt: 4, nextAt: 4.5, pulseIndex: 0, ticks: 16, expiresAt: 12.2 }
-  const sound = pulseIndex => formationCues({ time: 5, zones: [{ ...z, pulseIndex }] }).map(c => c.sound)
+  // TowerRun: ticks = remaining falls (ticks + pulseIndex === pulseCount).
+  const z = { id: 'z2', kind: 'formation', formId: 'evo_sixiang', hostile: false, startedAt: 4, nextAt: 4.5, pulseIndex: 0, ticks: 16, pulseCount: 16, expiresAt: 12.2 }
+  const sound = pulseIndex => formationCues({ time: 5, zones: [{ ...z, pulseIndex, ticks: 16 - pulseIndex }] }).map(c => c.sound)
   assert.deepEqual(Array.from({ length: 15 }, (_, i) => sound(i)[0]), Array.from({ length: 15 }, (_, i) => SIXIANG_EYE_SOUNDS[i % 4]))
   assert.deepEqual(sound(15), ['sixiang-finale']); assert.deepEqual(sound(16), [])
-  assert.deepEqual(formationCues({ time: 5, zones: [{ ...z, ticks: 20, pulseIndex: 19 }] }).map(c => c.sound), ['sixiang-finale'])
+  assert.deepEqual(formationCues({ time: 5, zones: [{ ...z, pulseCount: 20, pulseIndex: 19, ticks: 1 }] }).map(c => c.sound), ['sixiang-finale'])
+  assert.deepEqual(formationCues({ time: 5, zones: [{ ...z, pulseCount: 20, pulseIndex: 15, ticks: 5 }] }).map(c => c.sound), [SIXIANG_EYE_SOUNDS[3]])
   const [cue] = formationCues({ time: 5, zones: [z] })
   assert.equal(cue.key, 'sixiang:z2:1'); assert.ok(Math.abs(cue.at - (4.5 - FORMATION_RAIN_LEAD)) < 1e-9); assert.equal(cue.channel, null)
   assert.deepEqual(formationCues({ time: 5, zones: [{ ...z, hostile: true }] }), [])

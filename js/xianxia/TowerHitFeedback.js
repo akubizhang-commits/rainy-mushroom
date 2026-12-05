@@ -233,9 +233,10 @@ export function formationCues(s) {
       cues.push({ key: `rain:${z.id}:${next}`, sound: next % 3 ? 'liangyi-rain-a' : 'liangyi-rain-b',
         at: Math.max(z.startedAt, z.nextAt - FORMATION_RAIN_LEAD), channel: null })
     }
-    if (z.kind === 'formation' && z.formId === 'evo_sixiang' && z.pulseIndex < z.ticks && Number.isFinite(z.nextAt)) {
+    // z.ticks 是剩余跳数（TowerRun 每跳 ticks--），剩 1 跳即末跳合鸣。
+    if (z.kind === 'formation' && z.formId === 'evo_sixiang' && z.ticks > 0 && Number.isFinite(z.nextAt)) {
       const next = z.pulseIndex + 1
-      cues.push({ key: `sixiang:${z.id}:${next}`, sound: next === z.ticks ? 'sixiang-finale' : SIXIANG_EYE_SOUNDS[(next - 1) % 4],
+      cues.push({ key: `sixiang:${z.id}:${next}`, sound: z.ticks === 1 ? 'sixiang-finale' : SIXIANG_EYE_SOUNDS[(next - 1) % 4],
         at: Math.max(z.startedAt, z.nextAt - FORMATION_RAIN_LEAD), channel: null })
     }
   }
