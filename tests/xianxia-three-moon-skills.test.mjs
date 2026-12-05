@@ -38,7 +38,7 @@ test('melee makes three increasing real hits and never creates projectiles',()=>
 })
 for(const [id,count] of [['sj_moon_triple',3]])test(`${id} creates ${count} independent ranged waves, stops at medium range, restores`,()=>{
  const {r}=fixture(id,300),seen=new Map()
- for(let i=0;i<90;i++){ // 2026-12-04：逐月斩第三刀恢复0.50秒出刀
+ for(let i=0;i<120;i++){ // 2026-12：逐月斩先蓄力0.5秒，第三刀1.00秒出刀
   r.advance(1/60)
   for(const p of r.state.projectiles.filter(p=>p.source===id)){seen.set(p.id,{...p});assert.ok(p.range<=420);assert.equal(validateTowerSnapshot(r.snapshot()),true);const restored=TowerRun.restore(r.snapshot());assert.deepEqual(restored.snapshot(),r.snapshot())}
  }
@@ -67,14 +67,15 @@ test('independent learning persists, realm rejection and failed saves are atomic
  assert.equal(early.act({type:'learnSkill',id:'sj_moon_triple'},0).reason,'stage-locked')
 })
 
-test('Xuanyue sweeps a broad stationary area once, expires and restores',()=>{
+// 2026-12：玄月斩蓄力后先突进约90再横扫，区域外的怪放在突进终点的半径之外。
+test('Xuanyue dashes then sweeps a broad area once, expires and restores',()=>{
  const {r,e}=fixture('sj_moon',220);Object.assign(e,{hp:1e6,maxHp:1e6,moveSpeed:0});
  r.state.cooldowns.sj_moon=0;
  for(let i=0;i<60&&!r.state.casts.some(c=>c.skill==='sj_moon'&&c.locked);i++)r.advance(1/60);
  r.state.cooldowns.sj_moon=9999;
  const p=r.state.player;
  const side={...e,id:'moon-side',ai:{...e.ai},x:p.x,y:p.y+110};
- const outside={...e,id:'moon-outside',ai:{...e.ai},radius:1,x:p.x+250,y:p.y};
+ const outside={...e,id:'moon-outside',ai:{...e.ai},radius:1,x:p.x+90+250,y:p.y};
  r.state.enemies.push(side,outside);
  const seen=new Map(),hits=new Set();
  for(let i=0;i<70;i++){

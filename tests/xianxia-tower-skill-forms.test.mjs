@@ -155,7 +155,7 @@ test('sixiang range follows its own evolution rank instead of parent investment'
 
 for (const [id, counts, seconds, total] of [
   ['sj_arc', [3, 3, 3, 3], 1, 1],
-  ['sj_line', [1, 1, 2, 3], 1, 1],
+  ['sj_line', [1, 1, 2, 3], 1.5, 1], // 2026-12：剑破虚空先原地蓄力0.5秒
   ['sj_shadow', [1, 2, 3, 4], 1.6, 1],
   ['sj_formation', [12, 12, 14, 16], 8.4, 6],
 ]) {
@@ -180,7 +180,8 @@ for (const [id, counts, seconds, total] of [
 test('line combo retains its first released ray when the caster moves between beats', () => {
   const { run, enemy } = make('sj_line', 10)
   start(run, 'sj_line')
-  const hits = sample(run, 1, i => { if (i === 12) run.state.player.y += 100 })
+  // 2026-12：蓄力0.5秒后0.85秒首刺（第51帧）；在第一、二刺之间移动。
+  const hits = sample(run, 1.5, i => { if (i === 55) run.state.player.y += 100 })
   assert.equal(hits.length, 3)
   close(1e6 - enemy.hp, attackFor(run, 'sj_line') * coefficient('sj_line', 10))
 })
@@ -647,7 +648,7 @@ test('long rainbow gains real damage reach while Tiandi retains approved ranges'
  for(const [distance,hit] of [[410,true],[475,false]]){
   const {run,enemy}=make('sj_line',1)
   enemy.x=run.state.player.x+distance;enemy.y=run.state.player.y
-  start(run,'sj_line');sample(run,.6)
+  start(run,'sj_line');sample(run,1.1) // 2026-12：蓄力0.5秒
   assert.equal(enemy.hp<1e6,hit,`target at ${distance}`)
  }
 })

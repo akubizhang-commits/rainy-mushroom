@@ -221,8 +221,8 @@ test('逐月斩 and 流云斩 play the authored three cuts with hit frames on th
       assert.ok(inCut.length>0)
     }
     assert.ok(seen.every(x=>x.scaleX>0&&x.angle===0),'right facing, upright')
-    // 2026-12-04：逐月斩0.58秒、流云斩0.65秒快速三连斩。
-    if(skill==='sj_moon_triple')assert.ok(timing.duration<.6,'逐月斩 is the fast combo')
+    // 2026-12：逐月斩0.5秒蓄力＋0.58秒三连斩；流云斩0.65秒快速三连斩。
+    if(skill==='sj_moon_triple')assert.equal(Math.round(timing.duration*60),65,'逐月斩 charge + fast combo')
     if(skill==='sj_arc')assert.ok(timing.duration>.6&&timing.duration<.7,'流云斩 is the 0.65 s combo')
   }
   const left=play(art,parent,s,'sj_moon_triple',{dirX:-1})
@@ -328,17 +328,75 @@ test('live basic swings alternate forehand and backhand; a restored swing defaul
  s.time=40.1;art.draw(parent,s,0,0,true)
  assert.ok(art.frames.includes(art.body.spriteFrame),'riding backhand falls back to the base atlas')
 })
-// 2026-12-05 用户确认：剑破虚空用突进穿刺图集；御剑术、惊鸿剑、万剑归宗在地面用剑指召剑，御剑时仍掐剑诀。
-test('剑破虚空 draws the lunge atlas on foot and keeps the riding slash in flight',()=>{
+// 2026-12 用户确认：剑破虚空移除突进，改为原地蓄力0.5秒：不再加载突进穿刺图集，地面挥剑加3°前倾；
+// 玄月斩蓄力0.2秒、逐月斩蓄力0.5秒；蓄力沿用起手帧（定在出刀帧前两帧），并在剑身聚起墨风剑气。
+// 14-frame slash (hit ordinal 8) over the 8 test cells: ordinal 6 → cell 6, the hit ordinal 8 → cell 7.
+const LONG_SLASH={frames:[0,1,2,3,4,5,6,7,7,7,7,7,7,7],hitFrame:8,fps:24,loop:false}
+function live(s,skill,hits,dirX=1){
+  const t=castActionTiming(skill,hits,0)
+  s.actions={current:{skill,hits,speed:0,startedAt:10,releaseAt:10+t.releases[0],endsAt:10+t.duration,dirX,dirY:0}}
+  return t
+}
+function spyQi(art){
+  const g=art.chargeQi,calls={n:0}
+  g.fill=()=>{calls.n++};g.clear=()=>{calls.n=0}
+  return calls
+}
+test('剑破虚空 charges in place on the ground slash; the lunge atlas is never requested',()=>{
  const {art,parent,s,requests}=fixture()
- answer(requests,'tower-character/lunge-thrust',extraAtlas('lungeThrust',6,{fps:12,loop:false,hitFrame:2}))
- const lunge=art.extra.lunge
- s.actions={current:{skill:'sj_line',startedAt:10,releaseAt:10.35,endsAt:10.58,dirX:1,dirY:0,hits:1,speed:0}}
- s.time=10.35;art.draw(parent,s,0,0,false);assert.strictEqual(art.body.spriteFrame,lunge.frames[2],'hit frame on release')
- assert.equal(art.root.angle,0,'the authored lunge drops the procedural lean')
- s.time=10.57;art.draw(parent,s,0,0,false);assert.strictEqual(art.body.spriteFrame,lunge.frames[5])
- s.loadout={passive:{sj_flight:1}};s.time=10.35;art.draw(parent,s,0,0,true)
- assert.ok(art.frames.includes(art.body.spriteFrame),'riding keeps the base atlas')
+ assert.equal(requests.some(r=>r.path==='tower-character/lunge-thrust'),false)
+ art.atlas.clips.slash=LONG_SLASH
+ for(const dirX of [1,-1]){
+  const t=live(s,'sj_line',1,dirX)
+  assert.equal(t.charge,.5)
+  s.time=10+.25;art.draw(parent,s,0,0,false)
+  assert.strictEqual(art.body.spriteFrame,art.frames[6],'mid charge holds the cocked windup frame')
+  assert.equal(art.root.angle,3*dirX,'3° thrust lean, facing-signed')
+  s.time=10+51/60;art.draw(parent,s,0,0,false)
+  assert.strictEqual(art.body.spriteFrame,art.frames[7],'hit frame on the release tick')
+ }
+ assert.equal(requests.some(r=>r.path==='tower-character/lunge-thrust'),false)
+})
+test('玄月斩 holds the cocked frame through its charge and hits on the slash tick; qi gathers then clears',()=>{
+ const {art,parent,s}=fixture()
+ art.atlas.clips.slash=LONG_SLASH
+ const t=live(s,'sj_moon',1)
+ assert.equal(t.charge,.2)
+ s.time=10+.04;art.draw(parent,s,0,0,false)
+ const early=art.frames.indexOf(art.body.spriteFrame)
+ assert.ok(early>=0&&early<6,'ramps into the hold during the first 40%')
+ const qi=spyQi(art)
+ s.time=10+.15;art.draw(parent,s,0,0,false)
+ assert.strictEqual(art.body.spriteFrame,art.frames[6],'hold during the charge')
+ assert.ok(qi.n>0,'聚气 drawn during the charge')
+ const frame=art.body.spriteFrame,n=qi.n
+ art.draw(parent,s,0,0,false)
+ assert.strictEqual(art.body.spriteFrame,frame,'paused clock keeps the frame');assert.equal(qi.n,n,'and the same qi')
+ s.time=10+18/60;art.draw(parent,s,0,0,false)
+ assert.strictEqual(art.body.spriteFrame,art.frames[7],'hit frame on the slash tick')
+ s.time=10+.2+.12+1/60;art.draw(parent,s,0,0,false)
+ assert.equal(qi.n,0,'qi cleared after its fade')
+ s.time=10+.1;art.draw(parent,s,0,0,false);assert.ok(qi.n>0)
+ s.player.hp=0;art.draw(parent,s,0,0,false)
+ assert.equal(qi.n,0,'qi cleared on death');assert.equal(art.root.active,false)
+})
+test('逐月斩 holds triple cut 0 near its hit through the 0.5 s charge; cuts land at 41/51/60',()=>{
+ const {art,parent,s,requests}=fixture(),atlas=tripleAtlas()
+ atlas.clips.tripleSlash.cuts=[{start:0,end:3,hit:3},{start:4,end:6,hit:5},{start:7,end:9,hit:8}]
+ answer(requests,'tower-character/triple-slash',atlas)
+ const t=live(s,'sj_moon_triple',3)
+ assert.deepEqual(t.releases.map(r=>Math.round(r*60)),[41,51,60])
+ const qi=spyQi(art)
+ s.time=10+.4;art.draw(parent,s,0,0,false)
+ assert.equal(art.tripleFrames.indexOf(art.body.spriteFrame),1,'cut 0 holds hit-2 during the charge')
+ assert.ok(qi.n>0,'聚气 on the combo blade')
+ s.time=10+41/60;art.draw(parent,s,0,0,false)
+ assert.equal(art.tripleFrames.indexOf(art.body.spriteFrame),3,'cut 1 hit frame')
+ s.time=10+51/60;art.draw(parent,s,0,0,false)
+ assert.equal(art.tripleFrames.indexOf(art.body.spriteFrame),5,'cut 2 hit frame')
+ assert.equal(qi.n,0,'later cuts carry no charge qi')
+ s.time=10+60/60;art.draw(parent,s,0,0,false)
+ assert.equal(art.tripleFrames.indexOf(art.body.spriteFrame),8,'cut 3 hit frame')
 })
 test('command skills point the sword finger on foot through windup, hold and recovery',()=>{
  const {art,parent,s,seal,requests}=fixture()

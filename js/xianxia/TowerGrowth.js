@@ -170,7 +170,8 @@ export const GROWTH_SKILLS = freeze([
     damage: damageCurve(1.8, 1.15).map((value, i) => value * [3, 3, 3, 3, 3, 3, 2.71, 2.46, 2.22, 2][i]), cooldown: 4, windup: .18,
     radius: 230, reach: 230, width: 460, angle: 300, bladeWidth: 24,
     target_cap: 6, single_dps_factor: 1 / 6, hit_assumption: .55,
-    rule: '在原地展开宽阔月弧，横扫周围大范围敌人；每次施放对同一敌人造成一次伤害，最多命中6个目标。',
+    // 2026-12 用户确认：玄月斩蓄力→突进→斩击，伤害分两段，总伤害不变。
+    rule: '短暂蓄力后突进约90并穿过敌人，突进途中碰到的敌人受30%伤害；到位后横扫周围大范围敌人，造成70%伤害；两段各对同一敌人最多一次，最多命中6个目标。',
   }, { name: '玄月斩', kind: 'active', clear: 0, learnLevel: 4 }),
   skill('sj_moon_triple', {
     // 2026-11-09 用户确认：筑基剑气功法应强于炼气的玄月斩，逐月斩伤害×1.5。

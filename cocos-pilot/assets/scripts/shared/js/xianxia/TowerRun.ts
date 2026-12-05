@@ -39,7 +39,7 @@ const isNormalSkill = (e, attack) => e.role === 'normal' && !!attack && attack.k
 import { validateWeapon, weaponDamageModifiers, weaponFlatAttack, weaponAttackRange, rollWeaponAttack,
   weaponAttackProfile, weaponElementBonus, weaponFlatMagicAttack, weaponMagicAttackRange } from './TowerWeapons'
 import { skillElement } from './TowerWeaponElements'
-import { newAttackActions, canStartSkill, startSkillAction, validAttackActions, updateSkillCandidates, nextSkillCandidate, preferLightSkills, HEAVY_SKILLS, movementLocked, LINE_DASH } from './TowerAttackActions'
+import { newAttackActions, canStartSkill, startSkillAction, validAttackActions, updateSkillCandidates, nextSkillCandidate, preferLightSkills, HEAVY_SKILLS, movementLocked, MOON_DASH } from './TowerAttackActions'
 import { validateEquipment, ringDamageModifiers, armorModifiers, equipmentDamageMultiplier, equipmentDefenses } from './TowerEquipment'
 import { skillCooldown, castActionTiming, equipmentCastSpeed, equipmentAttackProfile } from './TowerSkillTiming'
 import { towerEnemyStats, towerEnemyRadius, ENEMY_INCOMING_DAMAGE_MULTIPLIER } from './TowerEnemyStats'
@@ -434,6 +434,9 @@ function validFormCast(c, time) {
     && c.locked === (time + EPS >= c.lockAt)
     && (c.skill !== 'sj_yujian' || rain || uint(c.swordCount, Math.min(10,c.level)) && c.swordCount > 0)
     && (form.id !== 'evo_tiandi' || typeof c.windupEffectId === 'string')
+    && (form.id === 'sj_moon' ? Array.isArray(c.dashHitIds) && c.dashHitIds.length <= form.targetCap
+      && new Set(c.dashHitIds).size === c.dashHitIds.length && c.dashHitIds.every(id => typeof id === 'string')
+      : c.dashHitIds === undefined)
 }
 
 function validFormZone(z) {
@@ -1247,19 +1250,41 @@ export class TowerRun {
     }
     if (length > EPS) this._pushStep({ x: a.dirX, y: a.dirY }, length)
   }
-  // 剑破虚空突进窗口：第一刺出刀起 LINE_DASH.time 秒，完全由已存的动作时钟推出，不新增存档字段。
-  _lineDash() {
+  // 玄月斩突进窗口：蓄力结束到出刀，完全由已存的动作时钟推出，不新增存档字段。
+  _moonDash() {
     const s = this.state, a = s.actions?.current
-    if (!a || a.skill !== 'sj_line') return null
-    const from = a.startedAt + castActionTiming(a.skill, a.hits, a.speed).releases[0]
-    const to = from + LINE_DASH.time
+    if (!a || a.skill !== 'sj_moon') return null
+    const timing = castActionTiming(a.skill, a.hits, a.speed)
+    const from = a.startedAt + timing.charge, to = a.startedAt + timing.releases[0]
     // This tick covers (time - STEP, time]; it dashes when that interval overlaps the window.
     const overlap = Math.min(s.time, to) - Math.max(s.time - STEP, from)
-    return overlap > EPS ? { action: a, overlap, last: s.time + EPS >= to } : null
+    return overlap > EPS ? { action: a, overlap, last: s.time + EPS >= to, rate: MOON_DASH.length / (to - from) } : null
+  }
+  // 突进段伤害：本帧实际走过的线段碰到的怪各受一次 MOON_DASH.share，与斩击共用每段6个目标上限。
+  _moonDashHits(dash, from, outgoing) {
+    const s = this.state, p = s.player
+    const c = s.casts.find(c => c.formId === 'sj_moon' && c.startedAt === dash.action.startedAt)
+    if (!c) return
+    const loadout = c.castContext.loadout, form = castForm(c, loadout)
+    const room = form.targetCap - c.dashHitIds.length
+    if (room <= 0) return
+    const targets = s.enemies.filter(e => e.hp > 0 && !c.dashHitIds.includes(e.id)
+      && segmentDistance(e, from, p) <= p.radius + e.radius)
+      .sort((a, b) => a.id.localeCompare(b.id)).slice(0, room)
+    if (!targets.length) return
+    const base = castAttack(c.castContext) * levelValue(c.skill, 'damage', c.level, loadout)
+    const context = { castContext: c.castContext,
+      ...(c.weaponCastId === undefined ? {} : { weaponCastId: c.weaponCastId }),
+      impact: { skill: form.id, dirX: c.dirX, dirY: c.dirY, pulseIndex: 1, pulseCount: 1,
+        castId: `${form.id}:${c.startedAt ?? s.time}:${c.x ?? p.x}:${c.y ?? p.y}` } }
+    for (const e of targets) {
+      outgoing.push({ target: e.id, damage: base * MOON_DASH.share, direct: true, source: c.skill, ...context })
+      c.dashHitIds.push(e.id)
+    }
   }
   _dashStep(dash) {
     const s = this.state, p = s.player, a = dash.action
-    const length = LINE_DASH.length / LINE_DASH.time * dash.overlap
+    const length = dash.rate * dash.overlap
     const advance = t => {
       const travel = clippedRay(p, a.dirX, a.dirY, t, p.radius, s.arenaVersion)
       p.x += a.dirX * travel; p.y += a.dirY * travel
@@ -1342,8 +1367,9 @@ export class TowerRun {
     // 2026-12-04 用户确认：定身优先，定身期间流云斩只挥剑，不前进也不推怪。
     if (locked && CUT_STEPS[s.actions.current.skill] && !(control && s.time < control.rootUntil))
       this._cutStep()
-    // Rooted: the thrust still fires in place, without the dash or its invulnerability.
-    const dash = control && s.time < control.rootUntil ? null : this._lineDash()
+    // Rooted: 玄月斩 still slashes in place, without the dash or its damage.
+    const dash = control && s.time < control.rootUntil ? null : this._moonDash()
+    const dashFrom = { x: p.x, y: p.y }
     if (dash) this._dashStep(dash)
     const inputPosition = { x: p.x, y: p.y }
     if (s.view?.followPlayer === true) {
@@ -1358,6 +1384,7 @@ export class TowerRun {
     s.effects = s.effects.filter(e => e.expiresAt > s.time)
     s.gateEntries = s.gateEntries.filter(e => e.expiresAt > s.time)
     const incoming = [], outgoing = []
+    if (dash) this._moonDashHits(dash, dashFrom, outgoing)
     this._enemyActions(incoming, oldPlayer)
     const drainMonsterProjectiles = tickMonsterMechanics(this, incoming)
     // Preserve swept charge contacts, then keep the final bodies apart.
@@ -1402,7 +1429,7 @@ export class TowerRun {
     for (const hit of outgoing) this._damageEnemy(hit)
     tickSwordBursts(this)
     tickArmorEffects(s)
-    if (!this._playtestAssist && !dash && p.hp > 0 && s.time + EPS >= s.hurtUntil && incoming.length) {
+    if (!this._playtestAssist && p.hp > 0 && s.time + EPS >= s.hurtUntil && incoming.length) {
       incoming.sort((a, b) => b.damage - a.damage || a.id.localeCompare(b.id))
       const damage = incoming[0].damage * ENEMY_INCOMING_DAMAGE_MULTIPLIER
         * (1 - Math.min(.18, this._passive('vajra', 'reduction')))
@@ -1789,7 +1816,8 @@ export class TowerRun {
         lockAt: s.time + timing.lock, locked: false,
         castContext: this._attackContext(),
         ...(chosen === 'evo_wanjian' ? {} : this._weaponCast(id)),
-        ...(id === 'sj_yujian' && chosen !== 'evo_wanjian' ? { swordCount: s.yujian.ready } : {}) }
+        ...(id === 'sj_yujian' && chosen !== 'evo_wanjian' ? { swordCount: s.yujian.ready } : {}),
+        ...(form.id === 'sj_moon' ? { dashHitIds: [] } : {}) }
       actions.current = { skill: form.id, parent: id, hits: form.hits ?? 1,
         startedAt: s.time, releaseAt: c.releaseAt, endsAt: actions.busyUntil,
         dirX: dir.x, dirY: dir.y, speed: equipmentCastSpeed(loadout,p.xp), castContext: copy(c.castContext) }
@@ -1886,7 +1914,7 @@ export class TowerRun {
         // Presentation only: feedback waits for the sweeping edge to reach this target.
         const x=(e.x-p.x)*dir.x+(e.y-p.y)*dir.y,y=-(e.x-p.x)*dir.y+(e.y-p.y)*dir.x
         const revealAt=s.time+MOON_SWEEP*moonSweepFraction(Math.atan2(y*2,x),form.angle)
-        outgoing.push({target:e.id,damage:base,direct:true,source:id,...context,revealAt})
+        outgoing.push({target:e.id,damage:base*(1-MOON_DASH.share),direct:true,source:id,...context,revealAt})
       }
       this._effect('cross',p.x,p.y,form.radius,{
         ...formGeometry(form,1,s.time),expiresAt:s.time+form.duration,

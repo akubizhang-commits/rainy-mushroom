@@ -11,9 +11,9 @@ test('cast schedule scales body phases but does not include independent effect l
   assert.equal(typeof Timing.castActionTiming, 'function')
   const normal = Timing.castActionTiming('sj_line', 3, 0)
   const fast = Timing.castActionTiming('sj_line', 3, 1)
-  assert.deepEqual(normal.releases, [21, 31, 41].map(t => t / 60))
-  // 2026-12-05：剑破虚空收招含0.15秒突进，0.08→0.23秒。
-  assert.equal(normal.duration, 54 / 60)
+  // 2026-12：剑破虚空先原地蓄力0.5秒，移除突进，收招回到0.08秒。
+  assert.deepEqual(normal.releases, [51, 61, 71].map(t => t / 60))
+  assert.equal(normal.duration, 75 / 60)
   assert.equal(fast.releases.length, 3)
   assert.ok(fast.duration < normal.duration)
   assert.equal(Timing.castActionTiming('evo_sixiang', 9, 0).releases.length, 1)
@@ -50,23 +50,24 @@ function fixture(active, evolution = null) {
   return { run, enemy }
 }
 
-// 2026-12-05 用户确认：剑破虚空整招锁摇杆，出刀后0.15秒向前突进180，读档后同样复现。
-test('longhong reserves one action through recovery, dashes after its first thrust and restores exactly', () => {
+// 2026-12 用户确认：剑破虚空移除突进，原地蓄力0.5秒后出刀，整招锁摇杆，读档后同样复现。
+test('longhong reserves one action through recovery and restores exactly', () => {
   const { run } = fixture({ sj_line: 1 })
   run.state.cooldowns.sj_line = 0
   run.advance(1 / 60)
   const cast = run.state.casts[0]
   assert.ok(cast)
-  assert.ok(Math.abs(cast.releaseAt - cast.startedAt - .35) < 1e-8)
+  assert.ok(Math.abs(cast.releaseAt - cast.startedAt - .85) < 1e-8)
   assert.ok(run.state.actions.busyUntil > cast.releaseAt)
   assert.equal(validateTowerSnapshot(run.snapshot()), true)
   const restored = TowerRun.restore(run.snapshot())
-  const x = run.state.player.x, y = run.state.player.y, dirX = cast.dirX, dirY = cast.dirY
+  const x = run.state.player.x, y = run.state.player.y
   run.setInput(0, 1); restored.setInput(0, 1)
-  for (let i = 0; i < 30; i++) { run.advance(1 / 60); restored.advance(1 / 60) }
-  const moved = Math.hypot(run.state.player.x - x, run.state.player.y - y)
-  assert.ok(moved > 150 && moved <= 180 + 80 + 1e-6, `dash length ${moved}`)
-  assert.ok(Math.abs((run.state.player.x - x) * dirY - (run.state.player.y - y) * dirX) < 1e-6, 'dash follows the locked thrust, not the joystick')
+  // Stops one tick before endsAt (56/60): still inside the locked action.
+  for (let i = 0; i < 54; i++) { run.advance(1 / 60); restored.advance(1 / 60) }
+  assert.ok(run.state.actions.current)
+  assert.equal(run.state.player.x, x)
+  assert.equal(run.state.player.y, y)
   assert.deepEqual(restored.snapshot(), run.snapshot())
 })
 

@@ -3613,7 +3613,8 @@ for (const [rank, pulses] of [[1,1],[6,2],[10,3]]) {
       const frame=art.frames.indexOf(art.body.spriteFrame)
       poses.push({time:s.time,ordinal:atlas.clips.slash.frames.indexOf(frame)})
     }
-    for(let i=0;i<60;i++)tick()
+    // 2026-12：剑破虚空先原地蓄力0.5秒，三刺整招75帧。
+    for(let i=0;i<80;i++)tick()
     const action=poses.filter(pose=>pose.ordinal>=0)
     assert.equal(events.length,pulses)
     assert.equal(impacts.size,pulses,'all independently damaging sword lines remain present')

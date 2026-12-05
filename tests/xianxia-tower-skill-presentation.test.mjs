@@ -338,6 +338,7 @@ test('real cooldown ring applies its damage and awareness too, preserves hit uni
    if(row.key==='rainCooldown')close(value(p,row.key),row.value*.85)
    else if(row.key==='hitInterval'&&['sj_arc','sj_line'].includes(id)){const t=castActionTiming(id,p.currentForm.hits,equipmentCastSpeed(combatLoadout(s),s.xp));close(value(p,row.key),t.releases[1]-t.releases[0])}
    else if(row.key==='windup') close(value(p,row.key),castActionTiming(id,p.currentForm.hits??1,equipmentCastSpeed(combatLoadout(s),s.xp)).windup)
+   else if(row.key==='charge') close(value(p,row.key),castActionTiming(id,p.currentForm.hits??1,equipmentCastSpeed(combatLoadout(s),s.xp)).charge)
    else if(row.key==='actionDuration') close(value(p,row.key),castActionTiming(id,p.currentForm.hits??1,equipmentCastSpeed(combatLoadout(s),s.xp)).duration)
    else if(/damage|^shadowHit/i.test(row.key)){
     const power=load=>{const a=stats(s.xp,load);const physical=a.attack*outgoingDamageFactor(load,id,'physical',true);const magic=a.magicAttack*outgoingDamageFactor(load,id,'magic',true);return p.damageType==='hybrid'?(physical+magic)/2:p.damageType==='magic'?magic:physical}
@@ -395,3 +396,24 @@ test('independent moon panels keep stable shapes and itemize their complete dama
   }else{close(value(p,'hitDamage')*hits,value(p,'fullDamage'));assert.ok(p.formLines.some(l=>l.includes(id==='sj_moon'?'横向460、纵向230':'420')))}
  }
 });
+// 2026-12 用户确认：玄月斩蓄力→突进→斩击（30%/70%），逐月斩、剑破虚空蓄力0.5秒，三招施法期间不能移动；剑破虚空无突进。
+test('charge, dash and two-segment damage are shown on the panels',()=>{
+ const s=fresh()
+ s.skills={sj_moon:1,sj_moon_triple:1,sj_line:1}
+ const moon=skillPresentation(s,'sj_moon'),row=key=>moon.stats.find(r=>r.key===key)
+ assert.match(row('charge').text,/^蓄力时间 0\.2秒/)
+ close(row('dashDamage').value,value(moon,'fullDamage')*.3)
+ close(row('slashDamage').value,value(moon,'fullDamage')*.7)
+ assert.match(row('dashDamage').text,/^突进伤害/);assert.match(row('slashDamage').text,/^斩击伤害/)
+ assert.match(moon.description,/蓄力/);assert.match(moon.description,/突进/);assert.match(moon.description,/30%/);assert.match(moon.description,/70%/)
+ for(const id of ['sj_moon','sj_moon_triple','sj_line']){
+  const p=skillPresentation(s,id)
+  assert.equal(p.stats.find(r=>r.key==='actionDuration').condition,'施法期间不能移动',id)
+  if(id!=='sj_moon')assert.match(p.stats.find(r=>r.key==='charge').text,/^蓄力时间 0\.5秒/,id)
+ }
+ const line=skillPresentation(s,'sj_line')
+ assert.doesNotMatch(line.description,/突进/);assert.match(line.description,/蓄力0\.5秒/)
+ assert.ok(line.formLines.every(l=>!l.includes('突进')))
+ assert.match(skillPresentation(s,'sj_moon_triple').description,/^起手蓄力0\.5秒/)
+ assert.equal(skillPresentation(s,'sj_arc').stats.some(r=>r.key==='charge'),false)
+})

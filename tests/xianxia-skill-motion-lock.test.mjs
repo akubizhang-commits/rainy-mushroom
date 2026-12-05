@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { castActionTiming } from '../js/xianxia/TowerSkillTiming.js'
-import { MOVEMENT_LOCKED_SKILLS, movementLocked } from '../js/xianxia/TowerAttackActions.js'
+import { castActionTiming, skillCooldown } from '../js/xianxia/TowerSkillTiming.js'
+import { MOVEMENT_LOCKED_SKILLS, MOON_DASH, movementLocked } from '../js/xianxia/TowerAttackActions.js'
 import { TowerRun, validateTowerSnapshot } from '../js/xianxia/TowerRun.js'
 import { createIronWeapon } from '../js/xianxia/TowerWeapons.js'
 import { clipPillars, clearPillars } from '../js/xianxia/TowerObstacles.js'
@@ -11,6 +11,7 @@ import { GROWTH_SKILLS } from '../js/xianxia/TowerGrowth.js'
 // 2026-12-04 用户确认：流云斩每刀前进20并推怪（连推），Boss和目标物推不动；逐月斩0.58秒原地三连斩，不动不推；
 // 逐月斩、流云斩、一剑开天整个动作锁摇杆。
 // 2026-12-05 用户确认：双月斩原地连挥两剑（三连斩第一、二刀），0.18/0.34秒出刀，两剑各半伤害，不动不推，整招锁摇杆。
+// 2026-12 用户确认：玄月斩蓄力0.2秒→突进90→斩击，突进30%/斩击70%；逐月斩蓄力0.5秒后三连斩；剑破虚空移除突进、原地蓄力0.5秒。三招整招锁摇杆。
 const STEP = 1 / 60
 const XMAX = 978 // TowerRun BOUNDS.xmax for the rectangular (arenaVersion 0) arena
 // still=false keeps enemy stats untouched so snapshots validate.
@@ -49,28 +50,45 @@ function clone(run, template, id, x, y) {
 const until = (run, action) => { while (run.state.actions.current === action) run.advance(STEP) }
 const near = (a, b, tolerance, label) => assert.ok(Math.abs(a - b) <= tolerance, `${label}: ${a} != ${b}`)
 
-test('(a) 逐月斩 is the fast 0.58 s combo; 流云斩 is 0.65 s; 一剑开天 keeps its timing', () => {
+test('(a) 逐月斩 charges 0.5 s before the 0.58 s combo; 玄月斩/剑破虚空 charge; 流云斩 is 0.65 s; 一剑开天 keeps its timing', () => {
   const triple = castActionTiming('sj_moon_triple', 3, 0)
-  assert.deepEqual(triple.releases, [11 / 60, 21 / 60, 30 / 60])
-  assert.equal(triple.windup, 11 / 60)
-  assert.equal(triple.duration, 35 / 60)
+  assert.deepEqual(triple.releases, [41 / 60, 51 / 60, 60 / 60])
+  assert.equal(triple.windup, 41 / 60)
+  assert.equal(triple.duration, 65 / 60)
+  assert.equal(triple.charge, .5)
+  const moon = castActionTiming('sj_moon', 1, 0)
+  assert.deepEqual(moon.releases, [18 / 60])
+  assert.equal(moon.duration, 22 / 60)
+  assert.equal(moon.charge, .2)
+  assert.equal(moon.lock, .2, 'the dash runs on a locked direction')
+  assert.equal(castActionTiming('sj_moon', 1, 1).charge, 6 / 60, 'charge scales with cast speed')
+  const line = castActionTiming('sj_line', 1, 0)
+  assert.deepEqual(line.releases, [51 / 60])
+  assert.equal(line.duration, 56 / 60)
+  assert.equal(line.charge, .5)
+  const line3 = castActionTiming('sj_line', 3, 0)
+  assert.deepEqual(line3.releases, [51 / 60, 61 / 60, 71 / 60])
+  assert.equal(line3.duration, 75 / 60)
   const arc = castActionTiming('sj_arc', 3, 0)
   assert.deepEqual(arc.releases, [11 / 60, 24 / 60, 36 / 60])
   assert.equal(arc.duration, 39 / 60)
   const tiandi = castActionTiming('evo_tiandi', 1, 0)
   assert.deepEqual(tiandi.releases, [27 / 60])
   assert.equal(tiandi.duration, 33 / 60)
+  assert.equal(tiandi.charge, 0)
   const cross = castActionTiming('sj_cross', 2, 0)
   assert.deepEqual(cross.releases, [11 / 60, 21 / 60])
   assert.equal(cross.duration, 26 / 60)
-  assert.deepEqual([...MOVEMENT_LOCKED_SKILLS], ['sj_moon_triple', 'sj_arc', 'evo_tiandi', 'sj_cross', 'sj_line'])
+  assert.equal(cross.charge, 0)
+  assert.deepEqual([...MOVEMENT_LOCKED_SKILLS], ['sj_moon_triple', 'sj_arc', 'evo_tiandi', 'sj_cross', 'sj_line', 'sj_moon'])
+  assert.equal(movementLocked({ current: { skill: 'sj_moon', endsAt: 2 } }, 1), true)
   assert.equal(movementLocked({ current: { skill: 'sj_line', endsAt: 2 } }, 1), true)
   assert.equal(movementLocked({ current: { skill: 'sj_arc', endsAt: 2 } }, 1), true)
   assert.equal(movementLocked({ current: { skill: 'sj_arc', endsAt: 2 } }, 2), false)
   assert.equal(movementLocked({ current: null }, 1), false)
 })
 
-for (const [id, evolution] of [['sj_moon_triple', null], ['sj_arc', null], ['sj_line', 'evo_tiandi'], ['sj_cross', null]]) {
+for (const [id, evolution] of [['sj_moon_triple', null], ['sj_arc', null], ['sj_line', 'evo_tiandi'], ['sj_cross', null], ['sj_moon', null]]) {
   test(`(b) ${evolution ?? id} locks the joystick for the whole action, then movement resumes`, () => {
     const { run, enemy } = fixture({ [id]: 10 }, evolution)
     enemy.x = run.state.player.x + 90
@@ -87,14 +105,17 @@ for (const [id, evolution] of [['sj_moon_triple', null], ['sj_arc', null], ['sj_
   })
 }
 
-// 2026-12-05 用户确认：剑破虚空也整招锁摇杆（含突进与收招），摇杆不能移动或转身。
-test('(b) sj_line locks the joystick through its dash and recovery', () => {
+// 2026-12 用户确认：剑破虚空整招锁摇杆（含蓄力与收招），无突进，摇杆不能移动或转身。
+test('(b) sj_line locks the joystick through its charge and recovery', () => {
   const { run, enemy } = fixture({ sj_line: 10 })
   enemy.x = run.state.player.x + 90
   const action = cast(run, 'sj_line')
   run.setInput(0, 1)
-  for (run.advance(STEP); run.state.actions.current === action; run.advance(STEP))
+  const x0 = run.state.player.x, y0 = run.state.player.y
+  for (run.advance(STEP); run.state.actions.current === action; run.advance(STEP)) {
     assert.notEqual(run.state.player.faceY, 1, 'joystick cannot turn the player')
+    assert.deepEqual([run.state.player.x, run.state.player.y], [x0, y0], `in place at ${run.state.time}`)
+  }
   const y = run.state.player.y
   run.advance(STEP); run.advance(STEP)
   assert.ok(run.state.player.y > y, 'movement resumes after endsAt')
@@ -132,7 +153,7 @@ test('(c) 流云斩 steps 14 per cut inside each cut window; 逐月斩 stays in 
     for (const [key, v] of Object.entries({ px: mp.x, py: mp.y, ex: moon.enemy.x, bx: behind.x }))
       near(v, before[key], 1e-6, `逐月斩 in place (${key}) at ${moon.run.state.time}`)
   }
-  near(moon.run.state.time - moonAction.startedAt, 35 / 60, 1e-9, '逐月斩 ends after 0.58 s')
+  near(moon.run.state.time - moonAction.startedAt, 65 / 60, 1e-9, '逐月斩 ends after 0.5 s charge + 0.58 s')
 })
 
 test('(d) a monster in contact is pushed the same distance and drags the one behind it', () => {
@@ -337,88 +358,206 @@ test('(o) 双月斩 sword burst triggers once per cast', () => {
   assert.equal(casts.length, 1)
   assert.equal(charges.length, 1)
 })
-// 2026-12-05 用户确认：剑破虚空第一刺出刀后0.15秒向前突进180，穿过所有怪（含Boss），墙、石柱、地图边缘停在碰撞点；
-// 突进途中不受伤害，被定身时只原地出刀；剑气仍从起点打满原射程，后续穿刺沿第一刺剑路。
-const dashAt = (run, action) => action.startedAt + castActionTiming('sj_line', action.hits, action.speed).releases[0]
-test('(n) 剑破虚空 dashes 180 after its first thrust, through a normal monster and a boss without shoving them', () => {
-  const { run, enemy } = fixture({ sj_line: 1 })
-  const p = run.state.player
-  // The boar boss stands wider (≈85 with the player): clear of both the start and the 180 landing point.
-  const boss = clone(run, enemy, 'dash-boss', p.x + 88, p.y)
-  boss.role = 'boss'
-  enemy.x = p.x + 50
-  for (const other of run.state.enemies) if (other !== enemy && other !== boss) other.x = p.x - 600
-  run.state.pending = []; run.state.reserved = []
-  const x0 = p.x, ex = enemy.x, bx = boss.x
+// 2026-12 用户确认：玄月斩蓄力0.2秒后向前突进约90（0.1秒走完），穿过所有怪（含Boss）不推开，墙、石柱、地图边缘停在碰撞点；
+// 途中照常受击、受击不打断；定身时原地出刀不突进。伤害分两段、总伤害不变：突进碰到的怪30%，到位斩击70%，每段对同一只怪最多一次。
+const moonTiming = action => castActionTiming('sj_moon', action.hits, action.speed)
+const dashAt = action => action.startedAt + moonTiming(action).charge
+function spyMoon(run) {
   const hits = []
-  const proto = Object.getPrototypeOf(run)
-  run._damageEnemy = function (hit, ...rest) { if (hit.source === 'sj_line') hits.push(hit.target); return proto._damageEnemy.call(this, hit, ...rest) }
-  const action = cast(run, 'sj_line')
-  const from = dashAt(run, action)
-  while (run.state.time + 1e-9 < from) { run.advance(STEP); assert.equal(p.x, x0, 'no travel during the windup') }
+  run._damageEnemy = function (hit, ...rest) {
+    if (hit.source === 'sj_moon') hits.push({ target: hit.target, damage: hit.damage, time: this.state.time,
+      segment: hit.revealAt === undefined ? 'dash' : 'slash' })
+    return TowerRun.prototype._damageEnemy.call(this, hit, ...rest)
+  }
+  return hits
+}
+test('(p) 玄月斩 charges in place, dashes 90 through a monster and a boss, then splits damage 30/70', () => {
+  const { run, enemy } = fixture({ sj_moon: 1 })
+  const p = run.state.player
+  // Small bodies on the dash path, clear of the start and the landing point. The nearest body (the boss)
+  // is aimed at, so it sits on the +x axis; the normal monster grazes the path beside it.
+  const boss = clone(run, enemy, 'dash-boss', p.x + 45, p.y)
+  const normal = clone(run, enemy, 'dash-normal', p.x + 60, p.y - 28)
+  Object.assign(normal, { radius: 12 }); Object.assign(boss, { radius: 10, role: 'boss' })
+  const far = clone(run, enemy, 'dash-far', p.x + 90 + 260, p.y)
+  for (const other of run.state.enemies) if (![enemy, normal, boss, far].includes(other)) other.x = p.x - 600
+  run.state.pending = []; run.state.reserved = []
+  const hits = spyMoon(run)
+  const x0 = p.x, y0 = p.y, before = [normal, boss].map(e => [e.x, e.y])
+  const action = cast(run, 'sj_moon')
+  near(dashAt(action) - action.startedAt, .2, 1e-9, 'charge')
+  while (run.state.time + 1e-9 < dashAt(action)) {
+    run.advance(STEP)
+    assert.deepEqual([p.x, p.y], [x0, y0], `no travel during the charge at ${run.state.time}`)
+    assert.equal(hits.length, 0, 'no damage during the charge')
+  }
+  const release = action.startedAt + moonTiming(action).releases[0]
+  while (run.state.time + 1e-9 < release) run.advance(STEP)
+  near(p.x - x0, MOON_DASH.length, 1e-6, 'one 90 dash')
+  assert.equal(p.y, y0)
   until(run, action)
   delete run._damageEnemy
-  near(p.x - x0, 180, 1e-6, 'one 180 dash')
-  // Landing inside a body carries on just past it instead.
-  assert.ok(run.state.enemies.every(e => Math.hypot(e.x - p.x, e.y - p.y) > p.radius + e.radius))
-  assert.deepEqual([enemy.x, boss.x], [ex, bx], 'monsters, boss included, are passed through, not pushed')
-  assert.ok(hits.includes(enemy.id) && hits.includes(boss.id), 'the qi from the start point hits everything passed')
+  assert.deepEqual([normal, boss].map(e => [e.x, e.y]), before, 'passed through, boss included, not pushed')
+  const of = (target, segment) => hits.filter(h => h.target === target && h.segment === segment)
+  for (const e of [normal, boss]) {
+    assert.equal(of(e.id, 'dash').length, 1, `${e.id} dash hit once`)
+    assert.ok(of(e.id, 'dash')[0].time > dashAt(action) && of(e.id, 'dash')[0].time <= release + 1e-9)
+  }
+  // The normal monster is still inside the 300° sweep after the dash; the boss, passed straight
+  // through, ends up in the 60° gap right behind the player and only takes the dash segment.
+  assert.equal(of(normal.id, 'slash').length, 1, 'normal slash hit once')
+  assert.equal(of(boss.id, 'slash').length, 0, 'boss behind the arrival point is outside the sweep')
+  near(of(normal.id, 'dash')[0].damage * .7, of(normal.id, 'slash')[0].damage * .3, 1e-9, '30/70 split')
+  near(of(normal.id, 'dash')[0].damage, of(boss.id, 'dash')[0].damage, 1e-9, 'every dash hit is 30%')
+  // The target ahead was never on the path: slash only, released at 18/60 from the arrival point.
+  assert.equal(of(enemy.id, 'dash').length, 0)
+  assert.equal(of(enemy.id, 'slash').length, 1)
+  near(of(enemy.id, 'slash')[0].time - action.startedAt, 18 / 60, 1e-9, 'slash release')
+  near(of(enemy.id, 'slash')[0].damage, of(normal.id, 'slash')[0].damage, 1e-9, 'slash is 70% for every target')
+  assert.equal(hits.filter(h => h.target === far.id).length, 0, 'outside the path and the sweep')
+  assert.equal(MOON_DASH.share, .3)
+  const sweep = run.state.effects.filter(e => e.kind === 'cross' && e.source === 'sj_moon')
+  for (const e of sweep) near(e.x, x0 + MOON_DASH.length, 1e-6, 'the sweep starts at the arrival point')
 })
-test('(o) the dash stops at the map edge and at a pillar', () => {
+test('(q) the 玄月斩 dash stops at the map edge and at a pillar', () => {
   {
-    const { run } = fixture({ sj_line: 1 })
+    const { run } = fixture({ sj_moon: 1 })
     const p = run.state.player
     for (const e of run.state.enemies) e.x = p.x - 600
     p.x = XMAX - 60; p.faceX = 1
     const target = run.state.enemies[0]; target.x = XMAX - 10; target.y = p.y
-    const action = cast(run, 'sj_line'); until(run, action)
+    const action = cast(run, 'sj_moon'); until(run, action)
     assert.ok(p.x <= XMAX + 1e-6 && p.x > XMAX - 40, `stopped at the edge: ${p.x}`)
   }
   {
-    const { run, enemy } = fixture({ sj_line: 1 }, null, true, { arenaVersion: 1 })
+    const { run, enemy } = fixture({ sj_moon: 1 }, null, true, { arenaVersion: 1 })
     const p = run.state.player
-    Object.assign(p, { x: -37 - p.radius - 100, y: 320 })
-    Object.assign(enemy, { x: p.x + 70, y: 320 })
+    Object.assign(p, { x: -37 - p.radius - 50, y: 320 })
+    Object.assign(enemy, { x: p.x + 45, y: 320, radius: 10 })
     for (const other of run.state.enemies) if (other !== enemy) other.x = p.x - 400
-    const room = clipPillars(p, 1, 0, 180, p.radius)
-    assert.ok(room > 60 && room < 120, `setup leaves less than one dash before the pillar: ${room}`)
-    const x0 = p.x, action = cast(run, 'sj_line'); until(run, action)
+    const room = clipPillars(p, 1, 0, 90, p.radius)
+    assert.ok(room > 20 && room < 80, `setup leaves less than one dash before the pillar: ${room}`)
+    const x0 = p.x, action = cast(run, 'sj_moon'); until(run, action)
     assert.ok(p.x - x0 <= room + 1e-6, 'never enters the pillar')
+    assert.ok(p.x - x0 > room - 1, 'reaches the pillar')
     assert.ok(clearPillars(p, p.radius - 1e-6))
   }
 })
-test('(p) no damage lands during the dash; a hit right after it lands normally', () => {
+test('(r) a monster hit during the 玄月斩 dash lands and does not end the action; the slash still fires', () => {
+  const { run, enemy } = fixture({ sj_moon: 1 })
+  const p = run.state.player
+  run._playtestAssist = false
+  const action = cast(run, 'sj_moon')
+  const hits = spyMoon(run)
+  while (run.state.time + 1e-9 < dashAt(action) + STEP) run.advance(STEP)
+  const hp = p.hp, x = p.x
+  run._enemyActions = function (incoming, old) {
+    TowerRun.prototype._enemyActions.call(this, incoming, old)
+    incoming.push({ id: 'dash-hit', damage: 20, damageType: 'physical' })
+  }
+  run.advance(STEP)
+  delete run._enemyActions
+  assert.ok(p.hp < hp, 'the hit landed mid-dash')
+  assert.ok(p.x > x, 'still dashing')
+  assert.equal(run.state.actions.current, action)
+  until(run, action)
+  assert.ok(hits.some(h => h.target === enemy.id && h.segment === 'slash'), 'slash fired')
+})
+test('(s) a rooted 玄月斩 slashes in place for 70%; mid-dash snapshots resume exactly; death mid-dash cancels', () => {
+  {
+    const { run, enemy } = fixture({ sj_moon: 1 })
+    const p = run.state.player
+    const onPath = clone(run, enemy, 'rooted-path', p.x + 45, p.y)
+    onPath.radius = 10
+    run.state.monsterControl.rootUntil = run.state.time + 2
+    const hits = spyMoon(run)
+    const x0 = p.x, y0 = p.y, action = cast(run, 'sj_moon'); until(run, action)
+    assert.deepEqual([p.x, p.y], [x0, y0])
+    assert.equal(hits.filter(h => h.segment === 'dash').length, 0, 'no dash damage while rooted')
+    const slash = hits.filter(h => h.target === enemy.id)
+    assert.equal(slash.length, 1)
+    // Compare against an unrooted cast: same 70% slash.
+    const free = fixture({ sj_moon: 1 }), freeHits = spyMoon(free.run)
+    until(free.run, cast(free.run, 'sj_moon'))
+    near(slash[0].damage, freeHits.find(h => h.target === free.enemy.id && h.segment === 'slash').damage, 1e-9, 'slash 70%')
+  }
+  {
+    const { run, enemy } = fixture({ sj_moon: 10 }, null, false)
+    const p = run.state.player
+    // A cloned body would not belong to any wave; move the authored one onto the path instead.
+    enemy.x = p.x + 45
+    const action = cast(run, 'sj_moon')
+    while (run.state.time + 1e-9 < dashAt(action) + .05) run.advance(STEP)
+    assert.equal(run.state.actions.current, action)
+    const c = run.state.casts.find(c => c.formId === 'sj_moon')
+    assert.deepEqual(c.dashHitIds, [enemy.id])
+    assert.equal(validateTowerSnapshot(run.snapshot()), true)
+    const restored = TowerRun.restore(run.snapshot())
+    for (let i = 0; i < 40; i++) { run.advance(STEP); restored.advance(STEP) }
+    assert.deepEqual(restored.snapshot(), run.snapshot())
+    const bad = run.snapshot()
+    bad.casts.push({ ...structuredClone(c), dashHitIds: ['x', 'x'] })
+    assert.equal(validateTowerSnapshot(bad), false, 'duplicate dash hit ids are rejected')
+  }
+  {
+    const { run } = fixture({ sj_moon: 1 })
+    const action = cast(run, 'sj_moon')
+    while (run.state.time + 1e-9 < dashAt(action) + .05) run.advance(STEP)
+    run.state.player.hp = 0
+    const x = run.state.player.x
+    run.advance(STEP)
+    assert.equal(run.state.phase, 'lost')
+    assert.equal(run.state.actions.current, null)
+    assert.ok(Math.abs(run.state.player.x - x) < 1e-9 || run.state.player.x - x <= MOON_DASH.length / 6 + 1e-6)
+  }
+})
+// 2026-12 用户确认：剑破虚空移除突进，原地蓄力0.5秒后出刀，蓄力期间照常受击。
+test('(t) 剑破虚空 never dashes: in place through the whole action, first thrust at 51/60, hittable while charging', () => {
   const { run, enemy } = fixture({ sj_line: 1 })
   const p = run.state.player
-  enemy.x = p.x + 400
+  enemy.x = p.x + 300
+  clone(run, enemy, 'line-near', p.x + 50, p.y)
   run._playtestAssist = false
-  const action = cast(run, 'sj_line')
-  const from = dashAt(run, action), proto = Object.getPrototypeOf(run)
-  while (run.state.time + 1e-9 < from) run.advance(STEP)
-  // Every tick from the dash on carries a landed monster hit.
-  run._enemyActions = function (incoming, old) { proto._enemyActions.call(this, incoming, old); incoming.push({ id: 'dash-hit', damage: 20, damageType: 'physical' }) }
-  const hp = p.hp
-  while (run.state.time + 1e-9 < from + .15) { run.advance(STEP); assert.equal(p.hp, hp, `invulnerable at ${run.state.time}`) }
-  run.advance(STEP); run.advance(STEP)
-  delete run._enemyActions
-  assert.ok(p.hp < hp, 'invulnerability ends with the dash')
-})
-test('(q) a rooted 剑破虚空 thrusts in place and stays hittable; mid-dash snapshots validate and resume exactly', () => {
-  {
-    const { run, enemy } = fixture({ sj_line: 1 })
-    const p = run.state.player
-    enemy.x = p.x + 300
-    run.state.monsterControl.rootUntil = run.state.time + 2
-    const x0 = p.x, action = cast(run, 'sj_line'); until(run, action)
-    assert.equal(p.x, x0)
+  const hits = []
+  run._damageEnemy = function (hit, ...rest) {
+    if (hit.source === 'sj_line') hits.push(this.state.time)
+    return TowerRun.prototype._damageEnemy.call(this, hit, ...rest)
   }
-  const { run, enemy } = fixture({ sj_line: 10 }, null, false)
-  enemy.x = run.state.player.x + 300
-  const action = cast(run, 'sj_line')
-  const from = dashAt(run, action)
-  while (run.state.time + 1e-9 < from + .07) run.advance(STEP)
-  assert.equal(validateTowerSnapshot(run.snapshot()), true)
-  const restored = TowerRun.restore(run.snapshot())
-  for (let i = 0; i < 40; i++) { run.advance(STEP); restored.advance(STEP) }
-  assert.deepEqual(restored.snapshot(), run.snapshot())
+  const x0 = p.x, y0 = p.y, action = cast(run, 'sj_line')
+  near(castActionTiming('sj_line', action.hits, action.speed).charge, .5, 1e-9, 'charge')
+  while (run.state.time - action.startedAt < .2) run.advance(STEP)
+  const hp = p.hp
+  run._enemyActions = function (incoming, old) {
+    TowerRun.prototype._enemyActions.call(this, incoming, old)
+    incoming.push({ id: 'charge-hit', damage: 20, damageType: 'physical' })
+  }
+  run.advance(STEP)
+  delete run._enemyActions
+  assert.ok(p.hp < hp, 'a hit during the charge lands')
+  assert.equal(run.state.actions.current, action, 'and does not interrupt it')
+  for (; run.state.actions.current === action; run.advance(STEP))
+    assert.deepEqual([p.x, p.y], [x0, y0], `in place at ${run.state.time}`)
+  delete run._damageEnemy
+  assert.ok(hits.length >= 2)
+  near(hits[0] - action.startedAt, 51 / 60, 1e-9, 'first thrust')
+})
+test('(u) 逐月斩 charges 0.5 s, then cuts at 41/51/60 in place; cooldown unchanged', () => {
+  const { run, enemy } = fixture({ sj_moon_triple: 1 })
+  const p = run.state.player
+  enemy.x = p.x + 200
+  const x0 = p.x, y0 = p.y
+  run.state.cooldowns.sj_moon_triple = 0
+  run.advance(STEP)
+  const action = run.state.actions.current
+  assert.equal(action.skill, 'sj_moon_triple')
+  near(run.state.cooldowns.sj_moon_triple - action.startedAt, skillCooldown(7, run.state.loadout), 1e-9, 'cooldown')
+  assert.equal(GROWTH_SKILLS.find(s => s.id === 'sj_moon_triple').cooldown, 7)
+  const born = new Map()
+  for (; run.state.actions.current === action; run.advance(STEP)) {
+    for (const q of run.state.projectiles) if (q.source === 'sj_moon_triple' && !born.has(q.id)) born.set(q.id, run.state.time - action.startedAt)
+    assert.deepEqual([p.x, p.y], [x0, y0])
+  }
+  const times = [...born.values()]
+  assert.equal(times.length, 3)
+  for (const [i, t] of [41, 51, 60].entries()) near(times[i], t / 60, 1e-9, `cut ${i + 1}`)
 })

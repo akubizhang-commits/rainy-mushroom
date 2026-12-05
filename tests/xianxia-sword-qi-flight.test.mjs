@@ -130,8 +130,8 @@ for (const [id, rank, count] of [['sj_moon_triple',4,3],['sj_moon_triple',7,3]])
   test(`${id} rank ${rank} travels before hit, pierces targets once per wave and preserves total damage`, () => {
     const run=make(id,rank), target=run.state.enemies[0]
     Object.assign(target,{hp:1e6,maxHp:1e6,radius:5,moveSpeed:0})
-    // 2026-12-04：逐月斩恢复0.18/0.34/0.50秒出刀。
-    start(run,id); assert.equal(damageEvents(run,id==='sj_cross'?.32:.25).length,0)
+    // 2026-12：逐月斩先蓄力0.5秒，0.68/0.84/1.00秒出刀。
+    start(run,id); assert.equal(damageEvents(run,id==='sj_cross'?.32:.75).length,0)
     assert.ok(run.state.projectiles.some(p=>p.bladeKind))
     const hits=damageEvents(run,1).filter(e=>e.x===target.x&&e.y===target.y)
     assert.equal(hits.length,count)
@@ -143,7 +143,7 @@ for (const [id, rank, count] of [['sj_moon_triple',4,3],['sj_moon_triple',7,3]])
 test('flying blade persists off-screen, holds its direction, stops at the map and cannot hit during dissolve', () => {
   const run=make('sj_moon_triple',4), enemy=run.state.enemies[0]
   Object.assign(enemy,{hp:1e6,maxHp:1e6,moveSpeed:0})
-  start(run,'sj_moon_triple'); damageEvents(run,.23) // 2026-12-04：首刀恢复0.18秒出刀
+  start(run,'sj_moon_triple'); damageEvents(run,.73) // 2026-12：蓄力0.5秒后首刀0.68秒出刀
   const shot=run.state.projectiles[0]; assert.ok(shot)
   const y=shot.y
   run.setView?.({xmin:-100,xmax:100,ymin:-100,ymax:100})
@@ -160,7 +160,7 @@ test('flying blade persists off-screen, holds its direction, stops at the map an
 for (const id of ['sj_moon_triple']) {
   test(`${id} in-flight and fading snapshots validate, pause and restore deterministically`, () => {
     const run=make(id,7)
-    start(run,id); damageEvents(run,.4)
+    start(run,id); damageEvents(run,.9) // 2026-12：蓄力0.5秒
     assert.ok(run.state.projectiles.length)
     assert.ok(validateTowerSnapshot(run.snapshot()))
     run.pause()
