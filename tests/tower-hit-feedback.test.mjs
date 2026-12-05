@@ -91,7 +91,7 @@ test('formation cues follow the real 九天雷火 and 两仪 zones, and 四象 k
   const leihuo = { id: 'z3', kind: 'qinglian', hostile: false, startedAt: 6, nextAt: 6.15, pulseIndex: 1, ticks: 14, expiresAt: 8.1 }
   const s = { time: 5, zones: [liangyi, sixiang, leihuo], effects: [{ id: 'fx1', kind: 'qinglian', phase: 'windup', startedAt: 5.2 }] }
   const cues = formationCues(s)
-  assert.deepEqual(cues.map(c => c.sound).sort(), ['leihuo-charge', 'leihuo-strike', 'liangyi-rain-a'])
+  assert.deepEqual(cues.map(c => c.sound).sort(), ['leihuo-charge', 'leihuo-strike', 'liangyi-rain-a', 'sixiang-zhuque'])
   assert.ok(Math.abs(cues.find(c => c.sound === 'liangyi-rain-a').at - (4.5 - FORMATION_RAIN_LEAD)) < 1e-9)
   assert.equal(cues.find(c => c.sound === 'leihuo-strike').at, 6)
   assert.equal(formationCues({ time: 5, zones: [{ ...liangyi, pulseIndex: 2, nextAt: 5.5 }] })[0].sound, 'liangyi-rain-b')
@@ -175,4 +175,26 @@ test('batch 2 changes no other skill tier', async () => {
 test('周天剑阵 and 无我 hits carry the short ink mark; other skills do not', () => {
   for (const skill of ['sj_wanjian', 'evo_wuwo']) assert.equal(skillHitFeedback(hit(skill), 1.01).inkMark, true)
   for (const skill of ['sj_yujian', 'sj_line', 'sj_formation']) assert.equal(skillHitFeedback(hit(skill), 1.01).inkMark, undefined)
+})
+// 2026-12-05 打击感精修第三批
+test('hit-stop only on 一剑开天 (4 frames) and the 剑破虚空 rift echo (3 frames); every other hit has none', async () => {
+  const { hitImpact, HIT_STOP } = await import('../js/xianxia/TowerHitFeedback.js')
+  assert.deepEqual({ ...HIT_STOP }, { evo_tiandi: .066, sj_line_rift: .05 })
+  for (const skill of Object.keys(HIT_PROFILES)) {
+    const last = hit(skill, { impact: { skill, dirX: 1, dirY: 0, pulseIndex: 3, pulseCount: 3, castId: 'c', role: 'finale' } })
+    for (const h of [hit(skill), last]) assert.equal(hitImpact(h).stop, HIT_STOP[skill] ?? 0, skill)
+  }
+  assert.equal(hitImpact(hit('sj_line')).stop, 0)
+  assert.equal(hitImpact(hit('evo_tiandi', { critical: true })).stop, .066)
+})
+test('四象 cues: the lit eye element on each fall, the four-eye finale on the last, no 两仪 sounds', async () => {
+  const { formationCues, FORMATION_RAIN_LEAD, SIXIANG_EYE_SOUNDS } = await import('../js/xianxia/TowerHitFeedback.js')
+  const z = { id: 'z2', kind: 'formation', formId: 'evo_sixiang', hostile: false, startedAt: 4, nextAt: 4.5, pulseIndex: 0, ticks: 16, expiresAt: 12.2 }
+  const sound = pulseIndex => formationCues({ time: 5, zones: [{ ...z, pulseIndex }] }).map(c => c.sound)
+  assert.deepEqual(Array.from({ length: 15 }, (_, i) => sound(i)[0]), Array.from({ length: 15 }, (_, i) => SIXIANG_EYE_SOUNDS[i % 4]))
+  assert.deepEqual(sound(15), ['sixiang-finale']); assert.deepEqual(sound(16), [])
+  assert.deepEqual(formationCues({ time: 5, zones: [{ ...z, ticks: 20, pulseIndex: 19 }] }).map(c => c.sound), ['sixiang-finale'])
+  const [cue] = formationCues({ time: 5, zones: [z] })
+  assert.equal(cue.key, 'sixiang:z2:1'); assert.ok(Math.abs(cue.at - (4.5 - FORMATION_RAIN_LEAD)) < 1e-9); assert.equal(cue.channel, null)
+  assert.deepEqual(formationCues({ time: 5, zones: [{ ...z, hostile: true }] }), [])
 })

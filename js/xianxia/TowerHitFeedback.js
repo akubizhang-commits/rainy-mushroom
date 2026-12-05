@@ -70,6 +70,10 @@ const OWN_SOUND = new Set(['sj_mark', 'sj_gate'])
 const OWN_KICK = new Set(['evo_tiandi', 'evo_wanjian', 'sj_gate'])
 // 重档默认换成重击声；这些来源保留自己的命中声。
 const KEEP_SOUND = new Set(['sj_cross', 'sj_line_rift'])
+// 2026-12-05 打击感精修第三批：重击顿帧（用户原话“照建议，剑破虚空落在裂缝”）。只停画面（宿主跳过绘制），
+// 伤害、判定、时间照常推进，之后画面一次追上；减少动态时关闭。一剑开天 4 帧落在唯一一击，剑破虚空 3 帧落在裂隙张开的回响。
+// 秒数按 60 帧：命中帧本身算第 1 帧，之后再停 3 / 2 帧。
+export const HIT_STOP = Object.freeze({ evo_tiandi: .066, sj_line_rift: .05 })
 // 2026-11-30 全技能打击感：轻击也有极短定格，中档加轻震，重击定格和震动加大（只改表现）。
 export const HIT_TIERS = Object.freeze({
   light: Object.freeze({ hold: .025, kick: 0, gap: .08 }),
@@ -106,13 +110,13 @@ export function hitImpact(hit) {
   if (!HIT_PROFILES[skill] || !meta || !Number.isInteger(meta.pulseIndex) || !Number.isInteger(meta.pulseCount)) return null
   const role = skill === 'sj_qinglian' ? LEIHUO_ROLE[meta.role] : null
   if (role) return { skill, tier: role.tier, terminal: meta.role === 'finale', sound: role.sound, hold: role.hold,
-    gap: HIT_TIERS[role.tier].gap, kick: role.kick * (hit.critical ? 1.3 : 1), volume: 1 }
+    gap: HIT_TIERS[role.tier].gap, kick: role.kick * (hit.critical ? 1.3 : 1), volume: 1, stop: 0 }
   const terminal = meta.pulseCount > 1 && meta.pulseIndex === meta.pulseCount
   const tier = tierOf(skill, meta, terminal)
   const t = HIT_TIERS[tier]
   const sound = OWN_SOUND.has(skill) ? null : tier === 'heavy' && !KEEP_SOUND.has(skill) ? 'heavy' : SOUND_OF[skill] ?? null
   return { skill, tier, terminal, sound, hold: t.hold, gap: t.gap,
-    kick: OWN_KICK.has(skill) ? 0 : t.kick * (hit.critical ? 1.3 : 1), volume: HIT_VOLUME[skill] ?? 1 }
+    kick: OWN_KICK.has(skill) ? 0 : t.kick * (hit.critical ? 1.3 : 1), volume: HIT_VOLUME[skill] ?? 1, stop: HIT_STOP[skill] ?? 0 }
 }
 const skillOf = hit => hit.impact?.skill ?? (hit.source === 'shadow' ? 'sj_shadow' : hit.source)
 // revealAt: presentation delay (玄月斩 sweep); damage itself settled at startedAt.
@@ -210,8 +214,11 @@ export function swingCues(action) {
 }
 // 2026-12-04 剑阵整阵音效（只读状态，不改战斗）：
 // 九天雷火：起阵时电光蓄势（leihuo-charge），释放瞬间播完整的 8 雷 + 合围炸雷 + 地火（leihuo-strike，按 0.15 秒节拍制作）。
-// 两仪：阵存在期间循环石磨摩擦（liangyi-grind），每次落剑前 0.1 秒播剑雨落下（两种轮换）。四象不在此列。
+// 两仪：阵存在期间循环石磨摩擦（liangyi-grind），每次落剑前 0.1 秒播剑雨落下（两种轮换）。
+// 2026-12-05 打击感精修第三批（用户原话“四象音效做”）：四象每次落剑前 0.1 秒播亮起阵眼的元素声
+// （(pulse-1)%4 与 SixiangPainter 一致：朱雀、白虎、玄武、青龙），末跳四眼合鸣播 sixiang-finale；无石磨循环。
 export const FORMATION_RAIN_LEAD = .1
+export const SIXIANG_EYE_SOUNDS = Object.freeze(['sixiang-zhuque', 'sixiang-baihu', 'sixiang-xuanwu', 'sixiang-qinglong'])
 /** One-shot formation cues: [{key, sound, at, channel}]. channel 'leihuo' cuts its own previous clip. */
 export function formationCues(s) {
   const cues = []
@@ -224,6 +231,11 @@ export function formationCues(s) {
     if (z.kind === 'formation' && z.formId === 'sj_formation' && z.pulseIndex < z.ticks && Number.isFinite(z.nextAt)) {
       const next = z.pulseIndex + 1
       cues.push({ key: `rain:${z.id}:${next}`, sound: next % 3 ? 'liangyi-rain-a' : 'liangyi-rain-b',
+        at: Math.max(z.startedAt, z.nextAt - FORMATION_RAIN_LEAD), channel: null })
+    }
+    if (z.kind === 'formation' && z.formId === 'evo_sixiang' && z.pulseIndex < z.ticks && Number.isFinite(z.nextAt)) {
+      const next = z.pulseIndex + 1
+      cues.push({ key: `sixiang:${z.id}:${next}`, sound: next === z.ticks ? 'sixiang-finale' : SIXIANG_EYE_SOUNDS[(next - 1) % 4],
         at: Math.max(z.startedAt, z.nextAt - FORMATION_RAIN_LEAD), channel: null })
     }
   }

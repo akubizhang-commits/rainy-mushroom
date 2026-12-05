@@ -4,14 +4,16 @@ import {presentationPreferences} from './TowerPreferences';
 import {hitImpact,swingCues,formationCues,grindingFormation} from './shared/js/xianxia/TowerHitFeedback';
 
 // 2026-12-04: hits are real blade/flesh recordings; swings (挥剑/破空) play on the actual sword release.
-// 2026-12-05 打击感精修第二批：加剑破虚空裂隙嗡鸣 hit-rift。
+// 2026-12-05 打击感精修第二批：加剑破虚空裂隙嗡鸣 hit-rift。第三批：加四象阵眼元素声与合鸣。
 const SOUNDS=['hit-slash','hit-crescent','hit-stab','hit-graze','hit-drop','hit-heavy','hit-rift',
  'swing-a','swing-b','swing-c','swing-wide','swing-heavy','swing-launch',
- 'leihuo-charge','leihuo-strike','liangyi-grind','liangyi-rain-a','liangyi-rain-b'];
+ 'leihuo-charge','leihuo-strike','liangyi-grind','liangyi-rain-a','liangyi-rain-b',
+ 'sixiang-zhuque','sixiang-baihu','sixiang-xuanwu','sixiang-qinglong','sixiang-finale'];
 // Per-sound base volume: light layers stay under heavy ones; swings sit under hits.
 const VOLUME:Record<string,number>={'hit-slash':.5,'hit-crescent':.55,'hit-stab':.45,'hit-graze':.24,'hit-drop':.5,'hit-heavy':.7,'hit-rift':.5,
  'swing-a':.36,'swing-b':.3,'swing-c':.32,'swing-wide':.34,'swing-heavy':.5,'swing-launch':.34,
- 'leihuo-charge':.4,'leihuo-strike':.6,'liangyi-grind':.3,'liangyi-rain-a':.3,'liangyi-rain-b':.3};
+ 'leihuo-charge':.4,'leihuo-strike':.6,'liangyi-grind':.3,'liangyi-rain-a':.3,'liangyi-rain-b':.3,
+ 'sixiang-zhuque':.28,'sixiang-baihu':.24,'sixiang-xuanwu':.3,'sixiang-qinglong':.28,'sixiang-finale':.5};
 const MAX_PER_FRAME=3;
 
 /** 2026-11-09 打击感（game-feel）：每个真实正伤害命中只读一次，按档位驱动
@@ -25,6 +27,8 @@ export class TowerHitImpact {
  private trauma=0;private holds=new Map<string|number,{at:number;until:number}>();
  // 2026-12-04 剑阵整阵音效：雷火一条声道（蓄势被释放切断），两仪石磨一条循环声道；暂停时一起暂停。
  private chan=new Map<string,AudioSource>();private grindId:string|null=null;private held:AudioSource[]|null=null;
+ // 2026-12-05 打击感精修第三批：重击顿帧窗口（模拟时间，秒）。只让宿主跳过绘制，战斗照常推进。
+ private freezeFrom=-1;private freezeUntil=-1;
 
  preload(){
   if(this.requested||this.dead)return;this.requested=true;
@@ -61,6 +65,9 @@ export class TowerHitImpact {
    }
    if(impact.kick>0&&s.time-(this.lastKick.get(impact.skill)??-9)>=.1){
     kick=Math.max(kick,impact.kick);this.lastKick.set(impact.skill,s.time);
+   }
+   if(impact.stop>0&&s.phase==='playing'&&!prefs.reducedMotion){
+    this.freezeFrom=at;this.freezeUntil=Math.max(this.freezeUntil,at+impact.stop);
    }
    if(impact.hold>0){
     const old=this.holds.get(e.targetId);
@@ -119,6 +126,14 @@ export class TowerHitImpact {
   return {x:10*this.trauma*Math.sin(time*61),y:6*this.trauma*Math.sin(time*83+1.3)};
  }
 
+ /** True while a heavy hit-stop holds the picture: the host skips draw() and the last
+  * (impact) frame stays on screen. Simulation time keeps running. 4 ms slack = 1/4 frame at 60 fps,
+  * so .066 s holds the impact frame for 4 frames and .05 s for 3. */
+ frozen(s:any){
+  return s===this.state&&s?.phase==='playing'&&Number.isFinite(s.time)&&s.time>=this.freezeFrom
+   &&s.time+.004<this.freezeUntil&&!presentationPreferences().reducedMotion;
+ }
+
  /** Animation time for a monster: frozen at the hit moment while the hold lasts.
   * Enemies telegraphing an attack keep real time so warnings stay accurate. */
  monsterTime(e:any,time:number){
@@ -129,7 +144,7 @@ export class TowerHitImpact {
 
  reset(s:any=null){
   this.seen.clear();this.lastSound.clear();this.lastKick.clear();this.holds.clear();
-  this.trauma=0;this.state=s;this.time=Number.isFinite(s?.time)?s.time:-1;this.stopZones();
+  this.trauma=0;this.freezeFrom=this.freezeUntil=-1;this.state=s;this.time=Number.isFinite(s?.time)?s.time:-1;this.stopZones();
   for(const cue of formationCues(s))if(cue.at<=s.time)this.seen.add(cue.key);
   // Effects already on screen when a run is (re)attached do not replay.
   for(const e of s?.effects||[])if(e?.kind==='hit'&&e.id)this.seen.add(e.id);

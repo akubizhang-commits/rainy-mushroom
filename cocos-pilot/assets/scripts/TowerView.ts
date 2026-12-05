@@ -1007,6 +1007,8 @@ export class TowerView {
   this.refreshCurrencyHud();
   if(!this.run||!this.world||!this.ui||!this.foreground||!this.warnings||!this.monsterLayer)return;
   const s=this.run.state,p=s.player,W=this.width,H=this.height;
+  // 2026-12-05 打击感精修第三批：重击顿帧期间保留上一帧（命中帧）画面，模拟照常推进，结束后一次追上。
+  if(this.hitImpact.frozen(s))return;
   let g=this.world;
   this.foreground.clear();this.warnings.clear();this.monsterArt.beginFrame();this.bodyFallbacks.begin();
   this.camera.x=p.x;this.camera.y=p.y+(this.landscape?12:40);

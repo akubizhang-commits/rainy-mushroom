@@ -88,3 +88,26 @@ test('camera kick is linear in trauma (medium about 2 px, heavy about 4 px) and 
  prefs.reducedMotion=true
  try{impact.trauma=.4;assert.deepEqual({...impact.cameraKick(.3)},{x:0,y:0})}finally{prefs.reducedMotion=false}
 })
+// 2026-12-05 打击感精修第三批：重击顿帧只停画面，减少动态、暂停、重开时都不停。
+test('hit-stop freezes the picture for exactly the hold after the chosen hit, never paused, rewound or under reduced motion',()=>{
+ const impactSource=stripTypeScriptTypes(readFileSync(new URL('../cocos-pilot/assets/scripts/TowerHitImpact.ts',import.meta.url),'utf8').replace(/^import .*$/gm,''),{mode:'transform'}).replace(/^export /gm,'')
+ const Impact=runInNewContext(`${impactSource};TowerHitImpact`,{presentationPreferences,isValid:()=>false,resources:{load(){}},
+  hitImpact:e=>({skill:e.source,tier:'heavy',sound:null,hold:0,gap:.1,kick:0,volume:1,stop:e.source==='evo_tiandi'?.066:e.source==='sj_line_rift'?.05:0}),
+  swingCues:()=>[],formationCues:()=>[],grindingFormation:()=>null,AudioClip:null})
+ const run=(source,opts={})=>{
+  const impact=new Impact(),s={time:0,phase:'playing',player:{hp:10},effects:[]};impact.sync(null,s)
+  s.time=1;s.effects=[{kind:'hit',id:'h',source,targetId:'e',damage:5,startedAt:1}];impact.sync(null,s)
+  const held=[];for(let k=1;k<=8;k++){s.time=1+k/60;if(opts.pause&&k===1)s.phase='paused';if(impact.frozen(s))held.push(k);else impact.sync(null,s)}
+  return {impact,s,held}
+ }
+ assert.deepEqual(run('evo_tiandi').held,[1,2,3],'impact frame stays on screen for 4 frames')
+ assert.deepEqual(run('sj_line_rift').held,[1,2],'impact frame stays on screen for 3 frames')
+ assert.deepEqual(run('sj_line').held,[])
+ assert.deepEqual(run('evo_tiandi',{pause:true}).held,[])
+ const {impact,s}=run('evo_tiandi');s.time=1.07;assert.equal(impact.frozen(s),false,'never after the hold')
+ s.time=.5;assert.equal(impact.frozen(s),false,'a rewound clock never freezes')
+ const r=run('evo_tiandi');r.s.time=1.02;r.impact.reset(r.s);assert.equal(r.impact.frozen(r.s),false,'reset clears the hold')
+ assert.equal(r.impact.frozen({...r.s}),false,'another state never freezes')
+ prefs.reducedMotion=true
+ try{assert.deepEqual(run('evo_tiandi').held,[])}finally{prefs.reducedMotion=false}
+})
