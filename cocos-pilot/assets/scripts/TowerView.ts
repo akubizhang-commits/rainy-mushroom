@@ -1012,7 +1012,9 @@ export class TowerView {
   this.camera.x=p.x;this.camera.y=p.y+(this.landscape?12:40);
   const heavyKick=p.hp>0?this.tiandiArt.cameraKick(s.time):{x:0,y:0};
   const convergenceKick=this.convergenceArt.cameraKick(s),burstKick=this.burstArt.cameraKick(s);
-  this.hitImpact.sync(this.monsterLayer,s);const hitKick=this.hitImpact.cameraKick(s.time);
+  // 2026-12-05 打击感精修第二批：剑破虚空裂隙张开时的表现回响（不进 s.effects，伤害数字与目标不变）。
+  const echoes=this.lineLayer&&p.hp>0?this.lineArt.riftEchoes(s.time,s.enemies||[]):[];
+  this.hitImpact.sync(this.monsterLayer,s,echoes);const hitKick=this.hitImpact.cameraKick(s.time);
   if(!presentationPreferences().reducedMotion){this.camera.x+=heavyKick.x+convergenceKick.x+burstKick.x+hitKick.x;this.camera.y+=heavyKick.y+convergenceKick.y+burstKick.y+hitKick.y;}
   const sx=(x:number)=>x-this.camera.x,sy=(y:number)=>y-this.camera.y;
   const floorReady=this.environmentGround&&this.environmentProps?this.environmentArt.draw(this.environmentGround,this.environmentProps,s,this.camera,W,H,this.monsterLayer):false;
@@ -1025,7 +1027,7 @@ export class TowerView {
    this.playerBody.clear();setTowerDepth(this.characterLayer,p.y);
    this.drawPlayer(this.playerBody,s,sx(p.x),sy(p.y));
   }
-  this.hitArt.sample(s);
+  this.hitArt.sample(s,echoes);
   const arcSprites=this.arcLayer&&p.hp>0?this.arcArt.syncTower(this.arcLayer,s.effects||[],s.time,this.camera):undefined;
   const lineChestHeight=this.characterArt.waistPosition?this.characterArt.waistPosition.y-sy(p.y)+18:70;
   const lineSprites=this.lineLayer&&p.hp>0?this.lineArt.syncTower(this.lineLayer,s.effects||[],s.time,this.camera,lineChestHeight,{width:W,height:H}):undefined;

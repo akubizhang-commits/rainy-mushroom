@@ -6,12 +6,16 @@ type Segment={node:Node;sprite:Sprite;ui:UITransform};
 /** Container sized to the whole tear; each segment shows one vertical slice of the texture. */
 type Rift={node:Node;ui:UITransform;segments:Segment[]};
 type Actor={node:Node;rift:Rift;seen:boolean;sword?:Sword};
+type RiftTarget={targetId:any;x:number;y:number;radius:number;side:number};
 type Track={id:string;x:number;y:number;toX:number;toY:number;width:number;started:number;
- sword:boolean;lift:number;visualLength:number;hits:{along:number;across:number}[]};
+ sword:boolean;lift:number;visualLength:number;hits:{along:number;across:number}[];targets:Map<any,RiftTarget>};
 const CAP=8,SOURCE_DURATION=.25;
 const SWORD_WIDTH=1376,SWORD_HEIGHT=320,SWORD_SPAN=1252;
 const FLIGHT_DURATION=.62,SWORD_DURATION=.72;
 const RIFT_OPEN_AT=.5,RIFT_OPEN_FOR=.28,RIFT_CLOSE_AT=1.3,RIFT_CLOSE_FOR=.42;
+// 2026-12-05 打击感精修第二批：裂隙完全张开的时刻（.78 s），线上目标在此补一次表现回响，持续 .2 s。
+export const RIFT_FULL_AT=RIFT_OPEN_AT+RIFT_OPEN_FOR;
+const RIFT_ECHO_FOR=.2,RIFT_TARGET_CAP=5;
 // The tear opens slice by slice from the launch point toward the tip. Every slice still
 // finishes at RIFT_OPEN_AT+RIFT_OPEN_FOR, so the overall timing is unchanged.
 const RIFT_SEGMENTS=24,RIFT_SPREAD=.14,RIFT_WIDTH=816,RIFT_HEIGHT=344;
@@ -101,13 +105,47 @@ export class SwordLineArt {
     Math.abs((h.startedAt??h.expiresAt-SOURCE_DURATION)-started)<1e-6)
     .map(h=>({along:(h.x-e.x)*dx+(h.y-e.y)*dy,across:-(h.x-e.x)*dy+(h.y-e.y)*dx})):[];
    this.tracks.set(e.id,{id:e.id,x:e.x,y:e.y,toX:e.toX,toY:e.toY,width:e.width,started,
-    sword,lift,visualLength,hits});
+    sword,lift,visualLength,hits,targets:new Map()});
+  }
+  // 2026-12-05 打击感精修第二批：记下本次出招三刀真实命中的目标（只读命中回执），供裂隙张开时的表现回响使用。
+  for(const track of this.tracks.values()){
+   if(!track.sword||time>=track.started+RIFT_FULL_AT)continue;
+   const length=Math.hypot(track.toX-track.x,track.toY-track.y),dx=(track.toX-track.x)/length,dy=(track.toY-track.y)/length;
+   for(const h of effects){
+    if(h?.kind!=='hit'||h.hostile||h.impact?.skill!=='sj_line'||!(h.damage>0)||h.targetId==null||
+     ![h.x,h.y,h.startedAt].every(Number.isFinite)||h.startedAt<track.started||h.startedAt>=track.started+RIFT_FULL_AT)continue;
+    if(!track.targets.has(h.targetId)&&track.targets.size>=RIFT_TARGET_CAP)continue;
+    const across=-(h.x-track.x)*dy+(h.y-track.y)*dx;
+    track.targets.set(h.targetId,{targetId:h.targetId,x:h.x,y:h.y,
+     radius:Number.isFinite(h.targetRadius)?h.targetRadius:18,side:across<0?-1:1});
+   }
   }
   this.drawn.clear();
   for(const actor of this.actors.values())actor.seen=false;
   for(const [id,track] of this.tracks)this.draw(parent,id,track,time,camera);
   for(const [id,actor] of this.actors)if(!actor.seen)this.remove(id);
   return this.drawn;
+ }
+ /** 2026-12-05 打击感精修第二批：裂隙完全张开（track age .78–.98 s）时，为本次出招命中过的每个目标合成一条
+  * presentationOnly 命中回执，只交给打击反馈（闪光、后仰、震屏、嗡鸣）。不进 s.effects，不出伤害数字，不改战斗。
+  * 方向取直线法线、指向目标一侧：裂隙向两侧撕开。 */
+ riftEchoes(time:number,enemies:any[]):any[]{
+  if(this.dead||!Number.isFinite(time)||time<this.lastTime)return [];
+  const out:any[]=[];
+  for(const track of this.tracks.values()){
+   const age=time-track.started;
+   if(!track.sword||!track.targets.size||age<RIFT_FULL_AT||age>=RIFT_FULL_AT+RIFT_ECHO_FOR)continue;
+   const length=Math.hypot(track.toX-track.x,track.toY-track.y),dx=(track.toX-track.x)/length,dy=(track.toY-track.y)/length;
+   const startedAt=track.started+RIFT_FULL_AT;
+   for(const t of track.targets.values()){
+    let x=t.x,y=t.y;
+    for(const e of enemies||[])if(e?.id===t.targetId){if(e.hp>0&&Number.isFinite(e.x)&&Number.isFinite(e.y)){x=e.x;y=e.y}break}
+    out.push({id:`rift:${track.id}:${t.targetId}`,kind:'hit',source:'sj_line_rift',presentationOnly:true,
+     targetId:t.targetId,targetRadius:t.radius,x,y,damage:1,startedAt,expiresAt:startedAt+.25,
+     impact:{skill:'sj_line_rift',dirX:-dy*t.side,dirY:dx*t.side,pulseIndex:1,pulseCount:1,castId:track.id}});
+   }
+  }
+  return out;
  }
  private draw(parent:Node,id:string,track:Track,time:number,camera:{x:number;y:number}){
   if(!isValid(parent,true)||![camera.x,camera.y].every(Number.isFinite))return;

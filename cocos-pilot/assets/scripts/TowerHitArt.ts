@@ -21,10 +21,11 @@ export class TowerHitArt {
  private glow:{image:ImageAsset;texture:Texture2D;frame:SpriteFrame}|null=null;private requested=false;private dead=false;
  private pool:Actor[]=[];private inkPool:Actor[]=[];
  reset(){this.poses=[];this.covered.clear();this.bodies.clear()}
- sample(s:any){
+ /** extra: presentation-only receipts (剑破虚空裂隙回响); they get poses but never enter `covered`. */
+ sample(s:any,extra:any[]=[]){
   this.reset();
   if(!s?.player||s.player.hp<=0||!Number.isFinite(s.time))return;
-  this.poses=collectHitFeedback(s.effects,s.time);
+  this.poses=collectHitFeedback(extra.length?[...(s.effects||[]),...extra]:s.effects,s.time);
   for(const hit of s.effects||[]){
    const at=hit?.revealAt??hit?.startedAt??hit?.expiresAt-.25;
    if(hit?.id&&skillHitFeedback(hit,at))this.covered.add(hit.id);
@@ -60,6 +61,10 @@ export class TowerHitArt {
    // Wide soft halo, tinted body, paper-white edge, then separating shards. No screen flash.
    // Width is capped so heavy and terminal cuts stay a blade line instead of a white bar.
    const w=Math.min(k,1.2);
+   // 2026-12-05 打击感精修第二批：周天剑阵命中先落一笔短墨痕（沿擦过方向）。
+   if(p.inkMark){
+    g.strokeColor=new Color(58,78,94,Math.round(150*fade));g.lineWidth=3.2*w;ray(-18*k,-2*k,18*k,4*k);
+   }
    cut((shape==='shadow'?14:10)*w,70);cut((shape==='shadow'?6:4)*w,150);cut(shape==='shadow'?3:2.2,210,true);
    const base=shape==='shadow'?(p.terminal?8:6):shape==='graze'?3:shape==='cleave'||(p.terminal&&shape==='rain')?7:5;
    const count=base+(heavy?5:medium?2:0),reach=heavy?150:medium?120:100;

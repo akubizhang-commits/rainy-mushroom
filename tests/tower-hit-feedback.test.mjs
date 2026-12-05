@@ -140,3 +140,39 @@ test('formation finales carry their own palette instead of warm gold; ordinary p
   assert.equal(skillHitFeedback(hit('evo_sixiang', { impact: { skill: 'evo_sixiang', dirX: 0, dirY: -1, pulseIndex: 2, pulseCount: 9 } }), 1.01).palette, undefined)
   assert.equal(skillHitFeedback(hit('sj_cross'), 1.01).palette, undefined)
 })
+// 2026-12-05 打击感精修第二批
+test('剑破虚空 tier ramp: first two blades medium with stab, the third heavy, a single blade stays heavy', async () => {
+  const { hitImpact } = await import('../js/xianxia/TowerHitFeedback.js')
+  const line = (pulseIndex, pulseCount) => hit('sj_line', { impact: { skill: 'sj_line', dirX: 1, dirY: 0, pulseIndex, pulseCount, castId: 'c' } })
+  for (const i of [1, 2]) {
+    const impact = hitImpact(line(i, 3))
+    assert.equal(impact.tier, 'medium'); assert.equal(impact.sound, 'stab'); assert.equal(impact.kick, .2)
+    assert.equal(skillHitFeedback(line(i, 3), 1.01).tier, 'medium')
+  }
+  for (const [i, n] of [[3, 3], [1, 1]]) {
+    const impact = hitImpact(line(i, n))
+    assert.equal(impact.tier, 'heavy'); assert.equal(impact.sound, 'heavy'); assert.equal(impact.kick, .4)
+    assert.equal(skillHitFeedback(line(i, n), 1.01).tier, 'heavy')
+  }
+  assert.ok(skillHitFeedback(line(3, 3), 1.01).strength > skillHitFeedback(line(2, 3), 1.01).strength)
+  const rift = hitImpact(hit('sj_line_rift'))
+  assert.equal(rift.tier, 'heavy'); assert.equal(rift.sound, 'rift'); assert.equal(rift.kick, .4)
+  assert.deepEqual(HIT_TINT.sj_line_rift, [178, 210, 236])
+})
+test('batch 2 changes no other skill tier', async () => {
+  const { hitImpact } = await import('../js/xianxia/TowerHitFeedback.js')
+  const previous = { basic_attack: 'light', sj_yujian: 'light', sj_wanjian: 'light', sj_qinglian: 'light', evo_wuwo: 'light',
+    sj_formation: 'light', evo_sixiang: 'light', sj_arc: 'medium', sj_moon_triple: 'medium', sj_shadow: 'medium', sj_sancai: 'medium',
+    sj_jinghong: 'medium', evo_wanjian: 'medium', sj_mark: 'medium', sj_moon: 'heavy', sj_cross: 'heavy', evo_tiandi: 'heavy', sj_gate: 'heavy' }
+  const terminalHeavy = new Set(['sj_formation', 'evo_sixiang', 'evo_wanjian', 'sj_shadow', 'sj_jinghong', 'sj_sancai'])
+  for (const skill of Object.keys(HIT_PROFILES)) {
+    if (skill === 'sj_line' || skill === 'sj_line_rift' || skill === 'sj_qinglian') continue
+    assert.equal(hitImpact(hit(skill)).tier, previous[skill], skill)
+    const last = hit(skill, { impact: { skill, dirX: 1, dirY: 0, pulseIndex: 3, pulseCount: 3, castId: 'c' } })
+    assert.equal(hitImpact(last).tier, terminalHeavy.has(skill) ? 'heavy' : previous[skill], `${skill} terminal`)
+  }
+})
+test('周天剑阵 and 无我 hits carry the short ink mark; other skills do not', () => {
+  for (const skill of ['sj_wanjian', 'evo_wuwo']) assert.equal(skillHitFeedback(hit(skill), 1.01).inkMark, true)
+  for (const skill of ['sj_yujian', 'sj_line', 'sj_formation']) assert.equal(skillHitFeedback(hit(skill), 1.01).inkMark, undefined)
+})

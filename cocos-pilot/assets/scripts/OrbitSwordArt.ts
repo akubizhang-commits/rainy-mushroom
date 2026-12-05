@@ -8,8 +8,10 @@ type TrailPoint={x:number;y:number;worldX:number;worldY:number;time:number};
 type Trail={radial:number;maxAlpha:number;maxWidth:number;points:TrailPoint[]};
 type Actor={node:Node;ui:UITransform;sprite:Sprite;tail:Graphics;lastTrail:Trail[]};
 // 2026-11-09 用户要求：周天剑阵飞剑与御剑术外型、大小完全一致——同一张 orbit-sword-v1，显示尺寸同御剑术（YUJIAN_LENGTH）。
+// 2026-12-05 用户同意审计建议 8（打击感精修第二批）：外型仍同御剑术，显示尺寸放大到 YUJIAN_LENGTH×1.3（ORBIT_LENGTH），取代上条的尺寸要求。
 // 判定几何不变；v2 修长剑模保留在资源中。
 const ART={path:'tower-skill-fx/orbit-sword-v1',width:544,height:128,span:496,thickness:88};
+const ORBIT_LENGTH=YUJIAN_LENGTH*1.3;
 // 2026-12 水墨统一第一批：去掉御剑青（旧 YUJIAN_GLOW=[109,224,248]、YUJIAN_CORE=[237,255,255]、亮边 145,226,244）。
 // 剑阵流规则“墨环配水蓝”：宽中墨晕为底，水蓝点缀边，纸白芯。
 const MID_INK=[58,78,94],WATER=[111,159,192],PAPER=[239,245,250];
@@ -96,8 +98,8 @@ export class OrbitSwordArt {
    const pose=orbitSwordPose(f,clock,i),x=originX+pose.x,y=originY+pose.y;
    actor.node.setPosition(x-camera.x,y-camera.y);actor.node.angle=pose.angle*180/Math.PI;
    setTowerDepth(actor.node,p.y+('depthY' in pose?pose.depthY:pose.y));
-   // 与御剑术相同：剑身可见长度 YUJIAN_LENGTH，贴图按原比例。
-   actor.ui.setContentSize(YUJIAN_LENGTH*ART.width/ART.span,YUJIAN_LENGTH*ART.height/ART.span);
+   // 剑身可见长度 ORBIT_LENGTH（御剑术×1.3），贴图按原比例。
+   actor.ui.setContentSize(ORBIT_LENGTH*ART.width/ART.span,ORBIT_LENGTH*ART.height/ART.span);
    if(changed||bindingsChanged)this.drawTail(actor,f,time,pose.angle,x,y,i);
   }
   // 2026-11-13 用户决定：周天剑阵不再显示脚下冰蓝光环；只有（已退役的）周天剑域进化保留。
@@ -210,9 +212,10 @@ export class OrbitSwordArt {
     if(j===0)continue;
     const tone=strand?PAPER:WATER,fadeIn=Math.pow(j/steps,evolved?.9:1.8),taper=j/steps*(evolved?.92:.7)+(evolved?.08:.3);
     if(!strand){
-     // Broad faint ink wake under the water-blue edge.
+     // Broad ink wake under the water-blue edge. 2026-12-05 打击感精修第二批：墨环加粗加浓，中段粗、两端细（笔触粗细变化）。
      this.stroke.r=MID_INK[0];this.stroke.g=MID_INK[1];this.stroke.b=MID_INK[2];
-     this.stroke.a=Math.round((evolved?80:60)*depth*fadeIn);g.strokeColor=this.stroke;g.lineWidth=(evolved?11:8)*(.85+.15*speed)*taper;
+     this.stroke.a=Math.round((evolved?100:85)*depth*fadeIn);g.strokeColor=this.stroke;
+     g.lineWidth=(evolved?14:12)*(.85+.15*speed)*taper*(.7+.6*Math.sin(Math.PI*j/steps));
      g.moveTo(points[j-1].x,points[j-1].y);g.lineTo(point.x,point.y);g.stroke();
     }
     this.stroke.r=evolved?tone[0]:WATER[0];this.stroke.g=evolved?tone[1]:WATER[1];this.stroke.b=evolved?tone[2]:WATER[2];

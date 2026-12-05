@@ -208,3 +208,31 @@ test('sword leaves a thin trace before the rift opens, closes and fades',()=>{
  }
  f.art.syncTower(f.parent,[],1.82,camera);assert.equal(f.art.actors.size,0)
 })
+// 2026-12-05 打击感精修第二批
+test('rift echoes: one presentation-only receipt per hit target while the rift is fully open',()=>{
+ const f=fixture();f.art.preload();f.load()
+ const receipt=(id,targetId,x,y,at,pulseIndex)=>({id,kind:'hit',source:'sj_line',targetId,targetRadius:20,x,y,damage:5,startedAt:at,expiresAt:at+.25,
+  impact:{skill:'sj_line',dirX:1,dirY:0,pulseIndex,pulseCount:3,castId:'z1'}})
+ const first=[effect,receipt('h1','m1',200,40,0,1)],second=[receipt('h2','m1',200,40,1/6,2),receipt('h3','m2',400,0,1/6,2),
+  {...receipt('h4','m3',300,20,1/6,2),damage:0},{...receipt('h5','m4',300,20,1/6,2),hostile:true}]
+ const enemies=[{id:'m1',hp:5,x:220,y:44}],frozen=JSON.stringify([first,second,enemies])
+ f.art.syncTower(f.parent,first,0,camera);f.art.syncTower(f.parent,second,.17,camera);f.art.syncTower(f.parent,[],.5,camera)
+ assert.equal(f.art.riftEchoes(.77,enemies).length,0)
+ const echoes=f.art.riftEchoes(.78,enemies)
+ assert.equal(echoes.length,2)
+ const [a,b]=echoes
+ assert.equal(a.id,'rift:line-1:m1');assert.equal(a.kind,'hit');assert.equal(a.presentationOnly,true)
+ assert.equal(a.impact.skill,'sj_line_rift');assert.equal(a.impact.pulseCount,1);assert.equal(a.damage,1)
+ assert.equal(a.x,220);assert.equal(a.y,44);assert.equal(a.targetRadius,20);assert.ok(Math.abs(a.startedAt-.78)<1e-9)
+ assert.equal(a.impact.dirX+0,0);assert.equal(a.impact.dirY,1)
+ assert.equal(b.targetId,'m2');assert.equal(b.x,400);assert.equal(b.y,0);assert.equal(b.impact.dirX+0,0);assert.equal(b.impact.dirY,-1)
+ assert.equal(f.art.riftEchoes(.97,enemies).length,2)
+ assert.equal(f.art.riftEchoes(.99,enemies).length,0)
+ assert.equal(JSON.stringify([first,second,enemies]),frozen)
+ // Dead enemies keep their recorded spot.
+ assert.equal(f.art.riftEchoes(.8,[{id:'m1',hp:0,x:999,y:999}])[0].x,200)
+ // Rewind and reset both drop the echoes.
+ f.art.syncTower(f.parent,[],1,camera);assert.equal(f.art.riftEchoes(.8,enemies).length,0)
+ f.art.syncTower(f.parent,first,0,camera);f.art.syncTower(f.parent,second,.17,camera)
+ f.art.reset();assert.equal(f.art.riftEchoes(.8,enemies).length,0)
+})

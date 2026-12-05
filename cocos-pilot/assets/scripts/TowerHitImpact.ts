@@ -4,11 +4,12 @@ import {presentationPreferences} from './TowerPreferences';
 import {hitImpact,swingCues,formationCues,grindingFormation} from './shared/js/xianxia/TowerHitFeedback';
 
 // 2026-12-04: hits are real blade/flesh recordings; swings (挥剑/破空) play on the actual sword release.
-const SOUNDS=['hit-slash','hit-crescent','hit-stab','hit-graze','hit-drop','hit-heavy',
+// 2026-12-05 打击感精修第二批：加剑破虚空裂隙嗡鸣 hit-rift。
+const SOUNDS=['hit-slash','hit-crescent','hit-stab','hit-graze','hit-drop','hit-heavy','hit-rift',
  'swing-a','swing-b','swing-c','swing-wide','swing-heavy','swing-launch',
  'leihuo-charge','leihuo-strike','liangyi-grind','liangyi-rain-a','liangyi-rain-b'];
 // Per-sound base volume: light layers stay under heavy ones; swings sit under hits.
-const VOLUME:Record<string,number>={'hit-slash':.5,'hit-crescent':.55,'hit-stab':.45,'hit-graze':.24,'hit-drop':.5,'hit-heavy':.7,
+const VOLUME:Record<string,number>={'hit-slash':.5,'hit-crescent':.55,'hit-stab':.45,'hit-graze':.24,'hit-drop':.5,'hit-heavy':.7,'hit-rift':.5,
  'swing-a':.36,'swing-b':.3,'swing-c':.32,'swing-wide':.34,'swing-heavy':.5,'swing-launch':.34,
  'leihuo-charge':.4,'leihuo-strike':.6,'liangyi-grind':.3,'liangyi-rain-a':.3,'liangyi-rain-b':.3};
 const MAX_PER_FRAME=3;
@@ -32,8 +33,9 @@ export class TowerHitImpact {
   });
  }
 
- /** Call once per drawn frame, before the camera and monsters are drawn. */
- sync(parent:Node|null,s:any){
+ /** Call once per drawn frame, before the camera and monsters are drawn.
+  * extra: presentation-only receipts (剑破虚空裂隙回响), read after s.effects; never written to state. */
+ sync(parent:Node|null,s:any,extra:any[]=[]){
   this.preload();
   if(this.state!==s||!Number.isFinite(s?.time)||s.time<this.time)this.reset(s);
   const dt=Math.max(0,s.time-this.time);this.time=s.time;
@@ -44,7 +46,7 @@ export class TowerHitImpact {
    this.source=parent.addComponent(AudioSource);this.source.playOnAwake=false;
   }
   const prefs=presentationPreferences();let played=0,kick=0;
-  for(const e of s.effects||[]){
+  for(const list of [s.effects||[],extra])for(const e of list){
    if(e?.kind!=='hit'||!e.id||this.seen.has(e.id))continue;
    // revealAt: 玄月斩 sweep delays feedback until the edge reaches the target.
    const at=e.revealAt??e.startedAt??e.expiresAt-.25;if(!Number.isFinite(at)||s.time<at||s.time-at>.12)continue;

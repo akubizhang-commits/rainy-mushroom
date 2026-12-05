@@ -25,13 +25,17 @@ export const HIT_PROFILES = Object.freeze({
   sj_formation: { shape: 'rain', strength: .65, duration: .14 },
   evo_sixiang: { shape: 'rain', strength: .8, duration: .16 },
   sj_line: { shape: 'stab', strength: 1.05, duration: .15 },
+  // 2026-12-05 打击感精修第二批：剑破虚空裂隙完全张开那一刻，线上每个目标补一次表现回响（闪光、后仰、约 4px 震屏、裂隙嗡鸣）。
+  // 回响由 SwordLineArt.riftEchoes 合成，presentationOnly，不进 s.effects，不出伤害数字。
+  sj_line_rift: { shape: 'slash', strength: 1.25, duration: .18 },
   evo_tiandi: { shape: 'cleave', strength: 1.4, duration: .18 },
   sj_shadow: { shape: 'shadow', strength: 1, duration: .18 },
   sj_jinghong: { shape: 'stab', strength: 1.1, duration: .15 },
 })
-// 末击加重倍率（原两仪/四象/万剑归宗×1.35、剑影×1.4；2026-11-09 补惊鸿剑末刺、三才末剑、青莲第三轮）。
+// 末击加重倍率（原两仪/四象/万剑归宗×1.35、剑影×1.4；2026-11-09 补惊鸿剑末刺、三才末剑、青莲第三轮；
+// 2026-12-05 补剑破虚空第三刀×1.25）。
 const TERMINAL_WEIGHT = Object.freeze({ sj_formation: 1.35, evo_sixiang: 1.35, evo_wanjian: 1.35, sj_shadow: 1.4,
-  sj_jinghong: 1.35, sj_sancai: 1.35 })
+  sj_jinghong: 1.35, sj_sancai: 1.35, sj_line: 1.25 })
 // 2026-11-29 九天雷火打击感：雷剑每下都是中档带轻震，合围是重击（定格+重音+镜头冲击），地火只做轻微受击、不出声。
 // 只按命中里的 role 决定，不再用“最后一次判定”当末击（最后一次是地火）。
 const LEIHUO_ROLE = Object.freeze({
@@ -48,7 +52,9 @@ const BASE_TIER = Object.freeze({
   sj_yujian: 'light', sj_wanjian: 'light', sj_qinglian: 'light', evo_wuwo: 'light', sj_formation: 'light', evo_sixiang: 'light',
   sj_arc: 'medium', sj_moon_triple: 'medium', sj_shadow: 'medium', sj_sancai: 'medium',
   sj_jinghong: 'medium', evo_wanjian: 'medium', sj_mark: 'medium',
-  sj_line: 'heavy', sj_moon: 'heavy', sj_cross: 'heavy', evo_tiandi: 'heavy', sj_gate: 'heavy',
+  // 2026-12-05 打击感精修第二批：剑破虚空改为前两刀中档、第三刀（末击）重档，只出一刀时仍是重档（见 tierOf）。
+  sj_line: 'medium',
+  sj_moon: 'heavy', sj_cross: 'heavy', evo_tiandi: 'heavy', sj_gate: 'heavy', sj_line_rift: 'heavy',
 })
 const SOUND_OF = Object.freeze({
   basic_attack: 'slash',
@@ -56,12 +62,16 @@ const SOUND_OF = Object.freeze({
   sj_yujian: 'stab', sj_line: 'stab', sj_jinghong: 'stab', evo_wanjian: 'stab', evo_tiandi: 'heavy',
   sj_wanjian: 'graze', sj_qinglian: 'graze', evo_wuwo: 'graze',
   sj_sancai: 'drop', sj_formation: 'drop', evo_sixiang: 'drop',
+  // 2026-12-05 裂隙嗡鸣 hit-rift（design/xianxia-rift-sfx-2026-12-05/）。
+  sj_line_rift: 'rift',
 })
 // 2026-12-05 打击感精修第一批：普攻命中声压低，不盖过技能。
 const HIT_VOLUME = Object.freeze({ basic_attack: .55 })
 // 已有专属音效或镜头冲击的来源不再重复。
 const OWN_SOUND = new Set(['sj_mark', 'sj_gate'])
 const OWN_KICK = new Set(['evo_tiandi', 'evo_wanjian', 'sj_gate'])
+// 重档默认换成重击声；这些来源保留自己的命中声。
+const KEEP_SOUND = new Set(['sj_cross', 'sj_line_rift'])
 // 2026-11-30 全技能打击感：轻击也有极短定格，中档加轻震，重击定格和震动加大（只改表现）。
 export const HIT_TIERS = Object.freeze({
   light: Object.freeze({ hold: .025, kick: 0, gap: .08 }),
@@ -76,6 +86,7 @@ export const HIT_TINT = Object.freeze({
   sj_line: [178, 210, 236], sj_shadow: [182, 212, 236], sj_jinghong: [186, 216, 238], sj_sancai: [204, 234, 212],
   sj_formation: [236, 236, 232], sj_mark: [140, 226, 200], sj_gate: [190, 220, 240], evo_wanjian: [190, 220, 240],
   evo_tiandi: [188, 218, 240], evo_wuwo: [160, 220, 230], evo_sixiang: [232, 216, 176],
+  sj_line_rift: [178, 210, 236],
 })
 export const hitTint = skill => HIT_TINT[skill] ?? [214, 232, 244]
 // 2026-12-05 打击感精修第一批：剑阵末击不再统一用暖金，改用各阵自己的颜色（palette 给碎屑白芒轮换着色）。
@@ -85,6 +96,11 @@ const FINALE_COLORS = Object.freeze({
   evo_sixiang: Object.freeze({ tint: [239, 245, 250], palette: [[198, 86, 66], [239, 245, 250], [120, 166, 200], [110, 172, 134]] }),
   sj_sancai: Object.freeze({ tint: HIT_TINT.sj_sancai, palette: [SANCAI_COLORS.water, SANCAI_COLORS.fire, SANCAI_COLORS.wood] }),
 })
+// 档位：末击按 TERMINAL_WEIGHT 升重档；剑破虚空只出一刀时直接是重档。
+function tierOf(skill, meta, terminal) {
+  if (skill === 'sj_line' && meta.pulseCount === 1) return 'heavy'
+  return terminal && TERMINAL_WEIGHT[skill] ? 'heavy' : BASE_TIER[skill] ?? 'light'
+}
 /** Presentation-only response for one settled positive hit, or null. */
 export function hitImpact(hit) {
   if (!hit || hit.kind !== 'hit' || hit.hostile || hit.targetId == null || !(hit.damage > 0)) return null
@@ -94,9 +110,9 @@ export function hitImpact(hit) {
   if (role) return { skill, tier: role.tier, terminal: meta.role === 'finale', sound: role.sound, hold: role.hold,
     gap: HIT_TIERS[role.tier].gap, kick: role.kick * (hit.critical ? 1.3 : 1), volume: 1 }
   const terminal = meta.pulseCount > 1 && meta.pulseIndex === meta.pulseCount
-  const tier = terminal && TERMINAL_WEIGHT[skill] ? 'heavy' : BASE_TIER[skill] ?? 'light'
+  const tier = tierOf(skill, meta, terminal)
   const t = HIT_TIERS[tier]
-  const sound = OWN_SOUND.has(skill) ? null : tier === 'heavy' && skill !== 'sj_cross' ? 'heavy' : SOUND_OF[skill] ?? null
+  const sound = OWN_SOUND.has(skill) ? null : tier === 'heavy' && !KEEP_SOUND.has(skill) ? 'heavy' : SOUND_OF[skill] ?? null
   return { skill, tier, terminal, sound, hold: t.hold, gap: t.gap,
     kick: OWN_KICK.has(skill) ? 0 : t.kick * (hit.critical ? 1.3 : 1), volume: HIT_VOLUME[skill] ?? 1 }
 }
@@ -129,7 +145,7 @@ export function skillHitFeedback(hit, time, onset = started(hit)) {
   // Fast compression followed by a small damped return. Never stacks transforms.
   const recoil = (t<.17 ? .7+.3*t/.17 : ((1-t)/.83)**2) * strength
   const rebound = t>.55 ? Math.sin((t-.55)/.45*Math.PI)*.13*strength : 0
-  const tier=role ? role.tier : terminal && TERMINAL_WEIGHT[skill] ? 'heavy' : BASE_TIER[skill] ?? 'light'
+  const tier=role ? role.tier : tierOf(skill,meta,terminal)
   // 2026-12-05 打击感精修第一批：中/重档后仰 ×1.5（轻档不变）；位移上限中档 6px、其余 9px，保持档位差。
   const amp=tier==='light'?4:6,cap=tier==='medium'?6:9
   let x=dx*amp*(recoil-rebound),y=dy*amp*(recoil-rebound)
@@ -146,8 +162,10 @@ export function skillHitFeedback(hit, time, onset = started(hit)) {
   // 2026-12-05 打击感精修第一批：受击怪物压暗 1 帧（重档 2 帧），宿主在减少动态时关掉。
   const flash=tier==='heavy' ? (age<.035?.45:0) : tier==='medium' ? (age<.018?.35:0) : (age<.018?.2:0)
   const finale=terminal && profile.shape==='rain' ? FINALE_COLORS[skill] : null
+  // 2026-12-05 打击感精修第二批：周天剑阵（及同一环绕剑画法的无我）命中补一笔短墨痕。
+  const inkMark=skill==='sj_wanjian'||skill==='evo_wuwo'
   return {hit,skill,shape:profile.shape,age,fade,strength,terminal,dx,dy,x,y,scaleX,scaleY,lift,tier,flash,
-    tint:finale ? finale.tint : hitTint(skill),...(finale ? {palette:finale.palette} : {})}
+    tint:finale ? finale.tint : hitTint(skill),...(finale ? {palette:finale.palette} : {}),...(inkMark ? {inkMark:true} : {})}
 }
 
 /** One local response per target. Hits arriving within 80ms share an onset;

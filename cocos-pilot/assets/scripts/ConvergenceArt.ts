@@ -87,9 +87,11 @@ export class ConvergenceArt {
     a.sprite.spriteFrame=p.terminal?(this.gold||this.frame):this.frame;
     a.node.setPosition(p.x-camera.x,p.y-camera.y);a.node.angle=p.angle*180/Math.PI;
     a.ui.setContentSize(p.span*1280/1256,p.span*224/1256);
-    // Non-lead swords keep their metal colour but sit back (60% alpha) so the many blades do not light up the screen.
-    const lead=isLead(p);
-    a.sprite.color=new Color(255,255,255,Math.round(p.alpha*(lead?1:.6)));seen.add(p.id);
+    // 2026-12-05 打击感精修第二批（95 规则第 3 条：少数主剑带白芯尾流，其余只留淡墨）：起手放射只有 6–8 把主剑
+    // 保留剑芒和完整墨白尾流；其余主层剑退到 40% 透明，回声层（j>0）不再画剑身，只留一笔淡墨短痕。
+    const lead=isLead(p),echo=/:\d+:[1-9]\d*$/.test(String(p.id));
+    a.node.active=!echo;
+    a.sprite.color=new Color(255,255,255,Math.round(p.alpha*(lead?1:.4)));seen.add(p.id);
     // The source crescent is flattened along the blade, leaving its metal core readable.
     // Both surfaces share the same pose and simulation clock, including pause/fade.
     a.auraNode.active=!!this.aura&&lead;a.auraSprite.spriteFrame=this.aura;
@@ -106,8 +108,8 @@ export class ConvergenceArt {
      }
     }else if(!lead){
      // Other swords: a short faint ink mark behind the hilt.
-     const dx=Math.cos(p.angle),dy=Math.sin(p.angle),len=22+30*p.flight,hx=p.x-camera.x,hy=p.y-camera.y;
-     g.fillColor=new Color(MID_INK[0],MID_INK[1],MID_INK[2],Math.round(p.alpha*.45));
+     const dx=Math.cos(p.angle),dy=Math.sin(p.angle),len=14+18*p.flight,hx=p.x-camera.x,hy=p.y-camera.y;
+     g.fillColor=new Color(MID_INK[0],MID_INK[1],MID_INK[2],Math.round(p.alpha*.3));
      g.moveTo(hx-dy*1.6,hy+dx*1.6);g.lineTo(hx-dx*len,hy-dy*len);g.lineTo(hx+dy*1.6,hy-dx*1.6);g.close();g.fill();
     }
    }
