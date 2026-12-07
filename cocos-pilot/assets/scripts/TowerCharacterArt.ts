@@ -97,8 +97,8 @@ export function lungeOrdinal(t:number,start:number,charge:number,release:number,
 const lungeClip=(c:any):c is LungeClip=>Number.isInteger(c?.chargeHold)&&c.chargeHold>=0&&c.chargeHold<c.hitFrame
  &&Array.isArray(c.dashFrames)&&c.dashFrames.length>0&&c.dashFrames.every((i:any)=>Number.isInteger(i)&&i>c.chargeHold&&i<c.hitFrame);
 // 蓄力剑气（墨风剑气流，见95号规范）：纸白芯、钢蓝边、淡墨衬底≤30%，收锋笔触，不用大面积叠加光，不用红。
-const QI_FORM=.05,QI_FADE=.12,QI_GATHER=30;
-const QI_PAPER=[0xEF,0xF5,0xFA],QI_STEEL=[0x91,0xC0,0xE8],QI_INK=[0x16,0x21,0x29];
+const QI_FORM=.05,QI_FADE=.12;
+const QI_PAPER=[0xEF,0xF5,0xFA],QI_STEEL=[0x91,0xC0,0xE8];
 // 2026-12 用户确认：玄月斩蓄力→突进→斩击（地面挥剑，蓄力定在举剑帧）；逐月斩先蓄力0.5秒再三连斩；
 // 剑破虚空原地蓄力0.5秒后穿刺，突进穿刺图集退役，回到地面挥剑加3°前倾。
 const CAST_STYLE:Record<string,{priority:number;style:string}>={
@@ -564,7 +564,6 @@ export class TowerCharacterArt {
   const after=Math.max(0,t-a.charge)/QI_FADE;
   const alpha=Math.min(1,(t-a.start)/QI_FORM)*(.35+.65*k)*(1-after);
   if(alpha<=0)return;
-  const spread=1+.1*after;
   const color=(c:number[],f:number)=>new Color(c[0],c[1],c[2],Math.round(255*Math.min(1,f)));
   // A tapered wedge from (x0,y0) with half width w to a sharp tip at (x1,y1).
   const wedge=(x0:number,y0:number,x1:number,y1:number,w:number)=>{
@@ -572,24 +571,18 @@ export class TowerCharacterArt {
    g.moveTo(x0+nx,y0+ny);g.lineTo(x1,y1);g.lineTo(x0-nx,y0-ny);g.close();g.fill();
   };
   const along=(u:number,off=0):Pair=>[gx+dx*blade*u-dy*off,gy+dy*blade*u+dx*off];
-  // Light-ink under-shadow along the blade (≤30%).
-  const w=(1.4+2.2*k)*spread/scale;
-  g.fillColor=color(QI_INK,.28*alpha);
-  { const [x0,y0]=along(.05,0),[x1,y1]=along(1.04*spread,0);wedge(x0,y0,x1,y1,w*1.8) }
-  // Steel-blue edge, then paper-white core, tapering to the tip.
-  g.fillColor=color(QI_STEEL,.75*alpha);
-  { const [x0,y0]=along(.08,0),[x1,y1]=along(1.02*spread,0);wedge(x0,y0,x1,y1,w) }
-  g.fillColor=color(QI_PAPER,.95*alpha);
-  { const [x0,y0]=along(.1,0),[x1,y1]=along(.98*spread,0);wedge(x0,y0,x1,y1,w*.45) }
-  // Four strokes drift in from ≤30 units onto the blade and converge as the charge fills.
-  const seed=Math.floor(a.start*60+.5);
-  const rand=(i:number)=>{const v=Math.sin((seed+1)*12.9898+i*78.233)*43758.5453;return v-Math.floor(v)};
-  for(let i=0;i<4;i++){
-   const side=i%2?1:-1,u=.3+.6*rand(i),reach=(QI_GATHER*(.55+.45*rand(i+9)))*(1-.8*k)*spread/scale;
-   const [tx,ty]=along(u+.08,0),[sx,sy]=along(u-.12*(1-k),side*reach);
-   g.fillColor=color(QI_STEEL,.6*alpha);wedge(sx,sy,tx,ty,(1.6+.8*k)/scale);
-   g.fillColor=color(QI_PAPER,.85*alpha);wedge(sx,sy,tx,ty,(.7+.4*k)/scale);
+  // 2026-12 用户试玩反馈“剑身被改的又短又丑了”：原先不透明的纸白/钢蓝楔形盖住了剑贴图，四道侧向笔触像鱼骨倒刺。
+  // 改为不遮剑：两侧各一条贴着剑刃的细钢蓝描边（半透明），加一点纸白亮光从护手沿剑身走向剑尖，蓄满时停在剑尖。
+  const half=(isStarterEquipment(s.loadout?.weapon)?2.2:2.8)/scale,edge=(.9+.5*k)/scale;
+  for(const side of [-1,1]){
+   const [x0,y0]=along(.04,side*half),[x1,y1]=along(1,side*half*.3);
+   g.strokeColor=color(QI_STEEL,.55*alpha);g.lineWidth=edge;g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();
   }
+  // The glint rides out toward the tip as the charge fills, then sits on the tip while it fades.
+  const u=.12+.86*k,[px,py]=along(u,0),r=(1.6+1.4*k)/scale;
+  g.fillColor=color(QI_PAPER,.9*alpha);
+  { const [ax,ay]=along(u-.16,0);wedge(ax,ay,px,py,r*.55) }
+  g.circle(px,py,r);g.fill();
  }
  private drawSword(frame: Frame, weapon: any, weaponId: string,atlas:Atlas|SealAtlas|TripleAtlas=this.atlas!,time=0,active=false,binding='') {
   const g = this.sword!; g.clear();
