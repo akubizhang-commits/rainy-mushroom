@@ -1,5 +1,5 @@
 {
-  "status": "blocked: team daily CU limit reached (free plan 50/50); no job created, nothing charged",
+  "status": "generated (v1), awaiting user review",
   "date": "2026-12-06",
   "purpose": "玄月斩 拔刀斩 (iai quick-draw) charge -> lunge -> horizontal draw-cut; user approved ~10 CU",
   "model": "model_pruna-p-video-2-pro",
@@ -22,7 +22,22 @@
     {
       "result": "429 PlanLimitReachedError custom-generation 50/50",
       "trace": "mcpt_1SY4397LLjohVxrdBNNLaB6R"
+    },
+    {
+      "date": "2026-12-07",
+      "result": "submitted from the main session (subagent MCP was disconnected); same prompt, reference and parameters",
+      "job": "job_sXFAb6RRVVTvBNwArmSr4vfQ"
     }
   ],
-  "results": []
+  "results": [
+    {
+      "seed": 202612061,
+      "job": "job_sXFAb6RRVVTvBNwArmSr4vfQ",
+      "asset": "asset_yAPVPAxNk31dnvYEaGFKrJb7",
+      "cost": "10 CU",
+      "video": "iai-draw.mp4 (main checkout only, untracked; 124 frames at 24fps in iai-draw/raw-frames/, 480x480)",
+      "reviewNote": "1-13 idle. 14-21 crouch with the sword swung low behind (14-17 green smear). 22-35 coiled crouch, blade low pointing back-left (reads as sheathed behind). 36-37 blade pulled up behind the shoulder; 38-42 swung OVERHEAD with heavy blur (not a flat draw). 43-48 deep lunge, blade forward right (43 slightly up, 46 level). From 49 to the end a second long pole (sword/scabbard duplicate) runs through the fist to the lower left. 49-92 hold the lunge; 95-122 straighten up with the blade low forward. Right-facing throughout, no turn to camera.",
+      "previews": "video-v1/P1-*.gif, P2-*.gif, preview-contact.jpg, source-keyframes.jpg (make_preview.py)"
+    }
+  ]
 }
