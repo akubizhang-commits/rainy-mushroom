@@ -378,36 +378,43 @@ test('玄月斩 without the lunge atlas falls back to the held cocked frame; qi 
  s.player.hp=0;art.draw(parent,s,0,0,false)
  assert.equal(qi.n,0,'qi cleared on death');assert.equal(art.root.active,false)
 })
-// 2026-12 用户选方案A（拔刀感）：玄月斩地面施放改用突进穿刺图集 lunge-thrust 剪帧：
-// 蓄力第0–3帧后定在第4帧，突进第5、6帧，第7帧落在出刀那一刻，第8–16帧收势（比动作多留20/60秒，一动即止）；御剑仍用御剑挥剑。
-test('玄月斩 plays the lunge-thrust draw-cut: waist charge, low lunge on the dash, draw-cut frame on the slash tick',()=>{
+// 2026-12 用户选P2：玄月斩地面施放用拔刀斩视频剪出的 iai-draw 图集（19帧）：蓄力第0–3帧后定在第4帧，
+// 突进第5–7帧，第8帧落在出刀那一刻，第9–18帧收势（比动作多留20/60秒，一动即止）；御剑仍用御剑挥剑。剑由游戏按标准长度画。
+const IAI={fps:24,loop:false,hitFrame:8,chargeHold:4,dashFrames:[5,6,7]}
+test('玄月斩 plays the iai-draw cut: coiled charge, draw-back on the dash, draw-cut frame on the slash tick',()=>{
  const {art,parent,s,requests}=fixture()
- answer(requests,'tower-character/lunge-thrust',{...extraAtlas('lungeThrust',17,{fps:12,loop:false,hitFrame:6}),height:1152})
+ assert.equal(requests.some(r=>r.path==='tower-character/lunge-thrust'),false,'plan A atlas retired')
+ answer(requests,'tower-character/iai-draw',{...extraAtlas('iaiDraw',19,IAI),height:1152})
  const lunge=art.extra.lunge,cell=()=>lunge.frames.indexOf(art.body.spriteFrame)
  for(const dirX of [1,-1]){
   art.attack=null
   const t=live(s,'sj_moon',1,dirX)
   const qi=spyQi(art)
-  s.time=10+1/60;art.draw(parent,s,0,0,false);assert.equal(cell(),0,'charge starts on the waist draw-back')
+  s.time=10+1/60;art.draw(parent,s,0,0,false);assert.equal(cell(),0,'charge starts the crouch')
   s.time=10+9/60;art.draw(parent,s,0,0,false);assert.equal(cell(),4,'holds the coiled frame for the rest of the charge')
   assert.ok(qi.n>0,'聚气 on the drawn-back blade')
   assert.ok(Math.sign(art.root.scale.x)===dirX,'facing')
-  s.time=10+13/60;art.draw(parent,s,0,0,false);assert.equal(cell(),5,'low lunge on the dash')
-  s.time=10+16/60;art.draw(parent,s,0,0,false);assert.equal(cell(),6)
-  s.time=10+t.releases[0];art.draw(parent,s,0,0,false);assert.equal(cell(),7,'draw-cut frame on the slash tick')
-  s.time=10+t.duration-1/60;art.draw(parent,s,0,0,false);assert.ok(cell()>7&&cell()<16)
+  for(const [tick,want] of [[12,5],[13,5],[14,6],[15,6],[16,7],[17,7]]){
+   s.time=10+tick/60;art.draw(parent,s,0,0,false);assert.equal(cell(),want,`dash tick ${tick}`)
+  }
+  s.time=10+t.releases[0];art.draw(parent,s,0,0,false);assert.equal(cell(),8,'draw-cut frame on the slash tick')
+  s.time=10+t.duration-1/60;art.draw(parent,s,0,0,false);assert.ok(cell()>8&&cell()<18)
   s.actions={current:null,basic:null}
-  s.time=10+t.releases[0]+19/60;art.draw(parent,s,0,0,false);assert.equal(cell(),16,'recovery outlasts the action')
+  s.time=10+t.releases[0]+19/60;art.draw(parent,s,0,0,false);assert.equal(cell(),18,'recovery outlasts the action')
   s.time=10+t.releases[0]+21/60;art.draw(parent,s,0,0,false);assert.equal(cell(),-1,'then back to the base atlas')
   assert.equal(art.attack,null)
  }
- // Moving during the recovery drops the stance.
  art.attack=null;const t=live(s,'sj_moon',1);s.time=10+t.releases[0];art.draw(parent,s,0,0,false)
  s.actions={current:null,basic:null};art.mode='run';s.time=10+t.duration+1/60;art.draw(parent,s,0,0,false)
  assert.equal(art.attack,null);assert.equal(cell(),-1)
- // Riding keeps the flight slash.
  art.mode='idle';art.attack=null;live(s,'sj_moon',1);s.loadout={passive:{sj_flight:1}};s.time=10+.15;art.draw(parent,s,0,0,true)
- assert.equal(cell(),-1,'riding never uses the lunge atlas')
+ assert.equal(cell(),-1,'riding never uses the iai atlas')
+})
+test('an iai-draw clip without charge/dash segments falls back to the ground slash',()=>{
+ const {art,parent,s,requests}=fixture()
+ answer(requests,'tower-character/iai-draw',{...extraAtlas('iaiDraw',19,{fps:24,loop:false,hitFrame:8}),height:1152})
+ live(s,'sj_moon',1);s.time=10+.15;art.draw(parent,s,0,0,false)
+ assert.ok(art.frames.includes(art.body.spriteFrame))
 })
 test('逐月斩 holds triple cut 0 near its hit through the 0.5 s charge; cuts land at 41/51/60',()=>{
  const {art,parent,s,requests}=fixture(),atlas=tripleAtlas()

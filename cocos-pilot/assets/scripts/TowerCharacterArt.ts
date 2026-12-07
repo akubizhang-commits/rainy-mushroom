@@ -24,9 +24,10 @@ const FLIGHT_LEAN = 6, FLIGHT_TURN = .12;
 // 2026-12-05 用户确认：普攻画面放宽到0.33秒（原0.2秒），出刀帧仍在判定那一刻，多出的时间给收招。
 const BASIC_PRESENTATION = 5 / 3;
 // Optional authored clips on the shared 256×384 ground cell and foot anchor.
-// 2026-12：剑破虚空移除突进；突进穿刺图集 lunge-thrust 改给玄月斩（用户试玩后选“按你建议”的方案A，拔刀斩视频到位前先用）。
+// 2026-12：剑破虚空移除突进。玄月斩拔刀斩：用户选P2，改用拔刀斩视频剪出的 iai-draw 图集（替换方案A的 lunge-thrust，
+// 后者不再加载、文件保留供复用）。
 const EXTRA_CLIPS = {idle:{path:'tower-character/idle-loop',clip:'idle'},backhand:{path:'tower-character/backhand-slash',clip:'backhandSlash'},
- lunge:{path:'tower-character/lunge-thrust',clip:'lungeThrust'},
+ lunge:{path:'tower-character/iai-draw',clip:'iaiDraw'},
  command:{path:'tower-character/sword-finger',clip:'commandHold'}} as const;
 type ExtraKey = keyof typeof EXTRA_CLIPS;
 type ExtraArt = {requested:boolean;failed:boolean;atlas:any;image:ImageAsset|null;texture:Texture2D|null;frames:SpriteFrame[]};
@@ -81,15 +82,20 @@ export function windupOrdinal(t:number,start:number,charge:number|undefined,rele
  if(t<charge)return Math.floor(Math.min(1,Math.max(0,(t-start)/((charge-start)*.4)))*pose);
  return Math.min(Math.max(0,hit-1),pose+Math.floor((t-charge)/Math.max(1e-8,release-charge)*(hit-pose)));
 }
-// 2026-12 用户选方案A（玄月斩拔刀感）：剪自突进穿刺图集 lunge-thrust，0 CU。
-// 蓄力：第0–3帧在前2/3蓄力内走完（腰侧收剑、压身），第4帧定住；突进：第5、6帧（低身弓步）；
-// 出刀：第7帧落在出刀那一刻，之后第8–16帧收势，画面比动作多留 LUNGE_RECOVERY 秒；收势中一动摇杆即回到跑动。
-export const LUNGE_CHARGE_FRAMES=4,LUNGE_DASH_FRAMES=[5,6],LUNGE_HIT=7,LUNGE_RECOVERY=20/60;
-export function lungeOrdinal(t:number,start:number,charge:number,release:number,end:number,frames:number):number{
- if(t+1e-8<charge)return Math.min(LUNGE_CHARGE_FRAMES,Math.floor(Math.max(0,t-start)/Math.max(1e-8,(charge-start)*2/3)*LUNGE_CHARGE_FRAMES));
- if(t+1e-8<release)return LUNGE_DASH_FRAMES[Math.min(1,Math.floor((t-charge)/Math.max(1e-8,release-charge)*2))];
- return LUNGE_HIT+Math.floor((t-release+1e-8)/Math.max(1e-8,end-release)*(frames-LUNGE_HIT));
+// 2026-12 用户选P2（拔刀斩视频 iai-draw，原话“P2动作没啥问题，但剑挥刀前方时，剑的长度变的太短了”）：
+// 去掉视频里透视缩短的剑，游戏按装备剑的标准长度沿每帧方向画剑。图集 clip 自带分段：
+// 蓄力：第0帧到 chargeHold 在前2/3蓄力内走完（压身收剑于身后低位），之后定住；突进：dashFrames 均分（剑后拉、抬到肩后）；
+// 出刀：hitFrame 落在出刀那一刻（弓步、剑向右前），之后收势，画面比动作多留 LUNGE_RECOVERY 秒；收势中一动摇杆即回到跑动。
+export const LUNGE_RECOVERY=20/60;
+type LungeClip={hitFrame:number;chargeHold:number;dashFrames:number[]};
+export function lungeOrdinal(t:number,start:number,charge:number,release:number,end:number,frames:number,clip:LungeClip):number{
+ const hold=clip.chargeHold,dash=clip.dashFrames,hit=clip.hitFrame;
+ if(t+1e-8<charge)return Math.min(hold,Math.floor(Math.max(0,t-start)/Math.max(1e-8,(charge-start)*2/3)*hold));
+ if(t+1e-8<release)return dash[Math.min(dash.length-1,Math.floor((t-charge+1e-8)/Math.max(1e-8,release-charge)*dash.length))];
+ return Math.min(frames-1,hit+Math.floor((t-release+1e-8)/Math.max(1e-8,end-release)*(frames-hit)));
 }
+const lungeClip=(c:any):c is LungeClip=>Number.isInteger(c?.chargeHold)&&c.chargeHold>=0&&c.chargeHold<c.hitFrame
+ &&Array.isArray(c.dashFrames)&&c.dashFrames.length>0&&c.dashFrames.every((i:any)=>Number.isInteger(i)&&i>c.chargeHold&&i<c.hitFrame);
 // 蓄力剑气（墨风剑气流，见95号规范）：纸白芯、钢蓝边、淡墨衬底≤30%，收锋笔触，不用大面积叠加光，不用红。
 const QI_FORM=.05,QI_FADE=.12,QI_GATHER=30;
 const QI_PAPER=[0xEF,0xF5,0xFA],QI_STEEL=[0x91,0xC0,0xE8],QI_INK=[0x16,0x21,0x29];
@@ -290,16 +296,16 @@ export class TowerCharacterArt {
   const attack = this.attack;
   // Authored idle loop and backhand on foot only; riding keeps the planted-feet frames.
   const idleArt = !flying ? this.extraReady('idle') : null;
-  const lungeArt = !flying && attack?.style === 'lunge' && attack.charge !== undefined && attack.end !== undefined ? this.extraReady('lunge') : null;
+  const lungeReady = !flying && attack?.style === 'lunge' && attack.charge !== undefined && attack.end !== undefined ? this.extraReady('lunge') : null;
+  const lungeArt = lungeReady && lungeClip(lungeReady.atlas.clips.iaiDraw) ? lungeReady : null;
   const backArt = flying ? null : attack?.variant === 'backhand' ? this.extraReady('backhand') : lungeArt;
-  const slash = lungeArt ? lungeArt.atlas.clips.lungeThrust : backArt ? backArt.atlas.clips.backhandSlash
+  const slash = lungeArt ? lungeArt.atlas.clips.iaiDraw : backArt ? backArt.atlas.clips.backhandSlash
    : (flying ? this.atlas!.clips.flightSlash : null) || this.atlas!.clips.slash;
-  // Sword "active" (quality trail) from the draw-cut frame; the lunge atlas marks its thrust frame instead.
-  const activeFrom = lungeArt ? LUNGE_HIT : slash.hitFrame!;
+  const activeFrom = slash.hitFrame!;
   if (attack && s.time >= attack.start && (!flying || this.atlas!.clips.flightSlash)) {
    const hit = slash.hitFrame!;
    // Same tolerance as the simulation's release check: start + offset can sit an ulp past the tick.
-   ordinal = lungeArt ? lungeOrdinal(s.time, attack.start, attack.charge!, attack.release, attack.end!, slash.frames.length)
+   ordinal = lungeArt ? lungeOrdinal(s.time, attack.start, attack.charge!, attack.release, attack.end!, slash.frames.length, slash)
     : s.time + 1e-8 < attack.release
     ? windupOrdinal(s.time, attack.start, attack.charge, attack.release, hit)
     : hit + Math.floor((s.time - attack.release + 1e-8) *

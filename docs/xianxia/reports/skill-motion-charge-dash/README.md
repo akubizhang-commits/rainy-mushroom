@@ -25,3 +25,4 @@
 ## 试玩后：玄月斩拔刀感（方案A）与裂隙节奏
 - `sj_moon-iai-contact.jpg`：1280×720 左右两向的蓄力（突进图第4帧）、突进（第5/6帧）、出刀（第7帧，第18帧）、收势。
 - `*-sj_line-*-4-rift-open-beat.jpg`：剑破虚空第一刺出刀后0.78秒（出招后1.63秒）裂隙完全张开，表现回响（sj_line_rift）在此帧出现，前一帧没有。
+- `sj_moon-iai-p2-blade.jpg`：拔刀斩P2（iai-draw）游戏内关键帧：蓄力源帧34、突进37、出刀43、收势44，剑为游戏按标准长度绘制，旁边对比逐月斩横斩（同一把剑）。单帧截图 `*-sj_moon-*-blade-*.jpg`、`*-sj_moon_triple-*-blade-cut2.jpg`。

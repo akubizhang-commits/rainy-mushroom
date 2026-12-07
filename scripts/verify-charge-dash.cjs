@@ -1,8 +1,8 @@
 'use strict';
 // 2026-12 用户确认：玄月斩先短暂蓄力（0.2秒）→突进最多90（试玩后改：碰到路线上第一只怪即停在它面前，被碰到的怪受30%，含Boss）→到位斩击（70%）；
 // 逐月斩蓄力0.5秒后原地三连斩；剑破虚空移除突进，原地蓄力0.5秒后穿刺。三招整招锁摇杆；受击不打断，死亡取消。
-// 蓄力沿用出刀前的起手帧并在剑身聚起墨风剑气，不花额度。玄月斩试玩后改拔刀感（方案A）：剪自突进穿刺图集——
-// 腰侧收剑蓄力（定第4帧）→突进中低身弓步（第5、6帧）→出刀帧第7帧；月弧左右镜像。
+// 蓄力沿用出刀前的起手帧并在剑身聚起墨风剑气。玄月斩试玩后改拔刀斩（用户选P2，iai-draw 图集，剑由游戏按标准长度画）：
+// 压身收剑蓄力（定第4帧）→突进中剑后拉、抬到肩后（第5–7帧）→出刀帧第8帧（源帧43），收势第9帧起（源帧44）；月弧左右镜像。
 // 剑破虚空裂隙完全张开（出刀后 .78 秒）补一拍表现回响（打击感精修），随新的0.5秒蓄力整体后移。
 // Real Cocos web build in the training arena at 1280×720 and 844×390, both facings.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
@@ -113,7 +113,7 @@ async function runViewport(browser,port,viewport,report){
   const charge=await ev(()=>window.__charge.until(.15));
   assert.equal(charge.current,'sj_moon');
   near(charge.px,x0.px,1e-9,'no travel during the charge');near(charge.py,x0.py,1e-9,'joystick locked');
-  assert.equal(charge.lunge,4,'拔刀 charge: holds the coiled waist frame mid-charge '+JSON.stringify(charge));
+  assert.equal(charge.lunge,4,'拔刀 charge: holds the coiled frame mid-charge '+JSON.stringify(charge));
   near(charge.charge,.2,1e-9,'charge window');
   assert.equal(Math.sign(charge.scaleX),face);
   await frozen('玄月斩 mid-charge');
@@ -124,16 +124,17 @@ async function runViewport(browser,port,viewport,report){
   assert.equal(dash.current,'sj_moon','and does not cancel the action');
   near(dash.py,x0.py,1e-9,'joystick locked during the dash');
   await frozen('玄月斩 mid-dash');
-  assert.ok([5,6].includes(dash.lunge),'low lunge during the dash '+dash.lunge);
+  assert.ok([5,6,7].includes(dash.lunge),'draw-back during the dash '+dash.lunge);
   await shoot(`sj_moon-${side}-2-mid-dash`,true);
   const slash=await ev(()=>{window.__towerTest.host.run.resume?.();return window.__charge.until(18/60)});
   near(slash.t,18/60,1e-9,'slash tick');
-  assert.equal(slash.lunge,7,'draw-cut frame on the slash tick '+JSON.stringify(slash));
+  assert.equal(slash.lunge,8,'draw-cut frame (src 43) on the slash tick '+JSON.stringify(slash));
   const sweep=slash.effects.filter(e=>e.kind==='cross'&&e.source==='sj_moon');
   assert.equal(sweep.length,1,'moon sweep released on the hit frame');
   near(sweep[0].startedAt,slash.time,1e-9,'sweep starts on the slash tick');near(sweep[0].x,slash.px,1e-9,'sweep at the arrival point');
   await shoot(`sj_moon-${side}-3-slash-hit`,true);
   const rec=await ev(()=>{window.__towerTest.host.run.resume?.();return window.__charge.until(20/60)});
+  assert.equal(rec.lunge,9,'recovery starts on src 44 '+rec.lunge);
   await shoot(`sj_moon-${side}-4-recovery`,true);
   const end=await ev(()=>window.__charge.finish());
   const hits=await ev(()=>window.__charge.hits);
@@ -154,6 +155,19 @@ async function runViewport(browser,port,viewport,report){
   const resumed=await ev(()=>{const T=window.__charge,h=window.__towerTest.host,s=h.run.state,y=s.player.y;T.go();T.tick();T.tick();T.done();h.run.pause();h.draw();return s.player.y-y});
   assert.ok(Math.abs(resumed)>0,'joystick works after the action');
   result.moon[side]={x0:x0.px,charge,dash,slash,recovery:rec,end,dx,hits};
+  // Blade-length check: same cast with nothing nearby (no hurt tint, no occlusion), key P2 frames,
+  // then the triple-slash horizontal cut with the same weapon for comparison.
+  await ev(face=>{const T=window.__charge;T.arena({active:{sj_moon:1},face,bodies:[{id:'target',dx:200,dy:60}]});T.cast('sj_moon')},face);
+  for(const [tick,label] of [[9,'charge-src34'],[16,'dash-src37'],[18,'hit-src43'],[20,'src44']]){
+   const st=await ev(t=>{window.__towerTest.host.run.resume?.();return window.__charge.until(t)},tick/60);
+   assert.ok(st.lunge>=0,'iai frame '+tick);
+   await shoot(`sj_moon-${side}-blade-${label}`);
+  }
+  await ev(()=>{window.__charge.finish();window.__charge.done()});
+  await ev(face=>{const T=window.__charge;T.arena({active:{sj_moon_triple:1},face,bodies:[{id:'target',dx:200,dy:60}]});T.cast('sj_moon_triple')},face);
+  await ev(()=>{window.__towerTest.host.run.resume?.();return window.__charge.until(51/60)});
+  await shoot(`sj_moon_triple-${side}-blade-cut2`);
+  await ev(()=>{window.__charge.finish();window.__charge.done()});
   // 逐月斩: 0.5 s charge then the 41/51/60 combo, in place; a hit and a pause during the charge.
   await ev(face=>{const T=window.__charge;T.arena({active:{sj_moon_triple:1},face,bodies:[{id:'target',dx:200,dy:0}]});
    T.cast('sj_moon_triple');window.__charge.hold=true;window.__towerTest.host.run.setInput(0,1);},face);
