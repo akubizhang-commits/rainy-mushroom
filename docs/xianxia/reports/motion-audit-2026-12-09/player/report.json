@@ -1,0 +1,1350 @@
+{
+ "1280x720": {
+  "states": {
+   "idle": "idle#5",
+   "run": "idle#8",
+   "flight-idle": "ground#1",
+   "flight-run": "ground#1",
+   "hurt": {
+    "clip": "idle#1",
+    "angle": 0,
+    "color": [
+     255,
+     193,
+     184
+    ]
+   }
+  },
+  "skills": {
+   "basic_attack": {
+    "action": {
+     "skill": "basic_attack",
+     "start": 0.1,
+     "ends": 0.30000000000000004
+    },
+    "frames": [
+     "ground#23",
+     "ground#29",
+     "ground#30",
+     "ground#32",
+     "ground#33"
+    ],
+    "files": [
+     "1280x720-basic_attack-8.jpg",
+     "1280x720-basic_attack-30.jpg",
+     "1280x720-basic_attack-50.jpg",
+     "1280x720-basic_attack-70.jpg",
+     "1280x720-basic_attack-92.jpg"
+    ]
+   },
+   "sj_yujian": {
+    "action": null,
+    "frames": [],
+    "files": [],
+    "note": "no cast"
+   },
+   "sj_jinghong": {
+    "action": {
+     "skill": "sj_jinghong",
+     "start": 0.1,
+     "ends": 0.4833333333333334
+    },
+    "frames": [
+     "command#1",
+     "command#4",
+     "command#7",
+     "command#14",
+     "command#21"
+    ],
+    "files": [
+     "1280x720-sj_jinghong-8.jpg",
+     "1280x720-sj_jinghong-30.jpg",
+     "1280x720-sj_jinghong-50.jpg",
+     "1280x720-sj_jinghong-70.jpg",
+     "1280x720-sj_jinghong-92.jpg"
+    ]
+   },
+   "sj_arc": {
+    "action": {
+     "skill": "sj_arc",
+     "start": 0.1,
+     "ends": 0.75
+    },
+    "frames": [
+     "triple#3",
+     "triple#9",
+     "triple#17",
+     "triple#27",
+     "triple#35"
+    ],
+    "files": [
+     "1280x720-sj_arc-8.jpg",
+     "1280x720-sj_arc-30.jpg",
+     "1280x720-sj_arc-50.jpg",
+     "1280x720-sj_arc-70.jpg",
+     "1280x720-sj_arc-92.jpg"
+    ]
+   },
+   "sj_moon": {
+    "action": {
+     "skill": "sj_moon",
+     "start": 0.1,
+     "ends": 0.4666666666666667
+    },
+    "frames": [
+     "lunge#0",
+     "lunge#3",
+     "lunge#5",
+     "lunge#7",
+     "lunge#9"
+    ],
+    "files": [
+     "1280x720-sj_moon-8.jpg",
+     "1280x720-sj_moon-30.jpg",
+     "1280x720-sj_moon-50.jpg",
+     "1280x720-sj_moon-70.jpg",
+     "1280x720-sj_moon-92.jpg"
+    ]
+   },
+   "sj_moon_triple": {
+    "action": {
+     "skill": "sj_moon_triple",
+     "start": 0.1,
+     "ends": 1.1833333333333333
+    },
+    "frames": [
+     "triple#3",
+     "triple#7",
+     "triple#7",
+     "triple#15",
+     "triple#35"
+    ],
+    "files": [
+     "1280x720-sj_moon_triple-8.jpg",
+     "1280x720-sj_moon_triple-30.jpg",
+     "1280x720-sj_moon_triple-50.jpg",
+     "1280x720-sj_moon_triple-70.jpg",
+     "1280x720-sj_moon_triple-92.jpg"
+    ]
+   },
+   "sj_cross": {
+    "action": {
+     "skill": "sj_cross",
+     "start": 0.1,
+     "ends": 0.5333333333333333
+    },
+    "frames": [
+     "triple#2",
+     "triple#6",
+     "triple#12",
+     "triple#19",
+     "triple#26"
+    ],
+    "files": [
+     "1280x720-sj_cross-8.jpg",
+     "1280x720-sj_cross-30.jpg",
+     "1280x720-sj_cross-50.jpg",
+     "1280x720-sj_cross-70.jpg",
+     "1280x720-sj_cross-92.jpg"
+    ]
+   },
+   "sj_line": {
+    "action": {
+     "skill": "sj_line",
+     "start": 0.1,
+     "ends": 1.35
+    },
+    "frames": [
+     "ground#24",
+     "ground#27",
+     "ground#27",
+     "ground#29",
+     "ground#33"
+    ],
+    "files": [
+     "1280x720-sj_line-8.jpg",
+     "1280x720-sj_line-30.jpg",
+     "1280x720-sj_line-50.jpg",
+     "1280x720-sj_line-70.jpg",
+     "1280x720-sj_line-92.jpg"
+    ]
+   },
+   "sj_shadow": {
+    "action": {
+     "skill": "sj_shadow",
+     "start": 0.1,
+     "ends": 0.30000000000000004
+    },
+    "frames": [
+     "seal#2",
+     "seal#8",
+     "seal#9",
+     "idle#2",
+     "idle#3"
+    ],
+    "files": [
+     "1280x720-sj_shadow-8.jpg",
+     "1280x720-sj_shadow-30.jpg",
+     "1280x720-sj_shadow-50.jpg",
+     "1280x720-sj_shadow-70.jpg",
+     "1280x720-sj_shadow-92.jpg"
+    ]
+   },
+   "sj_sancai": {
+    "action": {
+     "skill": "sj_sancai",
+     "start": 0.1,
+     "ends": 0.4
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#8",
+     "seal#9",
+     "seal#14"
+    ],
+    "files": [
+     "1280x720-sj_sancai-8.jpg",
+     "1280x720-sj_sancai-30.jpg",
+     "1280x720-sj_sancai-50.jpg",
+     "1280x720-sj_sancai-70.jpg",
+     "1280x720-sj_sancai-92.jpg"
+    ]
+   },
+   "sj_formation": {
+    "action": {
+     "skill": "sj_formation",
+     "start": 0.1,
+     "ends": 0.5333333333333333
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#8",
+     "seal#9",
+     "seal#13"
+    ],
+    "files": [
+     "1280x720-sj_formation-8.jpg",
+     "1280x720-sj_formation-30.jpg",
+     "1280x720-sj_formation-50.jpg",
+     "1280x720-sj_formation-70.jpg",
+     "1280x720-sj_formation-92.jpg"
+    ]
+   },
+   "evo_sixiang": {
+    "action": {
+     "skill": "evo_sixiang",
+     "start": 0.1,
+     "ends": 0.65
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#7",
+     "seal#9",
+     "seal#14"
+    ],
+    "files": [
+     "1280x720-evo_sixiang-8.jpg",
+     "1280x720-evo_sixiang-30.jpg",
+     "1280x720-evo_sixiang-50.jpg",
+     "1280x720-evo_sixiang-70.jpg",
+     "1280x720-evo_sixiang-92.jpg"
+    ]
+   },
+   "sj_wanjian": {
+    "action": {
+     "skill": "sj_wanjian",
+     "start": 0.1,
+     "ends": 0.35
+    },
+    "frames": [
+     "seal#2",
+     "seal#6",
+     "seal#8",
+     "seal#12",
+     "idle#3"
+    ],
+    "files": [
+     "1280x720-sj_wanjian-8.jpg",
+     "1280x720-sj_wanjian-30.jpg",
+     "1280x720-sj_wanjian-50.jpg",
+     "1280x720-sj_wanjian-70.jpg",
+     "1280x720-sj_wanjian-92.jpg"
+    ]
+   },
+   "sj_qinglian": {
+    "action": {
+     "skill": "sj_qinglian",
+     "start": 0.1,
+     "ends": 1.3
+    },
+    "frames": [
+     "seal#1",
+     "seal#5",
+     "seal#8",
+     "seal#9",
+     "seal#15"
+    ],
+    "files": [
+     "1280x720-sj_qinglian-8.jpg",
+     "1280x720-sj_qinglian-30.jpg",
+     "1280x720-sj_qinglian-50.jpg",
+     "1280x720-sj_qinglian-70.jpg",
+     "1280x720-sj_qinglian-92.jpg"
+    ]
+   },
+   "evo_wuwo": {
+    "action": null,
+    "frames": [],
+    "files": [],
+    "note": "no cast"
+   },
+   "evo_wanjian": {
+    "action": {
+     "skill": "evo_wanjian",
+     "start": 0.1,
+     "ends": 0.55
+    },
+    "frames": [
+     "command#1",
+     "command#4",
+     "command#7",
+     "command#13",
+     "command#20"
+    ],
+    "files": [
+     "1280x720-evo_wanjian-8.jpg",
+     "1280x720-evo_wanjian-30.jpg",
+     "1280x720-evo_wanjian-50.jpg",
+     "1280x720-evo_wanjian-70.jpg",
+     "1280x720-evo_wanjian-92.jpg"
+    ]
+   },
+   "evo_tiandi": {
+    "action": {
+     "skill": "evo_tiandi",
+     "start": 0.1,
+     "ends": 0.65
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#7",
+     "seal#9",
+     "seal#14"
+    ],
+    "files": [
+     "1280x720-evo_tiandi-8.jpg",
+     "1280x720-evo_tiandi-30.jpg",
+     "1280x720-evo_tiandi-50.jpg",
+     "1280x720-evo_tiandi-70.jpg",
+     "1280x720-evo_tiandi-92.jpg"
+    ]
+   },
+   "flight-basic_attack": {
+    "action": {
+     "skill": "basic_attack",
+     "start": 0.1,
+     "ends": 0.30000000000000004
+    },
+    "frames": [
+     "ground#37",
+     "ground#43",
+     "ground#44",
+     "ground#46",
+     "ground#47"
+    ],
+    "files": [
+     "1280x720-flight-basic_attack-8.jpg",
+     "1280x720-flight-basic_attack-30.jpg",
+     "1280x720-flight-basic_attack-50.jpg",
+     "1280x720-flight-basic_attack-70.jpg",
+     "1280x720-flight-basic_attack-92.jpg"
+    ]
+   },
+   "flight-sj_yujian": {
+    "action": null,
+    "frames": [],
+    "files": [],
+    "note": "no cast"
+   },
+   "flight-sj_jinghong": {
+    "action": {
+     "skill": "sj_jinghong",
+     "start": 0.1,
+     "ends": 0.4833333333333334
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#8",
+     "seal#9",
+     "seal#15"
+    ],
+    "files": [
+     "1280x720-flight-sj_jinghong-8.jpg",
+     "1280x720-flight-sj_jinghong-30.jpg",
+     "1280x720-flight-sj_jinghong-50.jpg",
+     "1280x720-flight-sj_jinghong-70.jpg",
+     "1280x720-flight-sj_jinghong-92.jpg"
+    ]
+   },
+   "flight-sj_arc": {
+    "action": {
+     "skill": "sj_arc",
+     "start": 0.1,
+     "ends": 0.75
+    },
+    "frames": [
+     "ground#37",
+     "ground#43",
+     "ground#38",
+     "ground#47",
+     "ground#43"
+    ],
+    "files": [
+     "1280x720-flight-sj_arc-8.jpg",
+     "1280x720-flight-sj_arc-30.jpg",
+     "1280x720-flight-sj_arc-50.jpg",
+     "1280x720-flight-sj_arc-70.jpg",
+     "1280x720-flight-sj_arc-92.jpg"
+    ]
+   },
+   "flight-sj_moon": {
+    "action": {
+     "skill": "sj_moon",
+     "start": 0.1,
+     "ends": 0.4666666666666667
+    },
+    "frames": [
+     "ground#37",
+     "ground#41",
+     "ground#41",
+     "ground#42",
+     "ground#47"
+    ],
+    "files": [
+     "1280x720-flight-sj_moon-8.jpg",
+     "1280x720-flight-sj_moon-30.jpg",
+     "1280x720-flight-sj_moon-50.jpg",
+     "1280x720-flight-sj_moon-70.jpg",
+     "1280x720-flight-sj_moon-92.jpg"
+    ]
+   },
+   "flight-sj_moon_triple": {
+    "action": {
+     "skill": "sj_moon_triple",
+     "start": 0.1,
+     "ends": 1.1833333333333333
+    },
+    "frames": [
+     "ground#38",
+     "ground#41",
+     "ground#41",
+     "ground#35",
+     "ground#43"
+    ],
+    "files": [
+     "1280x720-flight-sj_moon_triple-8.jpg",
+     "1280x720-flight-sj_moon_triple-30.jpg",
+     "1280x720-flight-sj_moon_triple-50.jpg",
+     "1280x720-flight-sj_moon_triple-70.jpg",
+     "1280x720-flight-sj_moon_triple-92.jpg"
+    ]
+   },
+   "flight-sj_cross": {
+    "action": {
+     "skill": "sj_cross",
+     "start": 0.1,
+     "ends": 0.5333333333333333
+    },
+    "frames": [
+     "ground#37",
+     "ground#40",
+     "ground#46",
+     "ground#39",
+     "ground#46"
+    ],
+    "files": [
+     "1280x720-flight-sj_cross-8.jpg",
+     "1280x720-flight-sj_cross-30.jpg",
+     "1280x720-flight-sj_cross-50.jpg",
+     "1280x720-flight-sj_cross-70.jpg",
+     "1280x720-flight-sj_cross-92.jpg"
+    ]
+   },
+   "flight-sj_line": {
+    "action": {
+     "skill": "sj_line",
+     "start": 0.1,
+     "ends": 1.35
+    },
+    "frames": [
+     "ground#38",
+     "ground#41",
+     "ground#41",
+     "ground#43",
+     "ground#47"
+    ],
+    "files": [
+     "1280x720-flight-sj_line-8.jpg",
+     "1280x720-flight-sj_line-30.jpg",
+     "1280x720-flight-sj_line-50.jpg",
+     "1280x720-flight-sj_line-70.jpg",
+     "1280x720-flight-sj_line-92.jpg"
+    ]
+   },
+   "flight-sj_shadow": {
+    "action": {
+     "skill": "sj_shadow",
+     "start": 0.1,
+     "ends": 0.30000000000000004
+    },
+    "frames": [
+     "seal#2",
+     "seal#8",
+     "seal#9",
+     "ground#1",
+     "ground#1"
+    ],
+    "files": [
+     "1280x720-flight-sj_shadow-8.jpg",
+     "1280x720-flight-sj_shadow-30.jpg",
+     "1280x720-flight-sj_shadow-50.jpg",
+     "1280x720-flight-sj_shadow-70.jpg",
+     "1280x720-flight-sj_shadow-92.jpg"
+    ]
+   },
+   "flight-sj_sancai": {
+    "action": {
+     "skill": "sj_sancai",
+     "start": 0.1,
+     "ends": 0.4
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#8",
+     "seal#9",
+     "seal#14"
+    ],
+    "files": [
+     "1280x720-flight-sj_sancai-8.jpg",
+     "1280x720-flight-sj_sancai-30.jpg",
+     "1280x720-flight-sj_sancai-50.jpg",
+     "1280x720-flight-sj_sancai-70.jpg",
+     "1280x720-flight-sj_sancai-92.jpg"
+    ]
+   },
+   "flight-sj_formation": {
+    "action": {
+     "skill": "sj_formation",
+     "start": 0.1,
+     "ends": 0.5333333333333333
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#8",
+     "seal#9",
+     "seal#13"
+    ],
+    "files": [
+     "1280x720-flight-sj_formation-8.jpg",
+     "1280x720-flight-sj_formation-30.jpg",
+     "1280x720-flight-sj_formation-50.jpg",
+     "1280x720-flight-sj_formation-70.jpg",
+     "1280x720-flight-sj_formation-92.jpg"
+    ]
+   },
+   "flight-evo_sixiang": {
+    "action": {
+     "skill": "evo_sixiang",
+     "start": 0.1,
+     "ends": 0.65
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#7",
+     "seal#9",
+     "seal#14"
+    ],
+    "files": [
+     "1280x720-flight-evo_sixiang-8.jpg",
+     "1280x720-flight-evo_sixiang-30.jpg",
+     "1280x720-flight-evo_sixiang-50.jpg",
+     "1280x720-flight-evo_sixiang-70.jpg",
+     "1280x720-flight-evo_sixiang-92.jpg"
+    ]
+   },
+   "flight-sj_wanjian": {
+    "action": {
+     "skill": "sj_wanjian",
+     "start": 0.1,
+     "ends": 0.35
+    },
+    "frames": [
+     "seal#2",
+     "seal#6",
+     "seal#8",
+     "seal#12",
+     "ground#1"
+    ],
+    "files": [
+     "1280x720-flight-sj_wanjian-8.jpg",
+     "1280x720-flight-sj_wanjian-30.jpg",
+     "1280x720-flight-sj_wanjian-50.jpg",
+     "1280x720-flight-sj_wanjian-70.jpg",
+     "1280x720-flight-sj_wanjian-92.jpg"
+    ]
+   },
+   "flight-sj_qinglian": {
+    "action": {
+     "skill": "sj_qinglian",
+     "start": 0.1,
+     "ends": 1.3
+    },
+    "frames": [
+     "seal#1",
+     "seal#5",
+     "seal#8",
+     "seal#9",
+     "seal#15"
+    ],
+    "files": [
+     "1280x720-flight-sj_qinglian-8.jpg",
+     "1280x720-flight-sj_qinglian-30.jpg",
+     "1280x720-flight-sj_qinglian-50.jpg",
+     "1280x720-flight-sj_qinglian-70.jpg",
+     "1280x720-flight-sj_qinglian-92.jpg"
+    ]
+   },
+   "flight-evo_wuwo": {
+    "action": null,
+    "frames": [],
+    "files": [],
+    "note": "no cast"
+   },
+   "flight-evo_wanjian": {
+    "action": {
+     "skill": "evo_wanjian",
+     "start": 0.1,
+     "ends": 0.55
+    },
+    "frames": [
+     "seal#1",
+     "seal#5",
+     "seal#8",
+     "seal#9",
+     "seal#14"
+    ],
+    "files": [
+     "1280x720-flight-evo_wanjian-8.jpg",
+     "1280x720-flight-evo_wanjian-30.jpg",
+     "1280x720-flight-evo_wanjian-50.jpg",
+     "1280x720-flight-evo_wanjian-70.jpg",
+     "1280x720-flight-evo_wanjian-92.jpg"
+    ]
+   },
+   "flight-evo_tiandi": {
+    "action": {
+     "skill": "evo_tiandi",
+     "start": 0.1,
+     "ends": 0.65
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#7",
+     "seal#9",
+     "seal#14"
+    ],
+    "files": [
+     "1280x720-flight-evo_tiandi-8.jpg",
+     "1280x720-flight-evo_tiandi-30.jpg",
+     "1280x720-flight-evo_tiandi-50.jpg",
+     "1280x720-flight-evo_tiandi-70.jpg",
+     "1280x720-flight-evo_tiandi-92.jpg"
+    ]
+   }
+  },
+  "errors": []
+ },
+ "844x390": {
+  "states": {
+   "idle": "idle#5",
+   "run": "idle#8",
+   "flight-idle": "ground#1",
+   "flight-run": "ground#1",
+   "hurt": {
+    "clip": "idle#1",
+    "angle": 0,
+    "color": [
+     255,
+     193,
+     184
+    ]
+   }
+  },
+  "skills": {
+   "basic_attack": {
+    "action": {
+     "skill": "basic_attack",
+     "start": 0.1,
+     "ends": 0.30000000000000004
+    },
+    "frames": [
+     "ground#23",
+     "ground#29",
+     "ground#30",
+     "ground#32",
+     "ground#33"
+    ],
+    "files": [
+     "844x390-basic_attack-8.jpg",
+     "844x390-basic_attack-30.jpg",
+     "844x390-basic_attack-50.jpg",
+     "844x390-basic_attack-70.jpg",
+     "844x390-basic_attack-92.jpg"
+    ]
+   },
+   "sj_yujian": {
+    "action": null,
+    "frames": [],
+    "files": [],
+    "note": "no cast"
+   },
+   "sj_jinghong": {
+    "action": {
+     "skill": "sj_jinghong",
+     "start": 0.1,
+     "ends": 0.4833333333333334
+    },
+    "frames": [
+     "command#1",
+     "command#4",
+     "command#7",
+     "command#14",
+     "command#21"
+    ],
+    "files": [
+     "844x390-sj_jinghong-8.jpg",
+     "844x390-sj_jinghong-30.jpg",
+     "844x390-sj_jinghong-50.jpg",
+     "844x390-sj_jinghong-70.jpg",
+     "844x390-sj_jinghong-92.jpg"
+    ]
+   },
+   "sj_arc": {
+    "action": {
+     "skill": "sj_arc",
+     "start": 0.1,
+     "ends": 0.75
+    },
+    "frames": [
+     "triple#3",
+     "triple#9",
+     "triple#17",
+     "triple#27",
+     "triple#35"
+    ],
+    "files": [
+     "844x390-sj_arc-8.jpg",
+     "844x390-sj_arc-30.jpg",
+     "844x390-sj_arc-50.jpg",
+     "844x390-sj_arc-70.jpg",
+     "844x390-sj_arc-92.jpg"
+    ]
+   },
+   "sj_moon": {
+    "action": {
+     "skill": "sj_moon",
+     "start": 0.1,
+     "ends": 0.4666666666666667
+    },
+    "frames": [
+     "lunge#0",
+     "lunge#3",
+     "lunge#5",
+     "lunge#7",
+     "lunge#9"
+    ],
+    "files": [
+     "844x390-sj_moon-8.jpg",
+     "844x390-sj_moon-30.jpg",
+     "844x390-sj_moon-50.jpg",
+     "844x390-sj_moon-70.jpg",
+     "844x390-sj_moon-92.jpg"
+    ]
+   },
+   "sj_moon_triple": {
+    "action": {
+     "skill": "sj_moon_triple",
+     "start": 0.1,
+     "ends": 1.1833333333333333
+    },
+    "frames": [
+     "triple#3",
+     "triple#7",
+     "triple#7",
+     "triple#15",
+     "triple#35"
+    ],
+    "files": [
+     "844x390-sj_moon_triple-8.jpg",
+     "844x390-sj_moon_triple-30.jpg",
+     "844x390-sj_moon_triple-50.jpg",
+     "844x390-sj_moon_triple-70.jpg",
+     "844x390-sj_moon_triple-92.jpg"
+    ]
+   },
+   "sj_cross": {
+    "action": {
+     "skill": "sj_cross",
+     "start": 0.1,
+     "ends": 0.5333333333333333
+    },
+    "frames": [
+     "triple#2",
+     "triple#6",
+     "triple#12",
+     "triple#19",
+     "triple#26"
+    ],
+    "files": [
+     "844x390-sj_cross-8.jpg",
+     "844x390-sj_cross-30.jpg",
+     "844x390-sj_cross-50.jpg",
+     "844x390-sj_cross-70.jpg",
+     "844x390-sj_cross-92.jpg"
+    ]
+   },
+   "sj_line": {
+    "action": {
+     "skill": "sj_line",
+     "start": 0.1,
+     "ends": 1.35
+    },
+    "frames": [
+     "ground#24",
+     "ground#27",
+     "ground#27",
+     "ground#29",
+     "ground#33"
+    ],
+    "files": [
+     "844x390-sj_line-8.jpg",
+     "844x390-sj_line-30.jpg",
+     "844x390-sj_line-50.jpg",
+     "844x390-sj_line-70.jpg",
+     "844x390-sj_line-92.jpg"
+    ]
+   },
+   "sj_shadow": {
+    "action": {
+     "skill": "sj_shadow",
+     "start": 0.1,
+     "ends": 0.30000000000000004
+    },
+    "frames": [
+     "seal#2",
+     "seal#8",
+     "seal#9",
+     "idle#2",
+     "idle#3"
+    ],
+    "files": [
+     "844x390-sj_shadow-8.jpg",
+     "844x390-sj_shadow-30.jpg",
+     "844x390-sj_shadow-50.jpg",
+     "844x390-sj_shadow-70.jpg",
+     "844x390-sj_shadow-92.jpg"
+    ]
+   },
+   "sj_sancai": {
+    "action": {
+     "skill": "sj_sancai",
+     "start": 0.1,
+     "ends": 0.4
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#8",
+     "seal#9",
+     "seal#14"
+    ],
+    "files": [
+     "844x390-sj_sancai-8.jpg",
+     "844x390-sj_sancai-30.jpg",
+     "844x390-sj_sancai-50.jpg",
+     "844x390-sj_sancai-70.jpg",
+     "844x390-sj_sancai-92.jpg"
+    ]
+   },
+   "sj_formation": {
+    "action": {
+     "skill": "sj_formation",
+     "start": 0.1,
+     "ends": 0.5333333333333333
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#8",
+     "seal#9",
+     "seal#13"
+    ],
+    "files": [
+     "844x390-sj_formation-8.jpg",
+     "844x390-sj_formation-30.jpg",
+     "844x390-sj_formation-50.jpg",
+     "844x390-sj_formation-70.jpg",
+     "844x390-sj_formation-92.jpg"
+    ]
+   },
+   "evo_sixiang": {
+    "action": {
+     "skill": "evo_sixiang",
+     "start": 0.1,
+     "ends": 0.65
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#7",
+     "seal#9",
+     "seal#14"
+    ],
+    "files": [
+     "844x390-evo_sixiang-8.jpg",
+     "844x390-evo_sixiang-30.jpg",
+     "844x390-evo_sixiang-50.jpg",
+     "844x390-evo_sixiang-70.jpg",
+     "844x390-evo_sixiang-92.jpg"
+    ]
+   },
+   "sj_wanjian": {
+    "action": {
+     "skill": "sj_wanjian",
+     "start": 0.1,
+     "ends": 0.35
+    },
+    "frames": [
+     "seal#2",
+     "seal#6",
+     "seal#8",
+     "seal#12",
+     "idle#3"
+    ],
+    "files": [
+     "844x390-sj_wanjian-8.jpg",
+     "844x390-sj_wanjian-30.jpg",
+     "844x390-sj_wanjian-50.jpg",
+     "844x390-sj_wanjian-70.jpg",
+     "844x390-sj_wanjian-92.jpg"
+    ]
+   },
+   "sj_qinglian": {
+    "action": {
+     "skill": "sj_qinglian",
+     "start": 0.1,
+     "ends": 1.3
+    },
+    "frames": [
+     "seal#1",
+     "seal#5",
+     "seal#8",
+     "seal#9",
+     "seal#15"
+    ],
+    "files": [
+     "844x390-sj_qinglian-8.jpg",
+     "844x390-sj_qinglian-30.jpg",
+     "844x390-sj_qinglian-50.jpg",
+     "844x390-sj_qinglian-70.jpg",
+     "844x390-sj_qinglian-92.jpg"
+    ]
+   },
+   "evo_wuwo": {
+    "action": null,
+    "frames": [],
+    "files": [],
+    "note": "no cast"
+   },
+   "evo_wanjian": {
+    "action": {
+     "skill": "evo_wanjian",
+     "start": 0.1,
+     "ends": 0.55
+    },
+    "frames": [
+     "command#1",
+     "command#4",
+     "command#7",
+     "command#13",
+     "command#20"
+    ],
+    "files": [
+     "844x390-evo_wanjian-8.jpg",
+     "844x390-evo_wanjian-30.jpg",
+     "844x390-evo_wanjian-50.jpg",
+     "844x390-evo_wanjian-70.jpg",
+     "844x390-evo_wanjian-92.jpg"
+    ]
+   },
+   "evo_tiandi": {
+    "action": {
+     "skill": "evo_tiandi",
+     "start": 0.1,
+     "ends": 0.65
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#7",
+     "seal#9",
+     "seal#14"
+    ],
+    "files": [
+     "844x390-evo_tiandi-8.jpg",
+     "844x390-evo_tiandi-30.jpg",
+     "844x390-evo_tiandi-50.jpg",
+     "844x390-evo_tiandi-70.jpg",
+     "844x390-evo_tiandi-92.jpg"
+    ]
+   },
+   "flight-basic_attack": {
+    "action": {
+     "skill": "basic_attack",
+     "start": 0.1,
+     "ends": 0.30000000000000004
+    },
+    "frames": [
+     "ground#37",
+     "ground#43",
+     "ground#44",
+     "ground#46",
+     "ground#47"
+    ],
+    "files": [
+     "844x390-flight-basic_attack-8.jpg",
+     "844x390-flight-basic_attack-30.jpg",
+     "844x390-flight-basic_attack-50.jpg",
+     "844x390-flight-basic_attack-70.jpg",
+     "844x390-flight-basic_attack-92.jpg"
+    ]
+   },
+   "flight-sj_yujian": {
+    "action": null,
+    "frames": [],
+    "files": [],
+    "note": "no cast"
+   },
+   "flight-sj_jinghong": {
+    "action": {
+     "skill": "sj_jinghong",
+     "start": 0.1,
+     "ends": 0.4833333333333334
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#8",
+     "seal#9",
+     "seal#15"
+    ],
+    "files": [
+     "844x390-flight-sj_jinghong-8.jpg",
+     "844x390-flight-sj_jinghong-30.jpg",
+     "844x390-flight-sj_jinghong-50.jpg",
+     "844x390-flight-sj_jinghong-70.jpg",
+     "844x390-flight-sj_jinghong-92.jpg"
+    ]
+   },
+   "flight-sj_arc": {
+    "action": {
+     "skill": "sj_arc",
+     "start": 0.1,
+     "ends": 0.75
+    },
+    "frames": [
+     "ground#37",
+     "ground#43",
+     "ground#38",
+     "ground#47",
+     "ground#43"
+    ],
+    "files": [
+     "844x390-flight-sj_arc-8.jpg",
+     "844x390-flight-sj_arc-30.jpg",
+     "844x390-flight-sj_arc-50.jpg",
+     "844x390-flight-sj_arc-70.jpg",
+     "844x390-flight-sj_arc-92.jpg"
+    ]
+   },
+   "flight-sj_moon": {
+    "action": {
+     "skill": "sj_moon",
+     "start": 0.1,
+     "ends": 0.4666666666666667
+    },
+    "frames": [
+     "ground#37",
+     "ground#41",
+     "ground#41",
+     "ground#42",
+     "ground#47"
+    ],
+    "files": [
+     "844x390-flight-sj_moon-8.jpg",
+     "844x390-flight-sj_moon-30.jpg",
+     "844x390-flight-sj_moon-50.jpg",
+     "844x390-flight-sj_moon-70.jpg",
+     "844x390-flight-sj_moon-92.jpg"
+    ]
+   },
+   "flight-sj_moon_triple": {
+    "action": {
+     "skill": "sj_moon_triple",
+     "start": 0.1,
+     "ends": 1.1833333333333333
+    },
+    "frames": [
+     "ground#38",
+     "ground#41",
+     "ground#41",
+     "ground#35",
+     "ground#43"
+    ],
+    "files": [
+     "844x390-flight-sj_moon_triple-8.jpg",
+     "844x390-flight-sj_moon_triple-30.jpg",
+     "844x390-flight-sj_moon_triple-50.jpg",
+     "844x390-flight-sj_moon_triple-70.jpg",
+     "844x390-flight-sj_moon_triple-92.jpg"
+    ]
+   },
+   "flight-sj_cross": {
+    "action": {
+     "skill": "sj_cross",
+     "start": 0.1,
+     "ends": 0.5333333333333333
+    },
+    "frames": [
+     "ground#37",
+     "ground#40",
+     "ground#46",
+     "ground#39",
+     "ground#46"
+    ],
+    "files": [
+     "844x390-flight-sj_cross-8.jpg",
+     "844x390-flight-sj_cross-30.jpg",
+     "844x390-flight-sj_cross-50.jpg",
+     "844x390-flight-sj_cross-70.jpg",
+     "844x390-flight-sj_cross-92.jpg"
+    ]
+   },
+   "flight-sj_line": {
+    "action": {
+     "skill": "sj_line",
+     "start": 0.1,
+     "ends": 1.35
+    },
+    "frames": [
+     "ground#38",
+     "ground#41",
+     "ground#41",
+     "ground#43",
+     "ground#47"
+    ],
+    "files": [
+     "844x390-flight-sj_line-8.jpg",
+     "844x390-flight-sj_line-30.jpg",
+     "844x390-flight-sj_line-50.jpg",
+     "844x390-flight-sj_line-70.jpg",
+     "844x390-flight-sj_line-92.jpg"
+    ]
+   },
+   "flight-sj_shadow": {
+    "action": {
+     "skill": "sj_shadow",
+     "start": 0.1,
+     "ends": 0.30000000000000004
+    },
+    "frames": [
+     "seal#2",
+     "seal#8",
+     "seal#9",
+     "ground#1",
+     "ground#1"
+    ],
+    "files": [
+     "844x390-flight-sj_shadow-8.jpg",
+     "844x390-flight-sj_shadow-30.jpg",
+     "844x390-flight-sj_shadow-50.jpg",
+     "844x390-flight-sj_shadow-70.jpg",
+     "844x390-flight-sj_shadow-92.jpg"
+    ]
+   },
+   "flight-sj_sancai": {
+    "action": {
+     "skill": "sj_sancai",
+     "start": 0.1,
+     "ends": 0.4
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#8",
+     "seal#9",
+     "seal#14"
+    ],
+    "files": [
+     "844x390-flight-sj_sancai-8.jpg",
+     "844x390-flight-sj_sancai-30.jpg",
+     "844x390-flight-sj_sancai-50.jpg",
+     "844x390-flight-sj_sancai-70.jpg",
+     "844x390-flight-sj_sancai-92.jpg"
+    ]
+   },
+   "flight-sj_formation": {
+    "action": {
+     "skill": "sj_formation",
+     "start": 0.1,
+     "ends": 0.5333333333333333
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#8",
+     "seal#9",
+     "seal#13"
+    ],
+    "files": [
+     "844x390-flight-sj_formation-8.jpg",
+     "844x390-flight-sj_formation-30.jpg",
+     "844x390-flight-sj_formation-50.jpg",
+     "844x390-flight-sj_formation-70.jpg",
+     "844x390-flight-sj_formation-92.jpg"
+    ]
+   },
+   "flight-evo_sixiang": {
+    "action": {
+     "skill": "evo_sixiang",
+     "start": 0.1,
+     "ends": 0.65
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#7",
+     "seal#9",
+     "seal#14"
+    ],
+    "files": [
+     "844x390-flight-evo_sixiang-8.jpg",
+     "844x390-flight-evo_sixiang-30.jpg",
+     "844x390-flight-evo_sixiang-50.jpg",
+     "844x390-flight-evo_sixiang-70.jpg",
+     "844x390-flight-evo_sixiang-92.jpg"
+    ]
+   },
+   "flight-sj_wanjian": {
+    "action": {
+     "skill": "sj_wanjian",
+     "start": 0.1,
+     "ends": 0.35
+    },
+    "frames": [
+     "seal#2",
+     "seal#6",
+     "seal#8",
+     "seal#12",
+     "ground#1"
+    ],
+    "files": [
+     "844x390-flight-sj_wanjian-8.jpg",
+     "844x390-flight-sj_wanjian-30.jpg",
+     "844x390-flight-sj_wanjian-50.jpg",
+     "844x390-flight-sj_wanjian-70.jpg",
+     "844x390-flight-sj_wanjian-92.jpg"
+    ]
+   },
+   "flight-sj_qinglian": {
+    "action": {
+     "skill": "sj_qinglian",
+     "start": 0.1,
+     "ends": 1.3
+    },
+    "frames": [
+     "seal#1",
+     "seal#5",
+     "seal#8",
+     "seal#9",
+     "seal#15"
+    ],
+    "files": [
+     "844x390-flight-sj_qinglian-8.jpg",
+     "844x390-flight-sj_qinglian-30.jpg",
+     "844x390-flight-sj_qinglian-50.jpg",
+     "844x390-flight-sj_qinglian-70.jpg",
+     "844x390-flight-sj_qinglian-92.jpg"
+    ]
+   },
+   "flight-evo_wuwo": {
+    "action": null,
+    "frames": [],
+    "files": [],
+    "note": "no cast"
+   },
+   "flight-evo_wanjian": {
+    "action": {
+     "skill": "evo_wanjian",
+     "start": 0.1,
+     "ends": 0.55
+    },
+    "frames": [
+     "seal#1",
+     "seal#5",
+     "seal#8",
+     "seal#9",
+     "seal#14"
+    ],
+    "files": [
+     "844x390-flight-evo_wanjian-8.jpg",
+     "844x390-flight-evo_wanjian-30.jpg",
+     "844x390-flight-evo_wanjian-50.jpg",
+     "844x390-flight-evo_wanjian-70.jpg",
+     "844x390-flight-evo_wanjian-92.jpg"
+    ]
+   },
+   "flight-evo_tiandi": {
+    "action": {
+     "skill": "evo_tiandi",
+     "start": 0.1,
+     "ends": 0.65
+    },
+    "frames": [
+     "seal#1",
+     "seal#4",
+     "seal#7",
+     "seal#9",
+     "seal#14"
+    ],
+    "files": [
+     "844x390-flight-evo_tiandi-8.jpg",
+     "844x390-flight-evo_tiandi-30.jpg",
+     "844x390-flight-evo_tiandi-50.jpg",
+     "844x390-flight-evo_tiandi-70.jpg",
+     "844x390-flight-evo_tiandi-92.jpg"
+    ]
+   }
+  },
+  "errors": []
+ }
+}
