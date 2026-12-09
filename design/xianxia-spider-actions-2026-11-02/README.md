@@ -1,4 +1,6 @@
 # 低阶墨纹妖蛛行走试制 · 2026-11-02
+## 2026-12-09：恢复 death-v2（M2，0 CU）
+用户在动作盘点中回复“1.全做，M2恢复”。11-04 已验收的 111 帧图集（含 36 帧 death，18fps）原只在主目录未提交，现复制到本目录 `export/`（spider-v1.png/json、cuts.json），连同 `export.py`、`production.json`、`death-v2-request.json`、`death-v2-review.json`、付费原片 `source/death-v2-original.mp4`（10 CU，11-04 已付）和 `review/death-v2-*` 实景截图。前 75 帧与当前运行图集逐像素相同，只多出 death。安装到 `cocos-pilot/assets/resources/tower-monsters-motion/spider-v1.*` 由接入步骤完成。
 
 ## 最新：死亡动作已接入（2026-11-04）
 

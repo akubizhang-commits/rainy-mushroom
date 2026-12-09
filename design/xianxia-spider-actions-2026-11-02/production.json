@@ -1,0 +1,448 @@
+{
+  "status": "integrated_full_low_rank_action_set",
+  "team_id": "team_Ur9UBLcjfvXmu2iaNKV7cFVh",
+  "project_id": "proj_k6xCHLGuh1JrUQ7Vzo8vsZYV",
+  "project_name": "Default Project",
+  "reference_path": "design/xianxia-spider-actions-2026-11-01/review-02/reference-green.png",
+  "reference_sha256": "5011a7b65eb367f502ef93feb387b763d04b3c4ce4484015217a0d500ab804b5",
+  "reference_bytes": 400924,
+  "reference_asset_id": "asset_TJecSwsyvhMMREK5Nn4NX8CB",
+  "model_id": "model_pruna-p-video-2-pro",
+  "parameters_without_image_ids": {
+    "prompt": "Animate this exact demonic spider as a hand-painted Chinese fantasy game sprite. Fixed elevated near-frontal orthographic camera. Head faces the bottom of the frame and abdomen the top, matching the reference exactly. Exactly eight walking legs and two short mouth palps; preserve every attachment, joint, dark red marking and body proportion. Fixed body scale and ground plane. Entire abdomen and every foot remain inside the canvas with at least 10 percent margin. Flat pure green #00FF00 background. No shadows, ground, scenery, camera movement, zoom, rotation, text or effects. Continuous walking IN PLACE with coordinated alternating eight-legged steps. Subtle body bob only, no forward travel. Several consistent complete step cycles with seamless beginning and ending. No idle pause, attack or added legs.",
+    "duration": 5,
+    "resolution": "480p",
+    "mode": "cost",
+    "promptUpsampler": "off",
+    "seed": 20261102
+  },
+  "reference_binding": "Use reference_asset_id as image and lastFrameImage. Upload approved and complete. Reuse the asset; do not upload again.",
+  "recommendation_estimate_CU": 10,
+  "exact_dry_run_CU": 10,
+  "actual_generation_CU": 10,
+  "job_id": "job_U8CxhoCxpvtZnSanqr2BRsCs",
+  "upload_status": "imported",
+  "scope": "Low-rank beast spider complete move/bite/cast/hit/death set integrated; higher rank spider-lady unchanged.",
+  "archetypes": [
+    {
+      "id": "spider_normal",
+      "name": "墨纹妖蛛",
+      "rank": 1,
+      "role": "normal",
+      "form_stage": 1,
+      "art_family": "spider"
+    },
+    {
+      "id": "spider_elite",
+      "name": "赤腹毒蛛",
+      "rank": 2,
+      "role": "elite",
+      "form_stage": 1,
+      "art_family": "spider"
+    },
+    {
+      "id": "spider_boss",
+      "name": "盘丝蛛后",
+      "rank": 4,
+      "role": "boss",
+      "form_stage": 2,
+      "art_family": "spider-lady"
+    },
+    {
+      "id": "spider_elite_chixiao",
+      "name": "赤绡蛛姬",
+      "rank": 6,
+      "role": "elite",
+      "form_stage": 2,
+      "art_family": "spider-lady"
+    },
+    {
+      "id": "spider_normal_r1",
+      "name": "墨纹妖蛛",
+      "rank": 1,
+      "role": "normal",
+      "form_stage": 1,
+      "art_family": "spider"
+    },
+    {
+      "id": "spider_normal_r2",
+      "name": "墨纹妖蛛",
+      "rank": 2,
+      "role": "normal",
+      "form_stage": 1,
+      "art_family": "spider"
+    },
+    {
+      "id": "spider_normal_r6",
+      "name": "赤绡蛛姬",
+      "rank": 6,
+      "role": "normal",
+      "form_stage": 2,
+      "art_family": "spider-lady"
+    },
+    {
+      "id": "spider_elite_f1_w15_n4",
+      "name": "赤腹",
+      "rank": 2,
+      "role": "elite",
+      "form_stage": 1,
+      "art_family": "spider"
+    },
+    {
+      "id": "spider_elite_f1_w15_n5",
+      "name": "墨针",
+      "rank": 2,
+      "role": "elite",
+      "form_stage": 1,
+      "art_family": "spider"
+    },
+    {
+      "id": "spider_normal_r3",
+      "name": "墨纹妖蛛",
+      "rank": 3,
+      "role": "normal",
+      "form_stage": 1,
+      "art_family": "spider"
+    },
+    {
+      "id": "spider_elite_f3_w5_n1",
+      "name": "丝吻",
+      "rank": 3,
+      "role": "elite",
+      "form_stage": 1,
+      "art_family": "spider"
+    },
+    {
+      "id": "spider_normal_r4",
+      "name": "赤绡蛛姬",
+      "rank": 4,
+      "role": "normal",
+      "form_stage": 2,
+      "art_family": "spider-lady"
+    },
+    {
+      "id": "spider_elite_f5_w15_n4",
+      "name": "绛丝",
+      "rank": 4,
+      "role": "elite",
+      "form_stage": 2,
+      "art_family": "spider-lady"
+    },
+    {
+      "id": "spider_elite_f5_w15_n5",
+      "name": "织厄",
+      "rank": 4,
+      "role": "elite",
+      "form_stage": 2,
+      "art_family": "spider-lady"
+    }
+  ],
+  "acceptance": [
+    "Preserve exactly eight walking legs and separate mouth palps; reject fused or disappearing legs.",
+    "Fixed scale, camera, ground anchor; no per-frame recentering to hide gait drift.",
+    "Inspect all retained frames for clipping, interior alpha holes and green spill.",
+    "Use native output detail for at least256px frames; no 128px intermediate.",
+    "Search a real moving loop window; seam pixel delta must not exceed that window average adjacent-frame delta, plus visual gait review.",
+    "Preserve reference, raw video including audio, all candidates and failed versions.",
+    "No high-rank spider-lady reuse of beast movement. No combat or roster changes."
+  ],
+  "upload_authorization": "用户于2026-11-02回复“确认允许”，明确批准此参考图上传至所列Scenario项目；后续复用此asset无需再次询问。",
+  "upload_id": "upl_sZv63fL2NSS4KaHEjoNHAYC5",
+  "collection_id": "col_yYujeEZ6LRwiwU6efaJiKFwW",
+  "collection_asset_verified": true,
+  "upload_review_history": {
+    "initial_rejection_reason": "Automatic approval review requires explicit authorization to send this specific local image to the external Scenario project.",
+    "resolved_by": "explicit user approval"
+  },
+  "generation_refusal": {
+    "status": 429,
+    "name": "PlanLimitReachedError",
+    "actionName": "custom-generation",
+    "actionLimit": 50,
+    "actionValue": 50,
+    "limitScope": "team",
+    "plan": "free",
+    "trace_id": "mcpt_sJJoAPaGcJiR6V9489EsPFFd",
+    "new_job_created": false,
+    "renewal_time_verified": false
+  },
+  "ready_model_run": {
+    "team_id": "team_Ur9UBLcjfvXmu2iaNKV7cFVh",
+    "project_id": "proj_k6xCHLGuh1JrUQ7Vzo8vsZYV",
+    "model_id": "model_pruna-p-video-2-pro",
+    "wait": false,
+    "parameters": {
+      "prompt": "Animate this exact demonic spider as a hand-painted Chinese fantasy game sprite. Fixed elevated near-frontal orthographic camera. Head faces the bottom of the frame and abdomen the top, matching the reference exactly. Exactly eight walking legs and two short mouth palps; preserve every attachment, joint, dark red marking and body proportion. Fixed body scale and ground plane. Entire abdomen and every foot remain inside the canvas with at least 10 percent margin. Flat pure green #00FF00 background. No shadows, ground, scenery, camera movement, zoom, rotation, text or effects. Continuous walking IN PLACE with coordinated alternating eight-legged steps. Subtle body bob only, no forward travel. Several consistent complete step cycles with seamless beginning and ending. No idle pause, attack or added legs.",
+      "duration": 5,
+      "resolution": "480p",
+      "mode": "cost",
+      "promptUpsampler": "off",
+      "seed": 20261102,
+      "image": "asset_TJecSwsyvhMMREK5Nn4NX8CB",
+      "lastFrameImage": "asset_TJecSwsyvhMMREK5Nn4NX8CB"
+    }
+  },
+  "runs": [
+    {
+      "date": "2026-11-03",
+      "job_id": "job_U8CxhoCxpvtZnSanqr2BRsCs",
+      "quoted_CU": 10,
+      "status": "success",
+      "request": {
+        "team_id": "team_Ur9UBLcjfvXmu2iaNKV7cFVh",
+        "project_id": "proj_k6xCHLGuh1JrUQ7Vzo8vsZYV",
+        "model_id": "model_pruna-p-video-2-pro",
+        "wait": false,
+        "parameters": {
+          "prompt": "Animate this exact demonic spider as a hand-painted Chinese fantasy game sprite. Fixed elevated near-frontal orthographic camera. Head faces the bottom of the frame and abdomen the top, matching the reference exactly. Exactly eight walking legs and two short mouth palps; preserve every attachment, joint, dark red marking and body proportion. Fixed body scale and ground plane. Entire abdomen and every foot remain inside the canvas with at least 10 percent margin. Flat pure green #00FF00 background. No shadows, ground, scenery, camera movement, zoom, rotation, text or effects. Continuous walking IN PLACE with coordinated alternating eight-legged steps. Subtle body bob only, no forward travel. Several consistent complete step cycles with seamless beginning and ending. No idle pause, attack or added legs.",
+          "duration": 5,
+          "resolution": "480p",
+          "mode": "cost",
+          "promptUpsampler": "off",
+          "seed": 20261102,
+          "image": "asset_TJecSwsyvhMMREK5Nn4NX8CB",
+          "lastFrameImage": "asset_TJecSwsyvhMMREK5Nn4NX8CB"
+        }
+      },
+      "actual_CU": 10,
+      "output_asset_id": "asset_WyrqgqpYgDXcwzzksYfcbPr7",
+      "collection_asset_verified": true
+    }
+  ],
+  "output_asset_id": "asset_WyrqgqpYgDXcwzzksYfcbPr7",
+  "source_video": "source/move-v1-original.mp4",
+  "source_video_sha256": "4b4479243f521491d8b1dbfe009cc44259850ea0ff5e927f4a58cc35b8ef0ce7",
+  "source_properties": {
+    "width": 480,
+    "height": 480,
+    "frameRate": 24,
+    "nbFrames": 124,
+    "duration": 5.166667
+  },
+  "loop_review": "loop-review.json",
+  "preview": "review.html",
+  "runtime_integrated": true,
+  "walk_approval": {
+    "date": "2026-11-03",
+    "user": "步态自然，可以继续",
+    "status": "accepted"
+  },
+  "action_runs": [
+    {
+      "name": "bite-v1",
+      "request": {
+        "team_id": "team_Ur9UBLcjfvXmu2iaNKV7cFVh",
+        "project_id": "proj_k6xCHLGuh1JrUQ7Vzo8vsZYV",
+        "model_id": "model_pruna-p-video-2-pro",
+        "wait": false,
+        "parameters": {
+          "prompt": "Animate this exact demonic spider as a hand-painted Chinese fantasy game sprite. Fixed elevated near-frontal orthographic camera. Head faces the bottom of the frame and abdomen the top, matching the reference exactly. Exactly eight walking legs and two short mouth palps; preserve every attachment, joint, dark red marking and body proportion. Fixed body scale and ground plane. Entire abdomen and every foot remain inside the canvas with at least 10 percent margin. Flat pure green #00FF00 background. No shadows, ground, scenery, camera movement, zoom, rotation, text or effects. One clear attack: brace the rear legs and lift the front pair slightly as readable anticipation, then one short downward-forward strike with the front legs and snapping chelicerae, then recover fully to the reference stance. No traveling lunge, prey, web, blood or second attack.",
+          "duration": 5,
+          "resolution": "480p",
+          "mode": "cost",
+          "promptUpsampler": "off",
+          "seed": 20261103,
+          "image": "asset_TJecSwsyvhMMREK5Nn4NX8CB",
+          "lastFrameImage": "asset_TJecSwsyvhMMREK5Nn4NX8CB"
+        }
+      },
+      "status": "success",
+      "job_id": "job_GNvyT54RYcgqYYikPufQsjiP",
+      "quoted_CU": 10,
+      "output_asset_id": "asset_tM3K1btyP63RcvWaJ4EhDfrR",
+      "actual_CU": 10,
+      "collection_asset_verified": true,
+      "qa_status": "user_accepted_and_integrated_single_strike_cut",
+      "source_video": "source/bite-v1-original.mp4",
+      "source_sha256": "f78d35ed50f8e08032df6be38160352f2159b6877c9d2fcfad5641c36b7d3c5d",
+      "properties": {
+        "width": 480,
+        "height": 480,
+        "frameRate": 24,
+        "nbFrames": 124,
+        "duration": 5.166667
+      }
+    },
+    {
+      "name": "cast-v1",
+      "request": {
+        "team_id": "team_Ur9UBLcjfvXmu2iaNKV7cFVh",
+        "project_id": "proj_k6xCHLGuh1JrUQ7Vzo8vsZYV",
+        "model_id": "model_pruna-p-video-2-pro",
+        "wait": false,
+        "parameters": {
+          "prompt": "Animate this exact demonic spider as a hand-painted Chinese fantasy game sprite. Fixed elevated near-frontal orthographic camera. Head faces the bottom of the frame and abdomen the top, matching the reference exactly. Exactly eight walking legs and two short mouth palps; preserve every attachment, joint, dark red marking and body proportion. Fixed body scale and ground plane. Entire abdomen and every foot remain inside the canvas with at least 10 percent margin. Flat pure green #00FF00 background. No shadows, ground, scenery, camera movement, zoom, rotation, text or effects. One casting gesture: brace six supporting legs, lift the front pair and raise the front body and mouthparts, give one clear short release motion, then lower the forebody and return to the exact reference stance. Do not render web, poison, smoke, particles or projectiles. Feet stay on the same ground plane.",
+          "duration": 5,
+          "resolution": "480p",
+          "mode": "cost",
+          "promptUpsampler": "off",
+          "seed": 20261103,
+          "image": "asset_TJecSwsyvhMMREK5Nn4NX8CB",
+          "lastFrameImage": "asset_TJecSwsyvhMMREK5Nn4NX8CB"
+        }
+      },
+      "status": "success",
+      "job_id": "job_HUTmsZ1Pio4yTuYaG3MkkLbb",
+      "quoted_CU": 10,
+      "output_asset_id": "asset_hBR66bGkWFSbnwPK9ZjmSk3G",
+      "actual_CU": 10,
+      "collection_asset_verified": true,
+      "qa_status": "user_accepted_and_integrated",
+      "source_video": "source/cast-v1-original.mp4",
+      "source_sha256": "9678472da223128b7465e4977c1c0029e5b739048991d6604df770b787dd4d31",
+      "properties": {
+        "width": 480,
+        "height": 480,
+        "frameRate": 24,
+        "nbFrames": 124,
+        "duration": 5.166667
+      }
+    },
+    {
+      "name": "hit-v1",
+      "request": {
+        "team_id": "team_Ur9UBLcjfvXmu2iaNKV7cFVh",
+        "project_id": "proj_k6xCHLGuh1JrUQ7Vzo8vsZYV",
+        "model_id": "model_pruna-p-video-2-pro",
+        "wait": false,
+        "parameters": {
+          "prompt": "Animate this exact demonic spider as a hand-painted Chinese fantasy game sprite. Fixed elevated near-frontal orthographic camera. Head faces the bottom of the frame and abdomen the top, matching the reference exactly. Exactly eight walking legs and two short mouth palps; preserve every attachment, joint, dark red marking and body proportion. Fixed body scale and ground plane. Entire abdomen and every foot remain inside the canvas with at least 10 percent margin. Flat pure green #00FF00 background. No shadows, ground, scenery, camera movement, zoom, rotation, text or effects. One short impact reaction: body recoils subtly, supporting legs flex and front legs tuck inward slightly, then promptly regain the original stance. No displacement, attacker, blood or effects. Keep all eight legs recognizable.",
+          "duration": 5,
+          "resolution": "480p",
+          "mode": "cost",
+          "promptUpsampler": "off",
+          "seed": 20261103,
+          "image": "asset_TJecSwsyvhMMREK5Nn4NX8CB",
+          "lastFrameImage": "asset_TJecSwsyvhMMREK5Nn4NX8CB"
+        }
+      },
+      "status": "success",
+      "job_id": "job_rCQZVhv2wzTfuybNKrLsRTQF",
+      "quoted_CU": 10,
+      "output_asset_id": "asset_HjEFSWA8MtexWNvhaEzHNgyj",
+      "actual_CU": 10,
+      "collection_asset_verified": true,
+      "qa_status": "user_accepted_and_integrated",
+      "source_video": "source/hit-v1-original.mp4",
+      "source_sha256": "f3781c673c4f4a91e109b1497383f7f2e5e1cd791a021ac5201cca745d1b0b13",
+      "properties": {
+        "width": 480,
+        "height": 480,
+        "frameRate": 24,
+        "nbFrames": 124,
+        "duration": 5.166667
+      }
+    },
+    {
+      "name": "death-v1",
+      "request": {
+        "team_id": "team_Ur9UBLcjfvXmu2iaNKV7cFVh",
+        "project_id": "proj_k6xCHLGuh1JrUQ7Vzo8vsZYV",
+        "model_id": "model_pruna-p-video-2-pro",
+        "wait": false,
+        "parameters": {
+          "prompt": "Animate this exact demonic spider as a hand-painted Chinese fantasy game sprite. Fixed elevated near-frontal orthographic camera. Head faces the bottom of the frame and abdomen the top, matching the reference exactly. Exactly eight walking legs and two short mouth palps; preserve every attachment, joint, dark red marking and body proportion. Fixed body scale and ground plane. Entire abdomen and every foot remain inside the canvas with at least 10 percent margin. Flat pure green #00FF00 background. No shadows, ground, scenery, camera movement, zoom, rotation, text or effects. One death animation: the body loses support and sinks onto the ground while all eight legs fold naturally inward, the abdomen settles, and the spider remains completely still in the collapsed final pose until the end. Never return to standing. No flipping, rolling, gore or disappearance.",
+          "duration": 5,
+          "resolution": "480p",
+          "mode": "cost",
+          "promptUpsampler": "off",
+          "seed": 20261103,
+          "image": "asset_TJecSwsyvhMMREK5Nn4NX8CB"
+        }
+      },
+      "status": "success",
+      "job_id": "job_JrjJ84GwqWSLDuAnjPmNotzD",
+      "quoted_CU": 10,
+      "output_asset_id": "asset_AEuAjhXsutf9LvbFceZJT78v",
+      "actual_CU": 10,
+      "collection_asset_verified": true,
+      "qa_status": "rejected_no_clear_collapse",
+      "source_video": "source/death-v1-original.mp4",
+      "source_sha256": "258eeec324966b92bc57c4b87258aa6336b05d21687d88122c61b8b4de7e39a1",
+      "properties": {
+        "width": 480,
+        "height": 480,
+        "frameRate": 24,
+        "nbFrames": 124,
+        "duration": 5.166667
+      }
+    }
+  ],
+  "new_action_actual_CU": 40,
+  "total_successful_generation_CU": 60,
+  "death_revision": {
+    "name": "death-v2",
+    "status": "blocked_plan_limit",
+    "quoted_CU": 10,
+    "actual_CU": 0,
+    "job_id": null,
+    "seed": 20261104,
+    "reason": "PlanLimitReachedError custom-generation 50/50",
+    "trace_id": "mcpt_5iZ9WJgbjTSxLa8DjgGQ4PLd",
+    "retry_policy": "No retry or model switching to bypass limit; wait for allowance or plan change."
+  },
+  "integration": {
+    "date": "2026-11-04",
+    "approval": "效果不错，接入吧",
+    "clips": [
+      "move",
+      "bite",
+      "cast",
+      "hit",
+      "death"
+    ],
+    "runtime": "cocos-pilot/assets/resources/tower-monsters-motion/spider-v1",
+    "frameSize": 256,
+    "atlasSize": [
+      2048,
+      3584
+    ],
+    "textureMiBRGBA": 28,
+    "sourceFrameMapping": "export/cuts.json",
+    "checks": [
+      "65 tests passed",
+      "Cocos web-mobile build passed",
+      "1280x720 and 844x390: death, frontal facing, pause, real kill cleanup, M10 passed"
+    ],
+    "newScenarioCU": 0,
+    "limitations": [
+      "Front view only; no directional animation",
+      "WeChat device memory not verified"
+    ]
+  },
+  "death_revision_run": {
+    "date": "2026-11-04",
+    "job_id": "job_2DWPXN8hraPyXaUTYiqqJtN9",
+    "status": "success",
+    "quoted_CU": 10,
+    "request": {
+      "team_id": "team_Ur9UBLcjfvXmu2iaNKV7cFVh",
+      "project_id": "proj_k6xCHLGuh1JrUQ7Vzo8vsZYV",
+      "model_id": "model_pruna-p-video-2-pro",
+      "wait": false,
+      "parameters": {
+        "prompt": "A single unmistakable DEATH COLLAPSE animation of the exact reference spider, for a Chinese fantasy game sprite. Keep fixed elevated near-frontal camera, head downscreen, abdomen upscreen, same dark red markings, exactly eight legs and two short mouth palps. Solid flat #00FF00 green background. 0-1 second: standing reference pose, then all leg joints buckle. 1-3 seconds: thorax and abdomen drop fully onto the ground; all eight legs curl strongly inward underneath and around the body, feet pulled close to the body. 3-5 seconds: hold a motionless compact collapsed corpse, visibly different from the wide standing pose. The spider must finish DEAD ON THE GROUND with legs folded inward, never standing, never walking, never recovering. No rolling or flipping, no camera movement, no zoom, no change of body size, no gore, no effects or shadow. Preserve the full body and feet within the canvas.",
+        "duration": 5,
+        "resolution": "480p",
+        "mode": "cost",
+        "promptUpsampler": "off",
+        "seed": 20261104,
+        "image": "asset_TJecSwsyvhMMREK5Nn4NX8CB"
+      }
+    },
+    "output_asset_id": "asset_gjhnHwzTRFT5wL2PLRQdwsai",
+    "actual_CU": 10,
+    "source_video": "source/death-v2-original.mp4",
+    "source_sha256": "be69444527667f66afffab23b4d8b1fb98407852ea5397e7e81844da28949fd2",
+    "collection_asset_verified": true,
+    "qa_status": "user_accepted_and_integrated",
+    "properties": {
+      "width": 480,
+      "height": 480,
+      "frameRate": 24,
+      "nbFrames": 124,
+      "duration": 5.166667
+    },
+    "approval": "确认，可接入，继续下一个"
+  }
+}
