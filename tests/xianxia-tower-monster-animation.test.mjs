@@ -59,6 +59,8 @@ function setup() {
     {time,worldY:50,ai:{mode,until,attack:{id:'a1',startedAt:10,active:.4,dirX:-1,...extra}}})
   return {art,parent,requests,finish,staticImage,motionImages,draw}
 }
+// 2026-12-09 M1: standing ground forms hold the first frame of their own hit clip (move[0] without one).
+const stand=(r,data)=>r.motionFrames.get((data.clips.hit??data.clips.move).frames[0])
 function frameName(art) {
   const frame=art.actors.get('boar1')?.sprite.spriteFrame
   return [...art.motionFrames,...art.rageFrames].find(([,value])=>value===frame)?.[0] || 'static'
@@ -307,7 +309,7 @@ test('bear portraits follow form stage and preserve role sizes and ground anchor
  assert.deepEqual([...new Set(f.requests.filter(r=>r.path.startsWith('tower-monsters-motion/')).map(r=>r.path))],['tower-monsters-motion/bear-humanoid-v1']);
 });
 
-test('low-rank spider owns its atlas, phases and frontal pose; death holds frontal pose until cleanup',()=>{
+test('low-rank spider owns its atlas, phases and frontal pose; confirmed kills play the death-v2 clip',()=>{
  const f=setup(),data=JSON.parse(readFileSync(resource('spider-v1.json'),'utf8'));
  const render=(time,extra={})=>{f.art.beginFrame();return f.art.draw(f.parent,'spider1','spider',20,30,50,0,24,{time,hp:100,worldY:70,role:'normal',ai:{mode:'approach',until:0},...extra})};
  render(1);const image=f.staticImage('spider');
@@ -325,15 +327,12 @@ test('low-rank spider owns its atlas, phases and frontal pose; death holds front
  }
  render(9,{hp:90});assert.match(name(),/^hit-/);render(9.2,{hp:80});assert.equal(name(),'hit-000');
  assert.equal(actor.sprite.spriteFrame.rect.width,256);assert.equal(actor.transform.anchor.y,1-data.anchor[1]);assert.equal(actor.node.position.y,30);
- // Spider atlas has no death clip: the existing hit-000 pose on screen at death is held until cleanup.
- f.art.beginFrame();f.art.endFrame(10,new Set(['spider1']));assert.equal(spider.actors.size,1);assert.equal(name(),'hit-000');assert.equal(actor.node.scale.x,1);
- f.art.beginFrame();f.art.endFrame(10,new Set(['spider1']));assert.equal(name(),'hit-000');
- // 2026-11-27: the held corpse stays on its world point when the camera follows the player (it used to slide with the screen).
- const at={...actor.node.position};f.art.beginFrame();f.art.endFrame(10.1,new Set(['spider1']),(x,y)=>({x:x-30,y:y-40}));assert.deepEqual([actor.node.position.x,actor.node.position.y],[at.x,at.y]);
- f.art.beginFrame();f.art.endFrame(10.2,new Set(['spider1']),(x,y)=>({x:x-30-45,y:y-40+12}));assert.deepEqual([actor.node.position.x,actor.node.position.y],[at.x-45,at.y+12]);
- f.art.beginFrame();f.art.endFrame(10.4,new Set(['spider1']));assert.equal(name(),'hit-000');assert.ok(actor.sprite.color.a<255&&actor.sprite.color.a>0);assert.equal(spider.actors.size,1);
- // 2026-11-27: same .5s as the other portraits' fall-and-fade (was 1.5s).
- f.art.beginFrame();f.art.endFrame(10.5,new Set(['spider1']));assert.equal(spider.actors.size,0);
+ // 2026-12-09 M2: the user-approved (11-04) death-v2 clip plays on confirmed kills (36 frames at 18 fps, native 480 source in 256 cells).
+ const death=data.clips.death;assert.equal(death.frames.length,36);assert.equal(death.fps,18);assert.ok(spider.validMotion(data));
+ f.art.beginFrame();f.art.endFrame(10,new Set(['spider1']));assert.equal(spider.actors.size,1);assert.equal(name(),death.frames[0]);assert.equal(actor.node.scale.x,1,'frontal pose is never mirrored');assert.equal(actor.sprite.color.a,255);
+ f.art.beginFrame();f.art.endFrame(10.5,new Set(['spider1']),(x,y)=>({x:x-30,y:y-40}));assert.equal(name(),death.frames[9]);assert.deepEqual([actor.node.position.x,actor.node.position.y],[50-30,70-40],'corpse stays on its world point');
+ f.art.beginFrame();f.art.endFrame(10+35/18+.01,new Set(['spider1']));assert.equal(name(),death.frames[35]);
+ f.art.beginFrame();f.art.endFrame(10+36/18+.36,new Set(['spider1']));assert.equal(spider.actors.size,0);
  assert.equal(f.art.constructor.artFamily('spider','spider_boss'),'spider-lady');
  const png=readFileSync(resource('spider-v1.png'));assert.equal(png.readUInt32BE(16),data.width);assert.equal(png.readUInt32BE(20),data.height);assert.equal(png[25],6);assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);
  assert.deepEqual(data.damageEvents,[]);f.art.destroy();assert.equal(texture.refs,0);assert.equal(image.refs,0);
@@ -359,7 +358,7 @@ test('bat flight keeps native480 detail, pauses and falls back for undelivered c
  render(3.7,{ai:{mode:'windup',until:4.55,attack:bite},mechanic:{skillId:'M07',phase:'windup',startedAt:3.5,activatesAt:4.5,until:5}});assert.ok(data.clips.stomp.frames.map(k=>bat.motionFrames.get(k)).includes(a.sprite.spriteFrame),'2026-11-27 elite M07 plays its own stomp clip');
  const bad=copy(data);bad.clips.bite.phases.recovery=[12,9];assert.equal(bat.validMotion(bad),false);
  // 2026-11-28 hit and death clips: an idle HP drop flinches through the hit clip; a kill plays the death clip, then cleanup.
- render(3.5,{hp:90});render(3.6,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(3.8,{hp:80});assert.ok(data.clips.hit.frames.includes(pose()));render(4.1,{hp:80});assert.ok(!data.clips.hit.frames.includes(pose()));
+ render(3.5,{hp:90});render(3.6,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(3.8,{hp:80});assert.ok(data.clips.hit.frames.includes(pose()));render(4.1,{hp:80});assert.ok(data.clips.move.frames.includes(pose()),'flyers keep the wing loop while standing');
  render(4.2,{hp:80});f.art.beginFrame();f.art.endFrame(4.3,new Set(['bat1']));assert.equal(pose(),data.clips.death.frames[0]);f.art.beginFrame();f.art.endFrame(4.8,new Set(['bat1']));assert.equal(pose(),data.clips.death.frames[5]);
  f.art.beginFrame();f.art.endFrame(4.3+data.clips.death.frames.length/10+.36,new Set(['bat1']));assert.equal(bat.actors.size,0);assert.equal(f.art.constructor.artFamily('bat','bat_elite_rank4'),'bat-humanoid');
  const png=readFileSync(resource('bat-v1.png'));assert.equal(png.readUInt32BE(16),4096);assert.equal(png.readUInt32BE(20),3840);assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);f.art.destroy();assert.equal(image.refs,0);
@@ -392,7 +391,8 @@ test('crocodile movement and sweep preserve detail, timing, pause and mechanic f
  const f=setup(),data=JSON.parse(readFileSync(resource('crocodile-v1.json'),'utf8'));
  const render=(time,extra={})=>{f.art.beginFrame();return f.art.draw(f.parent,'crocodile1','crocodile',20,30,50,0,18,{time,hp:100,worldY:70,role:'boss',ai:{mode:'approach',until:0},...extra})};
  render(1);f.staticImage('crocodile');const image=f.finish('tower-monsters-motion/crocodile-v1',ImageAsset,new ImageAsset(data.width,data.height));f.finish('tower-monsters-motion/crocodile-v1',JsonAsset,new JsonAsset(data));
- closeSize(render(1),274.56);const crocodile=f.art.speciesRenderers.get('crocodile'),a=crocodile.actors.get('crocodile1');assert.equal(a.sprite.spriteFrame.rect.width,384);const frame=a.sprite.spriteFrame;render(1);assert.equal(a.sprite.spriteFrame,frame);render(1.2);assert.notEqual(a.sprite.spriteFrame,frame);assert.equal(a.node.position.y,30);
+ closeSize(render(1),274.56);const crocodile=f.art.speciesRenderers.get('crocodile'),a=crocodile.actors.get('crocodile1');assert.equal(a.sprite.spriteFrame,stand(crocodile,data),'2026-12-09 M1: standing holds hit[0] instead of treading in place');render(1.2);assert.equal(a.sprite.spriteFrame,stand(crocodile,data));
+ render(1,{moving:true});assert.equal(a.sprite.spriteFrame.rect.width,384);const frame=a.sprite.spriteFrame;render(1,{moving:true});assert.equal(a.sprite.spriteFrame,frame);render(1.2,{moving:true});assert.notEqual(a.sprite.spriteFrame,frame);assert.equal(a.node.position.y,30);
  const attack={id:'sweep1',startedAt:2,active:.18,recovery:.9,dirX:1};
  const pose=()=>[...crocodile.motionFrames].find(([,f])=>f===a.sprite.spriteFrame)?.[0];
  const phase=(time,mode,until,extra={})=>render(time,{ai:{mode,until,attack},...extra});
@@ -409,7 +409,7 @@ test('crocodile movement and sweep preserve detail, timing, pause and mechanic f
  const bad=copy(data);bad.clips.sweep.phases.active=[23,2];assert.equal(crocodile.validMotion(bad),false);
  assert.deepEqual(data.damageEvents,[]);
  // 2026-11-28 hit and death clips: an idle HP drop flinches through the hit clip; a kill plays the death clip, then cleanup.
- render(3.5,{hp:90});render(3.6,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(3.8,{hp:80});assert.ok(data.clips.hit.frames.includes(pose()));render(4.1,{hp:80});assert.ok(!data.clips.hit.frames.includes(pose()));
+ render(3.5,{hp:90});render(3.6,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(3.8,{hp:80});assert.ok(data.clips.hit.frames.includes(pose()));render(4.1,{hp:80});assert.equal(pose(),data.clips.hit.frames[0],'flinch over: back to the standing frame');
  render(4.2,{hp:80});f.art.beginFrame();f.art.endFrame(4.3,new Set(['crocodile1']));assert.equal(pose(),data.clips.death.frames[0]);f.art.beginFrame();f.art.endFrame(4.8,new Set(['crocodile1']));assert.equal(pose(),data.clips.death.frames[5]);
  f.art.beginFrame();f.art.endFrame(4.3+data.clips.death.frames.length/10+.36,new Set(['crocodile1']));assert.equal(crocodile.actors.size,0);assert.equal(f.art.constructor.artFamily('crocodile','crocodile_boss'),'crocodile-humanoid');
  const png=readFileSync(resource('crocodile-v1.png'));assert.equal(png.readUInt32BE(16),4096);assert.equal(png.readUInt32BE(20),3456);assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);f.art.destroy();assert.equal(image.refs,0);
@@ -419,7 +419,8 @@ test('crocodile movement and sweep preserve detail, timing, pause and mechanic f
  const f=setup(),data=JSON.parse(readFileSync(resource('bear-v1.json'),'utf8'));
  const render=(time,extra={})=>{f.art.beginFrame();return f.art.draw(f.parent,'bear1','bear',20,30,50,0,32,{time,hp:100,worldY:70,role:'normal',ai:{mode:'approach',until:0},...extra})};
  render(1);f.staticImage('bear');const image=f.finish('tower-monsters-motion/bear-v1',ImageAsset,new ImageAsset(data.width,data.height));f.finish('tower-monsters-motion/bear-v1',JsonAsset,new JsonAsset(data));
- assert.equal(render(1),102.4);const bear=f.art.speciesRenderers.get('bear'),a=bear.actors.get('bear1');assert.equal(a.sprite.spriteFrame.rect.width,480);const frame=a.sprite.spriteFrame;render(1);assert.equal(a.sprite.spriteFrame,frame);render(1.2);assert.notEqual(a.sprite.spriteFrame,frame);assert.equal(a.node.position.y,30);
+ assert.equal(render(1),102.4);const bear=f.art.speciesRenderers.get('bear'),a=bear.actors.get('bear1');assert.equal(a.sprite.spriteFrame,stand(bear,data),'2026-12-09 M1: standing holds hit[0] instead of treading in place');render(1.2);assert.equal(a.sprite.spriteFrame,stand(bear,data));
+ render(1,{moving:true});assert.equal(a.sprite.spriteFrame.rect.width,480);const frame=a.sprite.spriteFrame;render(1,{moving:true});assert.equal(a.sprite.spriteFrame,frame);render(1.2,{moving:true});assert.notEqual(a.sprite.spriteFrame,frame);assert.equal(a.node.position.y,30);
  render(2,{ai:{mode:'windup',until:3}});assert.equal(a.sprite.spriteFrame,bear.entries.get('bear').frame);
  render(2,{mechanic:{skillId:'M02',phase:'windup'}});assert.equal(a.sprite.spriteFrame,bear.entries.get('bear').frame);
  assert.equal(f.art.constructor.artFamily('bear','bear_boss'),'bear-humanoid');assert.equal(f.art.constructor.artFamily('bear','bear_elite'),'bear-humanoid');
@@ -438,7 +439,7 @@ test('bear slam selects phased frames, freezes when paused and keeps mechanics i
  render(3.179,'active',3.18);assert.equal(pose(),'slam-013');render(3.18,'recovery',4.08);assert.equal(pose(),'slam-014');render(4.079,'recovery',4.08);assert.equal(pose(),'slam-023');
  render(3,'active',3.18,{mechanic:{phase:'active',skillId:'M07'}});assert.equal(pose(),undefined);
  const bad=copy(data);bad.clips.slam.phases.active=[24,1];assert.equal(art.validMotion(bad),false);
- render(5);assert.ok(pose().startsWith('move-'));f.art.beginFrame();f.art.endFrame(6,new Set(['bear-slam']));f.art.beginFrame();f.art.endFrame(6.6,new Set(['bear-slam']));assert.equal(art.actors.size,1,'2026-11-29 death clip plays');f.art.beginFrame();f.art.endFrame(8.0,new Set(['bear-slam']));assert.equal(art.actors.size,0);
+ render(5);assert.equal(pose(),data.clips.hit.frames[0],'standing pose');f.art.beginFrame();f.art.endFrame(6,new Set(['bear-slam']));f.art.beginFrame();f.art.endFrame(6.6,new Set(['bear-slam']));assert.equal(art.actors.size,1,'2026-11-29 death clip plays');f.art.beginFrame();f.art.endFrame(8.0,new Set(['bear-slam']));assert.equal(art.actors.size,0);
 });
 
 test('tiger walking uses its own atlas only while moving, with static combat and higher forms isolated',()=>{
@@ -450,7 +451,7 @@ test('tiger walking uses its own atlas only while moving, with static combat and
  const png=readFileSync(resource('tiger-v1.png'));assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);assert.equal(png.readUInt32BE(16),3840);assert.equal(png.readUInt32BE(20),3168);assert.equal(png[25],6);assert.equal(Object.keys(data.frames).length,55);
  assert.equal(render(1),89.60000000000001);const tiger=f.art.speciesRenderers.get('tiger'),actor=tiger.actors.get('tiger1');const first=actor.sprite.spriteFrame;
  assert.equal(first.rect.width,480);render(1);assert.equal(actor.sprite.spriteFrame,first);render(1.3);assert.notEqual(actor.sprite.spriteFrame,first);
- render(2,{moving:false});assert.equal(actor.sprite.spriteFrame,tiger.entries.get('tiger').frame,'stationary approach must not walk in place');
+ render(2,{moving:false});assert.equal(actor.sprite.spriteFrame,stand(tiger,data),'stationary approach must not walk in place: it holds hit[0]');
  for(const mode of ['windup','active','recovery']){render(2,{ai:{mode,until:3}});assert.equal(actor.sprite.spriteFrame,tiger.entries.get('tiger').frame);render(2,{mechanic:{skillId:'M06',phase:mode}});assert.equal(actor.sprite.spriteFrame,tiger.entries.get('tiger').frame);}
  assert.equal(f.art.constructor.artFamily('tiger','tiger_boss'),'tiger-humanoid');assert.equal(f.art.constructor.artFamily('tiger','tiger_elite'),'tiger-humanoid');assert.equal(f.art.constructor.artFamily('tiger','tiger_boss_zhenyan'),'white-tiger');
  render(3);f.art.beginFrame();f.art.endFrame(4,new Set(['tiger1']));f.art.beginFrame();f.art.endFrame(4.6,new Set(['tiger1']));assert.equal(tiger.actors.size,1,'2026-11-29 death clip plays');f.art.beginFrame();f.art.endFrame(6,new Set(['tiger1']));assert.equal(tiger.actors.size,0);f.art.destroy();assert.equal(image.refs,0);
@@ -460,8 +461,8 @@ test('tiger production motion inference follows displacement and keeps higher-fo
  const f=setup(),data=JSON.parse(readFileSync(resource('tiger-v1.json'),'utf8'));
  const render=(time,x)=>{f.art.beginFrame();f.art.draw(f.parent,'tiger1','tiger',x,30,x,200,28,{time,hp:100,worldY:70,role:'normal',ai:{mode:'approach',until:0}})};
  render(1,50);f.staticImage('tiger');f.finish('tower-monsters-motion/tiger-v1',ImageAsset,new ImageAsset(data.width,data.height));f.finish('tower-monsters-motion/tiger-v1',JsonAsset,new JsonAsset(data));render(1,50);
- const r=f.art.speciesRenderers.get('tiger'),a=r.actors.get('tiger1');assert.equal(a.sprite.spriteFrame,r.entries.get('tiger').frame);
- render(1.1,55);assert.notEqual(a.sprite.spriteFrame,r.entries.get('tiger').frame);const moved=a.sprite.spriteFrame;render(1.1,55);assert.equal(a.sprite.spriteFrame,moved);render(1.2,55);assert.equal(a.sprite.spriteFrame,r.entries.get('tiger').frame);
+ const r=f.art.speciesRenderers.get('tiger'),a=r.actors.get('tiger1');assert.equal(a.sprite.spriteFrame,stand(r,data));
+ render(1.1,55);assert.notEqual(a.sprite.spriteFrame,stand(r,data));const moved=a.sprite.spriteFrame;render(1.1,55);assert.equal(a.sprite.spriteFrame,moved);render(1.2,55);assert.equal(a.sprite.spriteFrame,stand(r,data));
  f.art.destroy();const high=setup();for(const family of ['tiger-humanoid','white-tiger']){high.art.draw(high.parent,family,family,0,0,1,2,28,{time:1,moving:true,role:'boss',ai:{mode:'approach',until:0}});high.staticImage(family);}
  assert.equal(high.requests.filter(r=>r.path==='tower-monsters-motion/tiger-v1').length,0);
  assert.equal(high.requests.filter(r=>r.path==='tower-monsters-motion/tiger-humanoid-v1').length,2);
@@ -474,13 +475,13 @@ test('upright rhino walks only on displacement and preserves static attacks, mec
  const render=(time,x,extra={})=>{f.art.beginFrame();return f.art.draw(f.parent,'rhino1','rhino',x,30,x,0,42,{time,hp:100,worldY:70,role:'boss',ai:{mode:'approach',until:0},...extra})};
  render(1,100);f.staticImage('rhino');assert.ok(f.requests.some(r=>r.path==='tower-monsters-motion/rhino-v1'),'rhino must load the upright walking atlas');
  const image=f.finish('tower-monsters-motion/rhino-v1',ImageAsset,new ImageAsset(data.width,data.height));f.finish('tower-monsters-motion/rhino-v1',JsonAsset,new JsonAsset(data));
- render(1,100);const r=f.art.speciesRenderers.get('rhino'),a=r.actors.get('rhino1');assert.equal(a.sprite.spriteFrame,r.entries.get('rhino').frame);
- assert.equal(render(1.1,98),220);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);assert.equal(a.node.position.y,30);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,r.entries.get('rhino').frame);
+ render(1,100);const r=f.art.speciesRenderers.get('rhino'),a=r.actors.get('rhino1');assert.equal(a.sprite.spriteFrame,stand(r,data),'standing holds the hit clip neutral frame');
+ assert.equal(render(1.1,98),220);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);assert.equal(a.node.position.y,30);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,stand(r,data));
  const sweep=data.clips.sweep;assert.deepEqual(sweep.phases,{windup:[0,9],active:[9,3],recovery:[12,8]});
  for(const mode of ['windup','active','recovery']){render(2,90,{ai:{mode,until:3,attack:{id:'rhino-sweep',kind:'sweep',startedAt:1,active:2,recovery:2,dirX:-1}}});const [o,c]=sweep.phases[mode];assert.ok(sweep.frames.slice(o,o+c).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),'sweep '+mode);{const charge=data.clips.charge;assert.deepEqual(charge.phases,{windup:[0,9],active:[9,3],recovery:[12,8]});render(2,90,{ai:{mode,until:3,attack:{id:'rhino-charge',kind:'charge',startedAt:1,active:2,recovery:2,dirX:-1}}});const [o2,c2]=charge.phases[mode];assert.ok(charge.frames.slice(o2,o2+c2).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),'charge '+mode);}{const brace=data.clips.brace;assert.deepEqual(brace.phases,{windup:[0,3],active:[3,2],recovery:[5,4]});render(2.15,80,{mechanic:{skillId:'M20',phase:mode,chargeStarted:false,startedAt:2,until:3.2}});const [ob,cb]=mode==='active'?[0,5]:brace.phases[mode];if(mode==='active'){render(2.01,80,{mechanic:{skillId:'M20',phase:'active',chargeStarted:false,startedAt:2,until:4}});assert.equal(a.sprite.spriteFrame,r.motionFrames.get(brace.frames[0]),'M20 setup opens on the first brace frame');render(2.15,80,{mechanic:{skillId:'M20',phase:mode,chargeStarted:false,startedAt:2,until:3.2}});}assert.ok(brace.frames.slice(ob,ob+cb).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),'M20 '+mode+' plays brace before the charge');}{const stomp=data.clips.stomp;assert.deepEqual(stomp.phases,{windup:[0,6],active:[6,2],recovery:[8,8]});render(2.15,80,{mechanic:{skillId:'M07',phase:mode,startedAt:2,until:3.2}});const [o4,c4]=mode==='recovery'?[6,10]:stomp.phases[mode];if(mode==='recovery')assert.equal(a.sprite.spriteFrame,r.motionFrames.get(stomp.frames[6]),'M07 recovery opens on the impact frame');assert.ok(stomp.frames.slice(o4,o4+c4).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),'M07 '+mode+' plays the stomp phase');}{const charge=data.clips.charge,[o3,c3]=charge.phases[mode];for(const mech of [{skillId:'M06'},{skillId:'M20',chargeStarted:true}]){render(2.2,80,{mechanic:{...mech,phase:mode,startedAt:2,until:3.2}});assert.ok(charge.frames.slice(o3,o3+c3).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),mech.skillId+' '+mode+' plays the charge phase');}}}
  const pose=()=>[...r.motionFrames].find(([,v])=>v===a.sprite.spriteFrame)?.[0];
  // 2026-12-01 hit and death clips.
- render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.ok(!data.clips.hit.frames.includes(pose()));
+ render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0],'flinch over: back to the standing frame');
  render(4.2,70,{hp:80});f.art.beginFrame();f.art.endFrame(4.3,new Set(['rhino1']));assert.equal(pose(),data.clips.death.frames[0]);f.art.beginFrame();f.art.endFrame(4.8,new Set(['rhino1']));assert.equal(pose(),data.clips.death.frames[5]);
  f.art.beginFrame();f.art.endFrame(4.3+data.clips.death.frames.length/10+.36,new Set(['rhino1']));assert.equal(r.actors.size,0);f.art.destroy();assert.equal(image.refs,0);
  const png=readFileSync(resource('rhino-v1.png'));assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);assert.equal(png.readUInt32BE(16),4096);assert.equal(png.readUInt32BE(20),3712);assert.equal(png[25],6);assert.equal(Object.keys(data.frames).length,99);
@@ -492,13 +493,13 @@ test('upright yak walks only on displacement and preserves static attacks, mecha
  const render=(time,x,extra={})=>{f.art.beginFrame();return f.art.draw(f.parent,'yak1','yak',x,30,x,0,42,{time,hp:100,worldY:70,role:'boss',ai:{mode:'approach',until:0},...extra})};
  render(1,100);f.staticImage('yak');assert.ok(f.requests.some(r=>r.path==='tower-monsters-motion/yak-v1'),'yak must load the upright walking atlas');
  const image=f.finish('tower-monsters-motion/yak-v1',ImageAsset,new ImageAsset(data.width,data.height));f.finish('tower-monsters-motion/yak-v1',JsonAsset,new JsonAsset(data));
- render(1,100);const r=f.art.speciesRenderers.get('yak'),a=r.actors.get('yak1');assert.equal(a.sprite.spriteFrame,r.entries.get('yak').frame);
- assert.equal(render(1.1,98),220);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);assert.equal(a.node.position.y,30);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,r.entries.get('yak').frame);
+ render(1,100);const r=f.art.speciesRenderers.get('yak'),a=r.actors.get('yak1');assert.equal(a.sprite.spriteFrame,stand(r,data),'standing holds the hit clip neutral frame');
+ assert.equal(render(1.1,98),220);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);assert.equal(a.node.position.y,30);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,stand(r,data));
  const slam=data.clips.slam;assert.deepEqual(slam.phases,{windup:[0,9],active:[9,3],recovery:[12,8]});
  for(const mode of ['windup','active','recovery']){render(2,90,{ai:{mode,until:3,attack:{id:'yak-slam',kind:'slam',startedAt:1,active:2,recovery:2,dirX:-1}}});const [o,c]=slam.phases[mode];assert.ok(slam.frames.slice(o,o+c).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),'slam '+mode);phasedSkill(r,a,data.clips.summon,mode,render,'M05',true);phasedSkill(r,a,data.clips.channel,mode,render,'M19',true);{const roar=data.clips.roar;assert.deepEqual(roar.phases,{windup:[0,6],active:[6,2],recovery:[8,8]});render(2.15,80,{mechanic:{skillId:'M15',phase:mode,startedAt:2,until:3.2}});const [o2,c2]=mode==='recovery'?[6,10]:roar.phases[mode];if(mode==='recovery')assert.equal(a.sprite.spriteFrame,r.motionFrames.get(roar.frames[6]),'M15 recovery opens on the roar frame');assert.ok(roar.frames.slice(o2,o2+c2).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),'M15 '+mode+' plays the roar phase');}}
  const pose=()=>[...r.motionFrames].find(([,v])=>v===a.sprite.spriteFrame)?.[0];
  // 2026-12-01 hit and death clips.
- render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.ok(!data.clips.hit.frames.includes(pose()));
+ render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0],'flinch over: back to the standing frame');
  render(4.2,70,{hp:80});f.art.beginFrame();f.art.endFrame(4.3,new Set(['yak1']));assert.equal(pose(),data.clips.death.frames[0]);f.art.beginFrame();f.art.endFrame(4.8,new Set(['yak1']));assert.equal(pose(),data.clips.death.frames[5]);
  f.art.beginFrame();f.art.endFrame(4.3+data.clips.death.frames.length/10+.36,new Set(['yak1']));assert.equal(r.actors.size,0);f.art.destroy();assert.equal(image.refs,0);
  const png=readFileSync(resource('yak-v1.png'));assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);assert.equal(png.readUInt32BE(16),4096);assert.equal(png.readUInt32BE(20),3840);assert.equal(png[25],6);assert.equal(Object.keys(data.frames).length,100);
@@ -514,7 +515,7 @@ test('low tiger sweep follows combat phases with constant body scale and feet, l
  }
  for(const phase of ['windup','active','recovery']){render(11,'active',{mechanic:{skillId:'M06',phase}});assert.equal(name(),'static');}
  render(12.1,'approach',{moving:true});assert.match(name(),/^move-/);assert.equal(a.transform.contentSize.width,89.60000000000001);assert.equal(a.transform.anchor.y,1-data.anchor[1]);
- render(12.2,'approach',{moving:false});assert.equal(name(),'static');f.art.beginFrame();f.art.endFrame(13,new Set(['claw']));f.art.beginFrame();f.art.endFrame(13.6,new Set(['claw']));assert.equal(r.actors.size,1,'2026-11-29 death clip plays');f.art.beginFrame();f.art.endFrame(15.0,new Set(['claw']));assert.equal(r.actors.size,0);f.art.destroy();assert.equal(image.refs,0);
+ render(12.2,'approach',{moving:false});assert.equal(name(),'hit-000','standing pose');f.art.beginFrame();f.art.endFrame(13,new Set(['claw']));f.art.beginFrame();f.art.endFrame(13.6,new Set(['claw']));assert.equal(r.actors.size,1,'2026-11-29 death clip plays');f.art.beginFrame();f.art.endFrame(15.0,new Set(['claw']));assert.equal(r.actors.size,0);f.art.destroy();assert.equal(image.refs,0);
 });
 
 test('upright wolf walks only on displacement with independent movement and static combat',()=>{
@@ -522,8 +523,8 @@ test('upright wolf walks only on displacement with independent movement and stat
  const render=(time,x,extra={})=>{f.art.beginFrame();return f.art.draw(f.parent,'wolf-humanoid1','wolf-humanoid',x,30,x,0,42,{time,hp:100,worldY:70,role:'normal',ai:{mode:'approach',until:0},...extra})};
  render(1,100);f.staticImage('wolf-humanoid');assert.ok(f.requests.some(r=>r.path==='tower-monsters-motion/wolf-humanoid-v1'),'wolf-humanoid must load the upright walking atlas');
  const image=f.finish('tower-monsters-motion/wolf-humanoid-v1',ImageAsset,new ImageAsset(data.width,data.height));f.finish('tower-monsters-motion/wolf-humanoid-v1',JsonAsset,new JsonAsset(data));
- render(1,100);const r=f.art.speciesRenderers.get('wolf-humanoid'),a=r.actors.get('wolf-humanoid1');assert.equal(a.sprite.spriteFrame,r.entries.get('wolf-humanoid').frame);
- closeSize(render(1.1,98),78.60194174757282);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,480);assert.equal(a.node.position.y,30);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,r.entries.get('wolf-humanoid').frame);
+ render(1,100);const r=f.art.speciesRenderers.get('wolf-humanoid'),a=r.actors.get('wolf-humanoid1');assert.equal(a.sprite.spriteFrame,stand(r,data),'standing holds the hit clip neutral frame');
+ closeSize(render(1.1,98),78.60194174757282);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,480);assert.equal(a.node.position.y,30);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,stand(r,data));
  const clip=data.clips.sweep;assert.deepEqual(clip.phases,{windup:[0,9],active:[9,3],recovery:[12,8]});for(const kind of ['sweep','bite'])for(const mode of ['windup','active','recovery']){render(2,90,{ai:{mode,until:3,attack:{id:'wolf-humanoid-'+kind,kind,startedAt:1,active:2,recovery:2,dirX:-1}}});const [o,c]=clip.phases[mode];const names=clip.frames.slice(o,o+c).map(k=>r.motionFrames.get(k));assert.ok(names.includes(a.sprite.spriteFrame),kind+' '+mode+' plays its attack phase');}for(const mode of ['windup','active','recovery'])phasedSkill(r,a,data.clips.howl,mode,render,'M05',true);
  render(3,70);f.art.beginFrame();f.art.endFrame(4,new Set(['wolf-humanoid1']));f.art.beginFrame();f.art.endFrame(4.6,new Set(['wolf-humanoid1']));assert.equal(r.actors.size,1,'2026-11-29 death clip plays');f.art.beginFrame();f.art.endFrame(6.0,new Set(['wolf-humanoid1']));assert.equal(r.actors.size,0);f.art.destroy();assert.equal(image.refs,0);
  const png=readFileSync(resource('wolf-humanoid-v1.png'));assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);assert.equal(png.readUInt32BE(16),3840);assert.equal(png.readUInt32BE(20),3936);assert.equal(png[25],6);assert.equal(Object.keys(data.frames).length,72);
@@ -535,12 +536,12 @@ test('upright tiger walks only on displacement with independent movement and sta
  const render=(time,x,extra={})=>{f.art.beginFrame();return f.art.draw(f.parent,'tiger-humanoid1','tiger-humanoid',x,30,x,0,42,{time,hp:100,worldY:70,role:'normal',ai:{mode:'approach',until:0},...extra})};
  render(1,100);f.staticImage('tiger-humanoid');assert.ok(f.requests.some(r=>r.path==='tower-monsters-motion/tiger-humanoid-v1'),'tiger-humanoid must load the upright walking atlas');
  const image=f.finish('tower-monsters-motion/tiger-humanoid-v1',ImageAsset,new ImageAsset(data.width,data.height));f.finish('tower-monsters-motion/tiger-humanoid-v1',JsonAsset,new JsonAsset(data));
- render(1,100);const r=f.art.speciesRenderers.get('tiger-humanoid'),a=r.actors.get('tiger-humanoid1');assert.equal(a.sprite.spriteFrame,r.entries.get('tiger-humanoid').frame);
- closeSize(render(1.1,98),100.03883495145631);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,480);assert.equal(a.node.position.y,30);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,r.entries.get('tiger-humanoid').frame);
+ render(1,100);const r=f.art.speciesRenderers.get('tiger-humanoid'),a=r.actors.get('tiger-humanoid1');assert.equal(a.sprite.spriteFrame,stand(r,data),'standing holds the hit clip neutral frame');
+ closeSize(render(1.1,98),100.03883495145631);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,480);assert.equal(a.node.position.y,30);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,stand(r,data));
  const clip=data.clips.sweep;assert.deepEqual(clip.phases,{windup:[0,9],active:[9,3],recovery:[12,8]});for(const kind of ['sweep','bite'])for(const mode of ['windup','active','recovery']){render(2,90,{ai:{mode,until:3,attack:{id:'tiger-humanoid-'+kind,kind,startedAt:1,active:2,recovery:2,dirX:-1}}});const [o,c]=clip.phases[mode];const names=clip.frames.slice(o,o+c).map(k=>r.motionFrames.get(k));assert.ok(names.includes(a.sprite.spriteFrame),kind+' '+mode+' plays its attack phase');}for(const mode of ['windup','active','recovery']){for(const skillId of ['M06','M03']){render(2.1,80,{mechanic:{skillId,phase:mode}});assert.equal(a.sprite.spriteFrame,r.entries.get('tiger-humanoid').frame);}phasedSkill(r,a,data.clips.stomp,mode,render,'M07',true);}
  const pose=()=>[...r.motionFrames].find(([,v])=>v===a.sprite.spriteFrame)?.[0];
  // 2026-11-30 hit and death clips.
- render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.ok(!data.clips.hit.frames.includes(pose()));
+ render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0],'flinch over: back to the standing frame');
  render(4.2,70,{hp:80});f.art.beginFrame();f.art.endFrame(4.3,new Set(['tiger-humanoid1']));assert.equal(pose(),data.clips.death.frames[0]);f.art.beginFrame();f.art.endFrame(4.8,new Set(['tiger-humanoid1']));assert.equal(pose(),data.clips.death.frames[5]);
  f.art.beginFrame();f.art.endFrame(4.3+data.clips.death.frames.length/10+.36,new Set(['tiger-humanoid1']));assert.equal(r.actors.size,0);f.art.destroy();assert.equal(image.refs,0);
  const png=readFileSync(resource('tiger-humanoid-v1.png'));assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);assert.equal(png.readUInt32BE(16),3840);assert.equal(png.readUInt32BE(20),3936);assert.equal(png[25],6);assert.equal(Object.keys(data.frames).length,73);
@@ -551,12 +552,12 @@ test('upright falcon walks only on displacement with independent movement and st
  const render=(time,x,extra={})=>{f.art.beginFrame();return f.art.draw(f.parent,'falcon-humanoid1','falcon-humanoid',x,30,x,0,42,{time,hp:100,worldY:70,role:'normal',ai:{mode:'approach',until:0},...extra})};
  render(1,100);f.staticImage('falcon-humanoid');assert.ok(f.requests.some(r=>r.path==='tower-monsters-motion/falcon-humanoid-v1'),'falcon-humanoid must load the upright walking atlas');
  const image=f.finish('tower-monsters-motion/falcon-humanoid-v1',ImageAsset,new ImageAsset(data.width,data.height));f.finish('tower-monsters-motion/falcon-humanoid-v1',JsonAsset,new JsonAsset(data));
- render(1,100);const r=f.art.speciesRenderers.get('falcon-humanoid'),a=r.actors.get('falcon-humanoid1');assert.equal(a.sprite.spriteFrame,r.entries.get('falcon-humanoid').frame);
- closeSize(render(1.1,98),91.70731707317073);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);assert.equal(a.node.position.y,30);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,r.entries.get('falcon-humanoid').frame);
+ render(1,100);const r=f.art.speciesRenderers.get('falcon-humanoid'),a=r.actors.get('falcon-humanoid1');assert.equal(a.sprite.spriteFrame,stand(r,data),'standing holds the hit clip neutral frame');
+ closeSize(render(1.1,98),91.70731707317073);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);assert.equal(a.node.position.y,30);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,stand(r,data));
  const clip=data.clips.sweep;assert.deepEqual(clip.phases,{windup:[0,9],active:[9,3],recovery:[12,8]});for(const kind of ['bite'])for(const mode of ['windup','active','recovery']){render(2,90,{ai:{mode,until:3,attack:{id:'falcon-humanoid-'+kind,kind,startedAt:1,active:2,recovery:2,dirX:-1}}});const [o,c]=clip.phases[mode];const names=clip.frames.slice(o,o+c).map(k=>r.motionFrames.get(k));assert.ok(names.includes(a.sprite.spriteFrame),kind+' '+mode+' plays its attack phase');}{const sh=data.clips.shot;assert.deepEqual(sh.phases,{windup:[0,9],active:[9,3],recovery:[12,8]});for(const mode of ['windup','active','recovery']){render(2,90,{ai:{mode,until:3,attack:{id:'falcon-humanoid-shot',kind:'shot',startedAt:1,active:.1,recovery:.7,dirX:-1}}});const [o,c]=sh.phases[mode];assert.ok(sh.frames.slice(o,o+c).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),'2026-11-24 feather shot '+mode+' plays the shot clip');}}for(const mode of ['windup','active','recovery']){phasedSkill(r,a,data.clips.stomp,mode,render,'M07',true);for(const skillId of ['M11']){render(2.1,80,{mechanic:{skillId,phase:mode}});assert.equal(a.sprite.spriteFrame,r.entries.get('falcon-humanoid').frame);} /* 2026-11-13: falcon M07 stomp disabled (oversized, cut wing) */}
  const pose=()=>[...r.motionFrames].find(([,v])=>v===a.sprite.spriteFrame)?.[0];
  // 2026-11-30 hit and death clips.
- render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.ok(!data.clips.hit.frames.includes(pose()));
+ render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0],'flinch over: back to the standing frame');
  render(4.2,70,{hp:80});f.art.beginFrame();f.art.endFrame(4.3,new Set(['falcon-humanoid1']));assert.equal(pose(),data.clips.death.frames[0]);f.art.beginFrame();f.art.endFrame(4.8,new Set(['falcon-humanoid1']));assert.equal(pose(),data.clips.death.frames[5]);
  f.art.beginFrame();f.art.endFrame(4.3+data.clips.death.frames.length/10+.36,new Set(['falcon-humanoid1']));assert.equal(r.actors.size,0);f.art.destroy();assert.equal(image.refs,0);
  const png=readFileSync(resource('falcon-humanoid-v1.png'));assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);assert.equal(png.readUInt32BE(16),4096);assert.equal(png.readUInt32BE(20),3840);assert.equal(png[25],6);assert.equal(Object.keys(data.frames).length,92);
@@ -567,10 +568,10 @@ test('low-rank snake slithers only on displacement; shots and mechanics keep the
  const render=(time,x,extra={})=>{f.art.beginFrame();return f.art.draw(f.parent,'snake1','snake',x,30,x,0,24,{time,hp:100,worldY:70,role:'normal',ai:{mode:'approach',until:0},...extra})};
  render(1,100);f.staticImage('snake');assert.ok(f.requests.some(r=>r.path==='tower-monsters-motion/snake-v1'));
  const image=f.finish('tower-monsters-motion/snake-v1',ImageAsset,new ImageAsset(data.width,data.height));f.finish('tower-monsters-motion/snake-v1',JsonAsset,new JsonAsset(data));
- const r=f.art.speciesRenderers.get('snake');render(1,100);const a=r.actors.get('snake1');assert.equal(a.sprite.spriteFrame,r.entries.get('snake').frame);
- const staticSize=a.transform.contentSize.width;render(1.1,98);const frame=a.sprite.spriteFrame;assert.notEqual(frame,r.entries.get('snake').frame);assert.equal(frame.rect.width,384);
+ const r=f.art.speciesRenderers.get('snake');render(1,100);const a=r.actors.get('snake1');assert.equal(a.sprite.spriteFrame,stand(r,data));
+ const staticSize=f.art.constructor.bodySize('snake','normal',24,undefined);render(1.1,98);const frame=a.sprite.spriteFrame;assert.notEqual(frame,stand(r,data));assert.equal(frame.rect.width,384);
  closeSize(a.transform.contentSize.width,staticSize*data.frames['move-000'].displayScale);assert.equal(a.node.position.y,30);
- render(1.5,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.6,96);assert.equal(a.sprite.spriteFrame,r.entries.get('snake').frame);
+ render(1.5,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.6,96);assert.equal(a.sprite.spriteFrame,stand(r,data));
  for(const mode of ['windup','active','recovery']){render(2,90,{ai:{mode,until:3,attack:{id:'snake-shot',kind:'shot',startedAt:1,active:.1,recovery:.7,dirX:-1}}});const sh=data.clips.shot,[so,sc]=sh.phases[mode];assert.ok(sh.frames.slice(so,so+sc).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),'snake shot '+mode);}const bite=data.clips.bite;assert.deepEqual(bite.phases,{windup:[0,9],active:[9,3],recovery:[12,8]});for(const mode of ['windup','active','recovery']){render(2,90,{ai:{mode,until:3,attack:{id:'snake-bite',kind:'bite',startedAt:1,active:2,recovery:2,dirX:-1}}});const [o,c]=bite.phases[mode];assert.ok(bite.frames.slice(o,o+c).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),'snake bite '+mode);assert.equal(a.sprite.spriteFrame.rect.width,480);}
  render(3,70);f.art.beginFrame();f.art.endFrame(4,new Set(['snake1']));f.art.beginFrame();f.art.endFrame(4.6,new Set(['snake1']));assert.equal(r.actors.size,1,'2026-11-29 death clip plays');f.art.beginFrame();f.art.endFrame(6.0,new Set(['snake1']));assert.equal(r.actors.size,0);f.art.destroy();assert.equal(image.refs,0);
  const png=readFileSync(resource('snake-v1.png'));assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);assert.equal(png.readUInt32BE(16),3840);assert.equal(png.readUInt32BE(20),4000);assert.equal(png[25],6);assert.equal(Object.keys(data.frames).length,93);
@@ -582,12 +583,12 @@ test('upright bear walks only on displacement with independent movement and stat
  render(1,100);f.staticImage('bear-humanoid');assert.ok(f.requests.some(r=>r.path==='tower-monsters-motion/bear-humanoid-v1'),'bear-humanoid must load the upright walking atlas');
  assert.equal(f.requests.filter(r=>r.path==='tower-monsters-motion/bear-v1').length,0,'low-rank bear slam must not be reused for the upright form');
  const image=f.finish('tower-monsters-motion/bear-humanoid-v1',ImageAsset,new ImageAsset(data.width,data.height));f.finish('tower-monsters-motion/bear-humanoid-v1',JsonAsset,new JsonAsset(data));
- render(1,100);const r=f.art.speciesRenderers.get('bear-humanoid'),a=r.actors.get('bear-humanoid1');assert.equal(a.sprite.spriteFrame,r.entries.get('bear-humanoid').frame);
- closeSize(render(1.1,98),102.4*231/206);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);assert.equal(a.node.position.y,30);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,r.entries.get('bear-humanoid').frame);
+ render(1,100);const r=f.art.speciesRenderers.get('bear-humanoid'),a=r.actors.get('bear-humanoid1');assert.equal(a.sprite.spriteFrame,stand(r,data),'standing holds the hit clip neutral frame');
+ closeSize(render(1.1,98),102.4*231/206);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);assert.equal(a.node.position.y,30);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,stand(r,data));
  const slam=data.clips.slam;assert.deepEqual(slam.phases,{windup:[0,9],active:[9,3],recovery:[12,8]});for(const mode of ['windup','active','recovery']){for(const kind of ['bite','slam']){render(2,90,{ai:{mode,until:3,attack:{id:'bear-humanoid-'+kind,kind,startedAt:1,active:2,recovery:2,dirX:-1}}});const [o,c]=slam.phases[mode];assert.ok(slam.frames.slice(o,o+c).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),kind+' '+mode+' plays the slam phase');}phasedSkill(r,a,data.clips.enrage,mode,render,'M02',true);for(const [skillId,name] of [['M07','stomp'],['M04','guard'],['M09','heave']]){const clip=data.clips[name];assert.deepEqual(clip.phases,name==='heave'?{windup:[0,4],active:[4,2],recovery:[6,6]}:{windup:[0,6],active:[6,2],recovery:[8,8]});render(2.15,80,{mechanic:{skillId,phase:mode,startedAt:2,until:3.2}});const [o2,c2]=['M07','M09'].includes(skillId)&&mode==='recovery'?[clip.phases.active[0],clip.phases.active[1]+clip.phases.recovery[1]]:clip.phases[mode];assert.ok(clip.frames.slice(o2,o2+c2).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),skillId+' '+mode+' plays the '+name+' phase');}}
  const pose=()=>[...r.motionFrames].find(([,v])=>v===a.sprite.spriteFrame)?.[0];
  // 2026-11-30 hit and death clips.
- render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.ok(!data.clips.hit.frames.includes(pose()));
+ render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0],'flinch over: back to the standing frame');
  render(4.2,70,{hp:80});f.art.beginFrame();f.art.endFrame(4.3,new Set(['bear-humanoid1']));assert.equal(pose(),data.clips.death.frames[0]);f.art.beginFrame();f.art.endFrame(4.8,new Set(['bear-humanoid1']));assert.equal(pose(),data.clips.death.frames[5]);
  f.art.beginFrame();f.art.endFrame(4.3+data.clips.death.frames.length/10+.36,new Set(['bear-humanoid1']));assert.equal(r.actors.size,0);f.art.destroy();assert.equal(image.refs,0);
  const png=readFileSync(resource('bear-humanoid-v1.png'));assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);assert.equal(png.readUInt32BE(16),4096);assert.equal(png.readUInt32BE(20),4096);assert.equal(png[25],6);assert.equal(Object.keys(data.frames).length,114);
@@ -598,13 +599,13 @@ test('upright boar walks only on displacement with independent movement and stat
  const render=(time,x,extra={})=>{f.art.beginFrame();return f.art.draw(f.parent,'boar-humanoid1','boar-humanoid',x,30,x,0,42,{time,hp:100,worldY:70,role:'normal',ai:{mode:'approach',until:0},...extra})};
  render(1,100);f.staticImage('boar-humanoid');assert.ok(f.requests.some(r=>r.path==='tower-monsters-motion/boar-humanoid-v1'),'boar-humanoid must load the upright walking atlas');
  const image=f.finish('tower-monsters-motion/boar-humanoid-v1',ImageAsset,new ImageAsset(data.width,data.height));f.finish('tower-monsters-motion/boar-humanoid-v1',JsonAsset,new JsonAsset(data));
- render(1,100);const r=f.art.speciesRenderers.get('boar-humanoid'),a=r.actors.get('boar-humanoid1');assert.equal(a.sprite.spriteFrame,r.entries.get('boar-humanoid').frame);
- render(1.1,98);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,480);assert.equal(a.node.position.y,30);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,r.entries.get('boar-humanoid').frame);
+ render(1,100);const r=f.art.speciesRenderers.get('boar-humanoid'),a=r.actors.get('boar-humanoid1');assert.equal(a.sprite.spriteFrame,stand(r,data),'standing holds the hit clip neutral frame');
+ render(1.1,98);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,480);assert.equal(a.node.position.y,30);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,stand(r,data));
  const bite=data.clips.bite;assert.deepEqual(bite.phases,{windup:[0,9],active:[9,3],recovery:[12,8]});
  for(const mode of ['windup','active','recovery']){render(2,90,{ai:{mode,until:3,attack:{id:'boar-humanoid-bite',kind:'bite',startedAt:1,active:2,recovery:2,dirX:-1}}});const [o,c]=bite.phases[mode];assert.ok(bite.frames.slice(o,o+c).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),'bite '+mode+' plays the tusk bite phase');{const charge=data.clips.charge;assert.deepEqual(charge.phases,{windup:[0,9],active:[9,3],recovery:[12,8]});render(2,90,{ai:{mode,until:3,attack:{id:'boar-humanoid-charge',kind:'charge',startedAt:1,active:2,recovery:2,dirX:-1}}});const [o2,c2]=charge.phases[mode];assert.ok(charge.frames.slice(o2,o2+c2).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),'charge '+mode+' plays the charge phase');}for(const skillId of ['M06']){render(2.1,80,{mechanic:{skillId,phase:mode}});assert.equal(a.sprite.spriteFrame,r.entries.get('boar-humanoid').frame);}}
  const pose=()=>[...r.motionFrames].find(([,v])=>v===a.sprite.spriteFrame)?.[0];
  // 2026-11-28 hit and death clips.
- render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.ok(!data.clips.hit.frames.includes(pose()));
+ render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0],'flinch over: back to the standing frame');
  render(4.2,70,{hp:80});f.art.beginFrame();f.art.endFrame(4.3,new Set(['boar-humanoid1']));assert.equal(pose(),data.clips.death.frames[0]);f.art.beginFrame();f.art.endFrame(4.8,new Set(['boar-humanoid1']));assert.equal(pose(),data.clips.death.frames[5]);
  f.art.beginFrame();f.art.endFrame(4.3+data.clips.death.frames.length/10+.36,new Set(['boar-humanoid1']));assert.equal(r.actors.size,0);f.art.destroy();assert.equal(image.refs,0);
  const png=readFileSync(resource('boar-humanoid-v1.png'));assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);assert.equal(png.readUInt32BE(16),3840);assert.equal(png.readUInt32BE(20),4000);assert.equal(png[25],6);assert.equal(Object.keys(data.frames).length,76);
@@ -615,15 +616,15 @@ test('upright crocodile walks only on displacement with independent movement and
  const render=(time,x,extra={})=>{f.art.beginFrame();return f.art.draw(f.parent,'crocodile-humanoid1','crocodile-humanoid',x,30,x,0,42,{time,hp:100,worldY:70,role:'normal',ai:{mode:'approach',until:0},...extra})};
  render(1,100);f.staticImage('crocodile-humanoid');assert.ok(f.requests.some(r=>r.path==='tower-monsters-motion/crocodile-humanoid-v1'),'crocodile-humanoid must load the upright walking atlas');
  const image=f.finish('tower-monsters-motion/crocodile-humanoid-v1',ImageAsset,new ImageAsset(data.width,data.height));f.finish('tower-monsters-motion/crocodile-humanoid-v1',JsonAsset,new JsonAsset(data));
- render(1,100);const r=f.art.speciesRenderers.get('crocodile-humanoid'),a=r.actors.get('crocodile-humanoid1');assert.equal(a.sprite.spriteFrame,r.entries.get('crocodile-humanoid').frame);
- render(1.1,98);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,r.entries.get('crocodile-humanoid').frame);
+ render(1,100);const r=f.art.speciesRenderers.get('crocodile-humanoid'),a=r.actors.get('crocodile-humanoid1');assert.equal(a.sprite.spriteFrame,stand(r,data),'standing holds the hit clip neutral frame');
+ render(1.1,98);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,stand(r,data));
  for(const mode of ['windup','active','recovery']){for(const kind of ['sweep','bite']){render(2,90,{ai:{mode,until:3,attack:{id:'crocodile-humanoid-'+kind,kind,startedAt:1,active:.2,recovery:.9,dirX:-1}}});const sw=data.clips.sweep,[o,c]=sw.phases[mode];assert.ok(sw.frames.slice(o,o+c).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),kind+' '+mode+' plays the sweep phase');}phasedSkill(r,a,data.clips.tail,mode,render,'M08',true);for(const skillId of []){render(2.1,80,{mechanic:{skillId,phase:mode}});assert.equal(a.sprite.spriteFrame,r.entries.get('crocodile-humanoid').frame);}phasedSkill(r,a,data.clips.cast,mode,render,'M12',false);phasedSkill(r,a,data.clips.enrage,mode,render,'M02',true);}
  const pose=()=>[...r.motionFrames].find(([,v])=>v===a.sprite.spriteFrame)?.[0];
  // 2026-12-02 hit and death clips.
- render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.ok(!data.clips.hit.frames.includes(pose()));
+ render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0],'flinch over: back to the standing frame');
  render(4.2,70,{hp:80});f.art.beginFrame();f.art.endFrame(4.3,new Set(['crocodile-humanoid1']));assert.equal(pose(),data.clips.death.frames[0]);f.art.beginFrame();f.art.endFrame(4.8,new Set(['crocodile-humanoid1']));assert.equal(pose(),data.clips.death.frames[5]);
  f.art.beginFrame();f.art.endFrame(4.3+data.clips.death.frames.length/10+.36,new Set(['crocodile-humanoid1']));assert.equal(r.actors.size,0);f.art.destroy();assert.equal(image.refs,0);
- const png=readFileSync(resource('crocodile-humanoid-v1.png'));assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);assert.equal(png.readUInt32BE(16),4096);assert.equal(png.readUInt32BE(20),3776);assert.equal(png[25],6);assert.equal(Object.keys(data.frames).length,103);
+ const png=readFileSync(resource('crocodile-humanoid-v1.png'));assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);assert.equal(png.readUInt32BE(16),4096);assert.equal(png.readUInt32BE(20),3872,'2026-12-09 M6: tail 416 / death 352 cells');assert.equal(png[25],6);assert.equal(Object.keys(data.frames).length,103);
 });
 
 test('rank-five serpent queen walks only on displacement with independent movement and static combat',()=>{
@@ -631,12 +632,12 @@ test('rank-five serpent queen walks only on displacement with independent moveme
  const render=(time,x,extra={})=>{f.art.beginFrame();return f.art.draw(f.parent,'snake-lady1','snake-lady',x,30,x,0,42,{time,hp:100,worldY:70,role:'boss',ai:{mode:'approach',until:0},...extra})};
  render(1,100);f.staticImage('snake-lady');assert.ok(f.requests.some(r=>r.path==='tower-monsters-motion/snake-lady-v1'),'snake-lady must load the upright walking atlas');
  const image=f.finish('tower-monsters-motion/snake-lady-v1',ImageAsset,new ImageAsset(data.width,data.height));f.finish('tower-monsters-motion/snake-lady-v1',JsonAsset,new JsonAsset(data));
- render(1,100);const r=f.art.speciesRenderers.get('snake-lady'),a=r.actors.get('snake-lady1');assert.equal(a.sprite.spriteFrame,r.entries.get('snake-lady').frame);
- render(1.1,98);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,r.entries.get('snake-lady').frame);
+ render(1,100);const r=f.art.speciesRenderers.get('snake-lady'),a=r.actors.get('snake-lady1');assert.equal(a.sprite.spriteFrame,stand(r,data),'standing holds the hit clip neutral frame');
+ render(1.1,98);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,stand(r,data));
  for(const mode of ['windup','active','recovery']){{render(2,90,{ai:{mode,until:3,attack:{id:'snake-lady-shot',kind:'shot',startedAt:1,active:.2,recovery:.7,dirX:-1}}});const sh=data.clips.shot,[o,c]=sh.phases[mode];assert.ok(sh.frames.slice(o,o+c).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),'shot '+mode+' plays the shot phase');}phasedSkill(r,a,data.clips.heal,mode,render,'M03',false);phasedSkill(r,a,data.clips.breath,mode,render,'M16',false);phasedSkill(r,a,data.clips.cast,mode,render,'M11',true);}
  const pose=()=>[...r.motionFrames].find(([,v])=>v===a.sprite.spriteFrame)?.[0];
  // 2026-12-01 hit and death clips.
- render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.ok(!data.clips.hit.frames.includes(pose()));
+ render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0],'flinch over: back to the standing frame');
  render(4.2,70,{hp:80});f.art.beginFrame();f.art.endFrame(4.3,new Set(['snake-lady1']));assert.equal(pose(),data.clips.death.frames[0]);f.art.beginFrame();f.art.endFrame(4.8,new Set(['snake-lady1']));assert.equal(pose(),data.clips.death.frames[5]);
  f.art.beginFrame();f.art.endFrame(4.3+data.clips.death.frames.length/10+.36,new Set(['snake-lady1']));assert.equal(r.actors.size,0);f.art.destroy();assert.equal(image.refs,0);
  const png=readFileSync(resource('snake-lady-v1.png'));assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);assert.equal(png.readUInt32BE(16),4096);assert.equal(png.readUInt32BE(20),3968);assert.equal(png[25],6);assert.equal(Object.keys(data.frames).length,146);
@@ -647,12 +648,12 @@ test('rank-six spider lady walks only on displacement with independent movement 
  const render=(time,x,extra={})=>{f.art.beginFrame();return f.art.draw(f.parent,'spider-lady1','spider-lady',x,30,x,0,42,{time,hp:100,worldY:70,role:'normal',ai:{mode:'approach',until:0},...extra})};
  render(1,100);f.staticImage('spider-lady');assert.ok(f.requests.some(r=>r.path==='tower-monsters-motion/spider-lady-v1'),'spider-lady must load the upright walking atlas');
  const image=f.finish('tower-monsters-motion/spider-lady-v1',ImageAsset,new ImageAsset(data.width,data.height));f.finish('tower-monsters-motion/spider-lady-v1',JsonAsset,new JsonAsset(data));
- render(1,100);const r=f.art.speciesRenderers.get('spider-lady'),a=r.actors.get('spider-lady1');assert.equal(a.sprite.spriteFrame,r.entries.get('spider-lady').frame);
- render(1.1,98);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,r.entries.get('spider-lady').frame);
+ render(1,100);const r=f.art.speciesRenderers.get('spider-lady'),a=r.actors.get('spider-lady1');assert.equal(a.sprite.spriteFrame,stand(r,data),'standing holds the hit clip neutral frame');
+ render(1.1,98);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,stand(r,data));
  for(const mode of ['windup','active','recovery']){{render(2,90,{ai:{mode,until:3,attack:{id:'spider-lady-bite',kind:'bite',startedAt:1,active:.2,recovery:.6,dirX:-1}}});const bt=data.clips.bite,[o,c]=bt.phases[mode];assert.ok(bt.frames.slice(o,o+c).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),'bite '+mode+' plays the bite phase');render(2,90,{ai:{mode,until:3,attack:{id:'spider-lady-web',kind:'web',startedAt:1,active:.1,recovery:.6,dirX:-1}}});assert.equal(a.sprite.spriteFrame,r.entries.get('spider-lady').frame);}phasedSkill(r,a,data.clips.web,mode,render,'M10',true);phasedSkill(r,a,data.clips.summon,mode,render,'M22',true);phasedSkill(r,a,data.clips.cast,mode,render,'M11',true);}
  const pose=()=>[...r.motionFrames].find(([,v])=>v===a.sprite.spriteFrame)?.[0];
  // 2026-11-30 hit and death clips.
- render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.ok(!data.clips.hit.frames.includes(pose()));
+ render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0],'flinch over: back to the standing frame');
  render(4.2,70,{hp:80});f.art.beginFrame();f.art.endFrame(4.3,new Set(['spider-lady1']));assert.equal(pose(),data.clips.death.frames[0]);f.art.beginFrame();f.art.endFrame(4.8,new Set(['spider-lady1']));assert.equal(pose(),data.clips.death.frames[5]);
  f.art.beginFrame();f.art.endFrame(4.3+data.clips.death.frames.length/10+.36,new Set(['spider-lady1']));assert.equal(r.actors.size,0);f.art.destroy();assert.equal(image.refs,0);
  const png=readFileSync(resource('spider-lady-v1.png'));assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);assert.equal(png.readUInt32BE(16),4096);assert.equal(png.readUInt32BE(20),3776);assert.equal(png[25],6);assert.equal(Object.keys(data.frames).length,104);
@@ -663,12 +664,12 @@ test('rank-four bat warrior walks only on displacement with independent movement
  const render=(time,x,extra={})=>{f.art.beginFrame();return f.art.draw(f.parent,'bat-humanoid1','bat-humanoid',x,30,x,0,42,{time,hp:100,worldY:70,role:'normal',ai:{mode:'approach',until:0},...extra})};
  render(1,100);f.staticImage('bat-humanoid');assert.ok(f.requests.some(r=>r.path==='tower-monsters-motion/bat-humanoid-v1'),'bat-humanoid must load the upright walking atlas');
  const image=f.finish('tower-monsters-motion/bat-humanoid-v1',ImageAsset,new ImageAsset(data.width,data.height));f.finish('tower-monsters-motion/bat-humanoid-v1',JsonAsset,new JsonAsset(data));
- render(1,100);const r=f.art.speciesRenderers.get('bat-humanoid'),a=r.actors.get('bat-humanoid1');assert.equal(a.sprite.spriteFrame,r.entries.get('bat-humanoid').frame);
- render(1.1,98);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,r.entries.get('bat-humanoid').frame);
+ render(1,100);const r=f.art.speciesRenderers.get('bat-humanoid'),a=r.actors.get('bat-humanoid1');assert.equal(a.sprite.spriteFrame,stand(r,data),'standing holds the hit clip neutral frame');
+ render(1.1,98);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,stand(r,data));
  for(const mode of ['windup','active','recovery']){{render(2,90,{ai:{mode,until:3,attack:{id:'bat-humanoid-bite',kind:'bite',startedAt:1,active:.2,recovery:.6,dirX:-1}}});const sh=data.clips.bite,[o,c]=sh.phases[mode];assert.ok(sh.frames.slice(o,o+c).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),'bite '+mode+' plays the 2026-11-27 bite clip');}{render(2,90,{ai:{mode,until:3,attack:{id:'bat-humanoid-shot',kind:'shot',startedAt:1,active:.1,recovery:.7,dirX:-1}}});const sh=data.clips.shot,[so,sc]=sh.phases[mode];assert.ok(sh.frames.slice(so,so+sc).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),'bat-humanoid shot '+mode);}phasedSkill(r,a,data.clips.stomp,mode,render,'M07',true);}
  const pose=()=>[...r.motionFrames].find(([,v])=>v===a.sprite.spriteFrame)?.[0];
  // 2026-11-30 hit and death clips.
- render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.ok(!data.clips.hit.frames.includes(pose()));
+ render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0],'flinch over: back to the standing frame');
  render(4.2,70,{hp:80});f.art.beginFrame();f.art.endFrame(4.3,new Set(['bat-humanoid1']));assert.equal(pose(),data.clips.death.frames[0]);f.art.beginFrame();f.art.endFrame(4.8,new Set(['bat-humanoid1']));assert.equal(pose(),data.clips.death.frames[5]);
  f.art.beginFrame();f.art.endFrame(4.3+data.clips.death.frames.length/10+.36,new Set(['bat-humanoid1']));assert.equal(r.actors.size,0);f.art.destroy();assert.equal(image.refs,0);
  const png=readFileSync(resource('bat-humanoid-v1.png'));assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);assert.equal(png.readUInt32BE(16),4096);assert.equal(png.readUInt32BE(20),3840);assert.equal(png[25],6);assert.equal(Object.keys(data.frames).length,92);
@@ -679,15 +680,15 @@ test('rank-seven white tiger walks only on displacement with independent movemen
  const render=(time,x,extra={})=>{f.art.beginFrame();return f.art.draw(f.parent,'white-tiger1','white-tiger',x,30,x,0,42,{time,hp:100,worldY:70,role:'boss',ai:{mode:'approach',until:0},...extra})};
  render(1,100);f.staticImage('white-tiger');assert.ok(f.requests.some(r=>r.path==='tower-monsters-motion/white-tiger-v1'),'white-tiger must load the upright walking atlas');
  const image=f.finish('tower-monsters-motion/white-tiger-v1',ImageAsset,new ImageAsset(data.width,data.height));f.finish('tower-monsters-motion/white-tiger-v1',JsonAsset,new JsonAsset(data));
- render(1,100);const r=f.art.speciesRenderers.get('white-tiger'),a=r.actors.get('white-tiger1');assert.equal(a.sprite.spriteFrame,r.entries.get('white-tiger').frame);
- render(1.1,98);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,r.entries.get('white-tiger').frame);
+ render(1,100);const r=f.art.speciesRenderers.get('white-tiger'),a=r.actors.get('white-tiger1');assert.equal(a.sprite.spriteFrame,stand(r,data),'standing holds the hit clip neutral frame');
+ render(1.1,98);const frame=a.sprite.spriteFrame;assert.equal(frame.rect.width,384);render(1.1,98);assert.equal(a.sprite.spriteFrame,frame);render(1.3,96);assert.notEqual(a.sprite.spriteFrame,frame);render(1.4,96);assert.equal(a.sprite.spriteFrame,stand(r,data));
  for(const mode of ['windup','active','recovery']){for(const kind of ['sweep','bite']){render(2,90,{ai:{mode,until:3,attack:{id:'white-tiger-'+kind,kind,startedAt:1,active:.2,recovery:.9,dirX:-1}}});const sw=data.clips.sweep,[o,c]=sw.phases[mode];assert.ok(sw.frames.slice(o,o+c).map(k=>r.motionFrames.get(k)).includes(a.sprite.spriteFrame),kind+' '+mode+' plays the sweep phase');}phasedSkill(r,a,data.clips.enrage,mode,render,'M02',true);phasedSkill(r,a,data.clips.charge,mode,render,'M06',false);phasedSkill(r,a,data.clips.channel,mode,render,'M19',true);phasedSkill(r,a,data.clips.cast,mode,render,'M01',true);}
  const pose=()=>[...r.motionFrames].find(([,v])=>v===a.sprite.spriteFrame)?.[0];
  // 2026-12-01 hit and death clips.
- render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.ok(!data.clips.hit.frames.includes(pose()));
+ render(3.5,70,{hp:90});render(3.6,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0]);render(4.1,70,{hp:80});assert.equal(pose(),data.clips.hit.frames[0],'flinch over: back to the standing frame');
  render(4.2,70,{hp:80});f.art.beginFrame();f.art.endFrame(4.3,new Set(['white-tiger1']));assert.equal(pose(),data.clips.death.frames[0]);f.art.beginFrame();f.art.endFrame(4.8,new Set(['white-tiger1']));assert.equal(pose(),data.clips.death.frames[5]);
  f.art.beginFrame();f.art.endFrame(4.3+data.clips.death.frames.length/10+.36,new Set(['white-tiger1']));assert.equal(r.actors.size,0);f.art.destroy();assert.equal(image.refs,0);
- const png=readFileSync(resource('white-tiger-v1.png'));assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);assert.equal(png.readUInt32BE(16),4096);assert.equal(png.readUInt32BE(20),3968);assert.equal(png[25],6);assert.equal(Object.keys(data.frames).length,116);
+ const png=readFileSync(resource('white-tiger-v1.png'));assert.equal(createHash('sha256').update(png).digest('hex'),data.sourceSha256);assert.equal(png.readUInt32BE(16),4096);assert.equal(png.readUInt32BE(20),4096,'2026-12-09 M6: hit/death 352 cells');assert.equal(png[25],6);assert.equal(Object.keys(data.frames).length,116);
 });
 
 test('boar charge phases use per-frame hoof anchors at the unchanged world origin',()=>{
@@ -806,3 +807,19 @@ test('static-portrait ordinary attacks lean back, lunge and settle; shots are at
  assert.equal(at('windup',1.5,'bite',1,{mechanic:{skillId:'M11',phase:'windup'}}),null);
  assert.equal(Art.attackPose({time:1,ai:{mode:'approach',until:0}},1,size),null);
 });
+test('2026-12-09 M1: standing forms hold hit[0] in the animation cell and breathe from the feet on the simulation clock',()=>{
+ for(const family of ['crocodile-humanoid','white-tiger','bear','snake-lady']){
+  const f=setup(),data=JSON.parse(readFileSync(resource(family+'-v1.json'),'utf8'));
+  const render=(time,extra={})=>{f.art.beginFrame();return f.art.draw(f.parent,'s1',family,0,30,100,0,30,{time,hp:100,worldY:70,role:'boss',ai:{mode:'approach',until:0},...extra})};
+  render(1);f.staticImage(family);f.finish('tower-monsters-motion/'+family+'-v1',ImageAsset,new ImageAsset(data.width,data.height));f.finish('tower-monsters-motion/'+family+'-v1',JsonAsset,new JsonAsset(data));
+  const size=render(1),r=f.art.speciesRenderers.get(family),a=r.actors.get('s1'),k=data.clips.hit.frames[0],cell=data.frames[k],ds=cell.displayScale??1;
+  assert.equal(a.sprite.spriteFrame,stand(r,data),family);
+  assert.equal(a.transform.anchor.y,1-(cell.anchor??data.anchor)[1],'feet anchor of the animation cell');
+  const at=t=>{render(t);return a.transform.contentSize};
+  const rest=at(0);closeSize(rest.width,size*ds);closeSize(rest.height,size*ds);
+  const peak=at(2.6/4);closeSize(peak.height,size*ds*1.012);closeSize(peak.width,size*ds*.996);
+  const paused=at(2.6/4);assert.deepEqual(paused,peak,'pause freezes the breath');
+  render(3,{moving:true});closeSize(a.transform.contentSize.width,size*(data.frames[data.clips.move.frames[Math.floor(3*data.clips.move.fps)%data.clips.move.frames.length]].displayScale??1));
+  f.art.destroy();
+ }
+})

@@ -25,9 +25,11 @@ const FLIGHT_LEAN = 6, FLIGHT_TURN = .12;
 const BASIC_PRESENTATION = 5 / 3;
 // Optional authored clips on the shared 256×384 ground cell and foot anchor.
 // 2026-12：剑破虚空移除突进。玄月斩拔刀斩：用户选P2，改用拔刀斩视频剪出的 iai-draw 图集（替换方案A的 lunge-thrust，
-// 后者不再加载、文件保留供复用）。
+// 后者2026-12-09起改给剑破虚空原地穿刺用，见 thrust）。
 const EXTRA_CLIPS = {idle:{path:'tower-character/idle-loop',clip:'idle'},backhand:{path:'tower-character/backhand-slash',clip:'backhandSlash'},
  lunge:{path:'tower-character/iai-draw',clip:'iaiDraw'},
+ // 2026-12-09 P1：剑破虚空地面改用保留的 lunge-thrust 帧原地穿刺（不位移），蓄力定在弓步起手（出刀帧前一帧）。
+ thrust:{path:'tower-character/lunge-thrust',clip:'lungeThrust'},
  command:{path:'tower-character/sword-finger',clip:'commandHold'}} as const;
 type ExtraKey = keyof typeof EXTRA_CLIPS;
 type ExtraArt = {requested:boolean;failed:boolean;atlas:any;image:ImageAsset|null;texture:Texture2D|null;frames:SpriteFrame[]};
@@ -94,13 +96,22 @@ export function lungeOrdinal(t:number,start:number,charge:number,release:number,
  if(t+1e-8<release)return dash[Math.min(dash.length-1,Math.floor((t-charge+1e-8)/Math.max(1e-8,release-charge)*dash.length))];
  return Math.min(frames-1,hit+Math.floor((t-release+1e-8)/Math.max(1e-8,end-release)*(frames-hit)));
 }
+// 剑破虚空原地穿刺：蓄力前2/3走完收剑蓄势到弓步起手（hitFrame-1）并定住到出刀；出刀帧落在出刀那一刻，
+// 之后收势，画面至少留 THRUST_RECOVERY 秒（只在图集就绪时延长），一动摇杆即回到跑动。
+export const THRUST_RECOVERY=24/60;
+export function thrustOrdinal(t:number,start:number,charge:number,release:number,end:number,frames:number,hit:number):number{
+ const hold=Math.max(0,hit-1);
+ if(t+1e-8<charge)return Math.min(hold,Math.floor(Math.max(0,t-start)/Math.max(1e-8,(charge-start)*2/3)*hold));
+ if(t+1e-8<release)return hold;
+ return Math.min(frames-1,hit+Math.floor((t-release+1e-8)/Math.max(1e-8,end-release)*(frames-hit)));
+}
 const lungeClip=(c:any):c is LungeClip=>Number.isInteger(c?.chargeHold)&&c.chargeHold>=0&&c.chargeHold<c.hitFrame
  &&Array.isArray(c.dashFrames)&&c.dashFrames.length>0&&c.dashFrames.every((i:any)=>Number.isInteger(i)&&i>c.chargeHold&&i<c.hitFrame);
 // 蓄力剑气（墨风剑气流，见95号规范）：纸白芯、钢蓝边、淡墨衬底≤30%，收锋笔触，不用大面积叠加光，不用红。
 const QI_FORM=.05,QI_FADE=.12;
 const QI_PAPER=[0xEF,0xF5,0xFA],QI_STEEL=[0x91,0xC0,0xE8];
 // 2026-12 用户确认：玄月斩蓄力→突进→斩击（地面挥剑，蓄力定在举剑帧）；逐月斩先蓄力0.5秒再三连斩；
-// 剑破虚空原地蓄力0.5秒后穿刺，突进穿刺图集退役，回到地面挥剑加3°前倾。
+// 剑破虚空原地蓄力0.5秒后穿刺，不突进；2026-12-09 P1 用 lunge-thrust 原地穿刺帧（图集未就绪时回到地面挥剑加3°前倾）。
 const CAST_STYLE:Record<string,{priority:number;style:string}>={
  basic_attack:{priority:3,style:'sweep'},
  // 2026-12-03 用户确认：逐月斩/流云斩用三连斩（流云斩原地压缩三刀）；一剑开天不跳，原地掐剑诀后释放。
@@ -241,12 +252,13 @@ export class TowerCharacterArt {
    if(basic)end=start+(end-start)*BASIC_PRESENTATION;
    // Riding keeps the flight slash and its own timing.
    if(preset.style==='lunge'&&!flying)end=release+LUNGE_RECOVERY;
+   if(preset.style==='thrust'&&!flying&&this.extraReady('thrust'))end=Math.max(end,release+THRUST_RECOVERY);
    this.attack={start,release,end,
     face:(live.dirX??s.player.faceX)<0?-1:1,...preset,...(cut===undefined?{}:{cut}),...(charge===undefined?{}:{charge}),
     ...(basic&&Math.abs(live.startedAt-this.backhandAt)<1e-9?{variant:'backhand'}:{})};
   }else if(s.actions&&this.attack?.end!==undefined&&s.time>=this.attack.end)this.attack=null;
   // The lunge recovery outlasts the action; moving again drops it instead of sliding in the stance.
-  else if(this.attack?.style==='lunge'&&s.time>=this.attack.release&&!live&&this.mode!=='idle')this.attack=null;
+  else if((this.attack?.style==='lunge'||this.attack?.style==='thrust'&&!flying&&this.extraReady('thrust'))&&s.time>=this.attack.release&&!live&&this.mode!=='idle')this.attack=null;
  }
 
  private updateLife(s: any) {
@@ -298,14 +310,16 @@ export class TowerCharacterArt {
   const idleArt = !flying ? this.extraReady('idle') : null;
   const lungeReady = !flying && attack?.style === 'lunge' && attack.charge !== undefined && attack.end !== undefined ? this.extraReady('lunge') : null;
   const lungeArt = lungeReady && lungeClip(lungeReady.atlas.clips.iaiDraw) ? lungeReady : null;
-  const backArt = flying ? null : attack?.variant === 'backhand' ? this.extraReady('backhand') : lungeArt;
-  const slash = lungeArt ? lungeArt.atlas.clips.iaiDraw : backArt ? backArt.atlas.clips.backhandSlash
+  const thrustArt = !flying && attack?.style === 'thrust' && attack.charge !== undefined && attack.end !== undefined ? this.extraReady('thrust') : null;
+  const backArt = flying ? null : attack?.variant === 'backhand' ? this.extraReady('backhand') : lungeArt || thrustArt;
+  const slash = lungeArt ? lungeArt.atlas.clips.iaiDraw : thrustArt ? thrustArt.atlas.clips.lungeThrust : backArt ? backArt.atlas.clips.backhandSlash
    : (flying ? this.atlas!.clips.flightSlash : null) || this.atlas!.clips.slash;
   const activeFrom = slash.hitFrame!;
   if (attack && s.time >= attack.start && (!flying || this.atlas!.clips.flightSlash)) {
    const hit = slash.hitFrame!;
    // Same tolerance as the simulation's release check: start + offset can sit an ulp past the tick.
    ordinal = lungeArt ? lungeOrdinal(s.time, attack.start, attack.charge!, attack.release, attack.end!, slash.frames.length, slash)
+    : thrustArt ? thrustOrdinal(s.time, attack.start, attack.charge!, attack.release, attack.end!, slash.frames.length, hit)
     : s.time + 1e-8 < attack.release
     ? windupOrdinal(s.time, attack.start, attack.charge, attack.release, hit)
     : hit + Math.floor((s.time - attack.release + 1e-8) *
@@ -342,7 +356,8 @@ export class TowerCharacterArt {
   // accents are procedural staging, not newly authored animation clips.
   this.root!.angle=name==='slash'&&!flying&&!art
    ?face*(attack!.style==='heavy'?-5:attack!.style==='thrust'?3:['sweep','triple','lunge'].includes(attack!.style)?-2:0)
-   :flying&&name!=='slash'?-this.flightLean:0;
+   // 2026-12-09 P6：御剑站立/移动在浮动、呼吸之外加以脚为轴的轻微衣摆摆动（±0.8°，按模拟时间，暂停即停）。
+   :flying&&name!=='slash'?-this.flightLean+.8*Math.sin(s.time*Math.PI*2/1.7):0;
   // Belt center measured on the 256×384 ground-action cells. Apply the same
   // mirror, body scale, lean and flight bob as the character, not its foot anchor.
   const wx=(140-this.atlas!.anchor[0])*scale*face*(this.atlas!.facing==='left'?-1:1);
@@ -617,7 +632,7 @@ export class TowerCharacterArt {
   g.lineTo(gx + dy * 8 / scale, gy - dx * 8 / scale); g.stroke();
  }
  private load() {
-  if(this.options.sealActions!==false){this.loadSeal();this.loadTriple();this.loadExtra('idle');this.loadExtra('backhand');this.loadExtra('lunge');this.loadExtra('command')}
+  if(this.options.sealActions!==false){this.loadSeal();this.loadTriple();this.loadExtra('idle');this.loadExtra('backhand');this.loadExtra('lunge');this.loadExtra('thrust');this.loadExtra('command')}
   if (this.requested) return;
   this.requested = true;
   const fail = () => { this.failed = true; this.release(); };

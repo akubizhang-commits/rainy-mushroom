@@ -342,7 +342,7 @@ function spyQi(art){
   g.fill=()=>{calls.n++};g.clear=()=>{calls.n=0}
   return calls
 }
-test('剑破虚空 charges in place on the ground slash; the lunge atlas belongs to 玄月斩 now',()=>{
+test('剑破虚空 without the thrust atlas charges in place on the ground slash',()=>{
  const {art,parent,s,requests}=fixture()
  art.atlas.clips.slash=LONG_SLASH
  for(const dirX of [1,-1]){
@@ -383,7 +383,7 @@ test('玄月斩 without the lunge atlas falls back to the held cocked frame; qi 
 const IAI={fps:24,loop:false,hitFrame:8,chargeHold:4,dashFrames:[5,6,7]}
 test('玄月斩 plays the iai-draw cut: coiled charge, draw-back on the dash, draw-cut frame on the slash tick',()=>{
  const {art,parent,s,requests}=fixture()
- assert.equal(requests.some(r=>r.path==='tower-character/lunge-thrust'),false,'plan A atlas retired')
+ assert.equal(requests.some(r=>r.path==='tower-character/lunge-thrust'),true,'2026-12-09: lunge-thrust is loaded again, for 剑破虚空')
  answer(requests,'tower-character/iai-draw',{...extraAtlas('iaiDraw',19,IAI),height:1152})
  const lunge=art.extra.lunge,cell=()=>lunge.frames.indexOf(art.body.spriteFrame)
  for(const dirX of [1,-1]){
@@ -409,6 +409,47 @@ test('玄月斩 plays the iai-draw cut: coiled charge, draw-back on the dash, dr
  assert.equal(art.attack,null);assert.equal(cell(),-1)
  art.mode='idle';art.attack=null;live(s,'sj_moon',1);s.loadout={passive:{sj_flight:1}};s.time=10+.15;art.draw(parent,s,0,0,true)
  assert.equal(cell(),-1,'riding never uses the iai atlas')
+})
+// 2026-12-09 P1：剑破虚空地面用 lunge-thrust 原地穿刺（17帧，hitFrame 6）：蓄力前2/3走到弓步起手第5帧并定到出刀，
+// 第6帧落在出刀那一刻，收势至少留24/60秒；一动即止；御剑仍用御剑挥剑。不位移、不改判定。
+test('剑破虚空 plays the in-place lunge thrust: charge holds the lunge start, thrust frame on the release tick',()=>{
+ const {art,parent,s,requests}=fixture()
+ answer(requests,'tower-character/lunge-thrust',{...extraAtlas('lungeThrust',17,{fps:12,loop:false,hitFrame:6}),height:1152})
+ const thrust=art.extra.thrust,cell=()=>thrust.frames.indexOf(art.body.spriteFrame)
+ for(const dirX of [1,-1]){
+  art.attack=null
+  const t=live(s,'sj_line',1,dirX)
+  assert.equal(Math.round(t.releases[0]*60),51);assert.equal(Math.round(t.charge*60),30)
+  const qi=spyQi(art)
+  s.time=10+1/60;art.draw(parent,s,0,0,false);assert.equal(cell(),0,'charge opens on the draw-back')
+  assert.equal(art.root.position.x,0,'in place');assert.equal(art.root.angle,0,'authored pose, no procedural lean')
+  for(const tick of [20,27,40,50]){s.time=10+tick/60;art.draw(parent,s,0,0,false);assert.equal(cell(),5,`holds the lunge start at tick ${tick}`);if(tick===27)assert.ok(qi.n>0,'聚气 on the drawn blade')}
+  assert.ok(Math.sign(art.root.scale.x)===dirX,'facing')
+  const frame=art.body.spriteFrame;art.draw(parent,s,0,0,false);assert.strictEqual(art.body.spriteFrame,frame,'paused clock keeps the frame')
+  s.time=10+t.releases[0];art.draw(parent,s,0,0,false);assert.equal(cell(),6,'thrust frame on the release tick')
+  s.time=10+t.duration-1/60;art.draw(parent,s,0,0,false);assert.ok(cell()>6&&cell()<16)
+  s.actions={current:null,basic:null}
+  s.time=10+t.releases[0]+23/60;art.draw(parent,s,0,0,false);assert.equal(cell(),16,'recovery outlasts the action')
+  s.time=10+t.releases[0]+25/60;art.draw(parent,s,0,0,false);assert.equal(cell(),-1,'then back to the base atlas')
+  assert.equal(art.attack,null)
+ }
+ art.attack=null;const t=live(s,'sj_line',1);s.time=10+t.releases[0];art.draw(parent,s,0,0,false)
+ s.actions={current:null,basic:null};art.mode='run';s.time=10+t.duration+1/60;art.draw(parent,s,0,0,false)
+ assert.equal(art.attack,null,'moving again drops the recovery');assert.equal(cell(),-1)
+ art.mode='idle';art.attack=null;live(s,'sj_line',1);s.loadout={passive:{sj_flight:1}};s.time=10+.3;art.draw(parent,s,0,0,true)
+ assert.equal(cell(),-1,'riding never uses the thrust atlas')
+})
+// 2026-12-09 P6：御剑站立/移动：浮动＋呼吸＋以脚为轴±0.8°衣摆摆动，按模拟时间，暂停冻结。
+test('riding idle floats and sways on the simulation clock; pause freezes it',()=>{
+ const {art,parent,s}=fixture()
+ s.loadout={passive:{sj_flight:1}}
+ const at=t=>{s.time=t;art.draw(parent,s,0,0,true);return {y:art.root.position.y,angle:art.root.angle,sy:art.root.scale.y}}
+ const a=at(20),b=at(20+1.7/4),c=at(20+1.7/4)
+ assert.strictEqual(art.body.spriteFrame,art.frames[1],'planted-feet frame')
+ assert.ok(Math.abs(b.angle-a.angle)>.5&&Math.abs(b.angle)<=.8+1e-9,'robe sway within 0.8°')
+ assert.ok(a.y!==b.y,'float bob');assert.deepEqual(c,b,'paused clock freezes bob and sway')
+ at(21);assert.ok(art.root.angle!==0)
+ s.loadout={};s.time=22;art.draw(parent,s,0,0,false);assert.equal(art.root.angle,0,'on foot no sway')
 })
 test('an iai-draw clip without charge/dash segments falls back to the ground slash',()=>{
  const {art,parent,s,requests}=fixture()

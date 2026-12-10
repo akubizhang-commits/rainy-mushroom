@@ -6,7 +6,8 @@ import { Color, Graphics, ImageAsset, isValid, JsonAsset, Node, Rect, Size, Spri
 type Entry = { done: boolean; image: ImageAsset | null; texture: Texture2D | null; frame: SpriteFrame | null };
 const STATIC_FALL_SECONDS = .5;
 const HIT_SECONDS = .4;
-// Spider death has no delivered clip: its on-screen pose is held and fades out over the same .5s other portraits take to fall.
+// Fallback only if a spider atlas without its death clip loads: the on-screen pose is held and fades out over the same .5s
+// other portraits take to fall. 2026-12-09 M2 restored the approved death-v2 clip (36 frames), which plays on confirmed kills.
 const SPIDER_DEATH_HOLD_SECONDS = STATIC_FALL_SECONDS;
 type Actor = { node: Node; sprite: Sprite; transform: UITransform; family: string; x: number; facing: number; seen: boolean; top?:number; worldY?:number; enraged?:boolean; diedAt?:number; deathOffset?:{x:number;y:number}; motionTime?:number; moving?:boolean; bodySize?:number };
 // Spider walk stride: 143 world units/s at 12 fps ≈ 12 units per frame (full-speed cadence unchanged).
@@ -219,6 +220,8 @@ export class TowerMonsterArt {
  private observations = new Map<string | number,{hp?:number;hitAt:number}>();
  private phaseTracks = new Map<string | number, PhaseTrack>();
  private travel = new Map<string | number, number>();
+ /** Set by motionFrame when the returned frame is the standing pose. */
+ private standing = false;
 
  beginFrame() {
   for(const renderer of this.speciesRenderers.values())renderer.beginFrame();
@@ -298,7 +301,9 @@ export class TowerMonsterArt {
   actor.bodySize=size;
   const layout = animatedFrame ? this.motionLayouts.get(animatedFrame) : undefined;
   const renderSize = size * (layout?.displayScale ?? 1);
-  actor.transform.setContentSize(renderSize, renderSize);
+  // Standing breathes from the feet anchor on the simulation clock (pause and hit-stop freeze it); content size keeps it under rage scale.
+  const breath = animatedFrame && this.standing ? Math.sin(motion!.time * Math.PI * 2 / 2.6) : 0;
+  actor.transform.setContentSize(renderSize * (1 - .004 * breath), renderSize * (1 + .012 * breath));
   // The human white-tiger portrait scales around its feet during blood rage.
   const anchor = animatedFrame ? layout?.anchor ?? this.motionAtlas!.anchor : ['white-tiger','tiger-humanoid','snake-lady','bear-humanoid','crocodile-humanoid','wolf-humanoid','falcon-humanoid','ape-humanoid','bat-humanoid','boar-humanoid','scorpion-humanoid','centipede-humanoid'].includes(family) ? [.5, .9] : [.5, .5];
   // Both coordinates are normalized; atlas Y uses top-left, Cocos uses bottom-left.
@@ -338,7 +343,7 @@ export class TowerMonsterArt {
   };
   for (const [id, actor] of this.actors) if (!actor.seen) {
    const clip=this.motionAtlas?.clips.death;
-   // Spider atlas has no death clip: the pose on screen at death is held until cleanup.
+   // Spider atlas without a death clip (fallback): the pose on screen at death is held until cleanup.
    if(!clip && this.motionFamily==='spider' && actor.family==='spider' && time!==undefined && (actor.diedAt!==undefined || killed?.has(id))) {
     actor.diedAt??=time;
     const held=(time-actor.diedAt)/SPIDER_DEATH_HOLD_SECONDS;
@@ -406,6 +411,7 @@ export class TowerMonsterArt {
 
  private motionFrame(id: string | number, motion: MonsterMotion): SpriteFrame | null {
   const atlas=this.motionAtlas,ai=motion.ai,m=motion.mechanic;
+  this.standing=false;
   if(!atlas||!this.motionTexture||!ai)return null;
   // 2026-11-09: the rhino Boss charges only through M06, and through M20 once it starts charging a pillar; both play the charge clip by mechanic phase.
   // 2026-11-09/11-11: skill clips by mechanic phase (11-11 adds rhino M20 brace before the charge, yak M19 channel, wolf-humanoid M05 howl, tiger/falcon-humanoid M07 stomp; 11-12 adds bat-humanoid M07 stomp, white-tiger M06 charge / M19 channel / M01 cast, snake-lady M03 heal; 11-13 adds yak M05 summon, crocodile-humanoid M12 cast, spider-lady M22 summon / M11 cast, snake-lady M11 cast; 11-22 adds white-tiger / crocodile-humanoid / bear-humanoid elite M02 enrage): bear-humanoid M07 stomp / M04 guard / M09 heave (Meowa), rhino M07 stomp, yak M15 roar. Other skills stay static.
@@ -444,7 +450,9 @@ export class TowerMonsterArt {
    // 2026-11-28: families with a hit clip flinch on damage while idle; the walk cycle still wins while moving.
    const hitAt=this.observeHit(id,motion),hit=atlas.clips.hit;
    if(hit&&!motion.moving&&motion.time-hitAt<HIT_SECONDS)return this.motionFrames.get(hit.frames[Math.min(hit.frames.length-1,Math.floor((motion.time-hitAt)/HIT_SECONDS*hit.frames.length))])||null;
-   if((this.motionFamily==='tiger'||this.motionFamily==='rhino'||this.motionFamily==='yak'||this.motionFamily==='wolf-humanoid'||this.motionFamily==='tiger-humanoid'||this.motionFamily==='falcon-humanoid'||this.motionFamily==='bear-humanoid'||this.motionFamily==='snake'||this.motionFamily==='boar-humanoid'||this.motionFamily==='crocodile-humanoid'||this.motionFamily==='white-tiger'||this.motionFamily==='snake-lady'||this.motionFamily==='spider-lady'||this.motionFamily==='bat-humanoid')&&!motion.moving)return null;
+   // 2026-12-09 M1: standing ground forms hold the neutral first frame of their own hit clip (same cell, scale and feet
+   // anchor as the animation; the static portrait made a size/pose jump and crocodile/bear trod in place). Flyers keep the wing loop.
+   if(!motion.moving&&this.motionFamily!=='bat'&&this.motionFamily!=='falcon'){this.standing=true;return this.motionFrames.get((hit??atlas.clips.move).frames[0])||null;}
    const clip=atlas.clips.move;
    return this.motionFrames.get(clip.frames[Math.floor(Math.max(0,motion.time)*clip.fps)%clip.frames.length])||null;
   }
